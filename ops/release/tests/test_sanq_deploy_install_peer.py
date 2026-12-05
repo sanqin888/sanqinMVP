@@ -82,12 +82,13 @@ class OfflinePeerHandoffTests(unittest.TestCase):
         bad = copy.deepcopy(fixture.target())
         bad["sshHostKeySha256"] = "SHA256:" + "B" * 43
         channel = self.channel()
-        with self.assertRaises(live.transport.ClientError):
+        # sanq_install loads its own isolated transport module; assert its error type.
+        with self.assertRaises(peer.observer.transport.ClientError):
             self.execute(channel, target=frames._canonical(bad))
         self.assertTrue(channel.failed)
         self.assertFalse(list(Path(self.directory).iterdir()))
         second = self.channel()
-        with self.assertRaises(live.transport.ClientError):
+        with self.assertRaises(peer.observer.transport.ClientError):
             self.execute(second, target=self.target_raw[:-1])
         self.assertTrue(second.failed)
 
