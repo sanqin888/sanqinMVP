@@ -1,8 +1,35 @@
 # Runtime 最小执行器工具交付与安装合同
 
-## 2026-12-05 — FI-MAC-1B6 AWS 三份元数据离线交叉核查（本地待审）
+## 2026-12-05 — FI-MAC-1B8 人工见证本地模型实现（仅扩展，不替换原 AWS 来源权威）
 
-**PR_3090_CI_7884_SUCCESS / DEV_ce185c1a / LOCAL_OFFLINE_AWS_METADATA_CROSSCHECK / AWS_ORIGIN_NOT_AUTHENTICATED / PUBLIC_SUBMIT_DISABLED / CI_NOT_RUN / PRODUCTION_NO-GO。** PR #3090 的 FI-MAC-1B5 三帧私有交接经 CI #7884 SUCCESS 合并 `dev`，但该交接依旧不证明快照 evidence 的 AWS 来源。因此本批仅在原 `ops/release` 增加**无副作用、无 AWS API 调用**的 `sanq_install_aws_metadata.py::compare_metadata`，仅对已进入第二帧（取得随机 challenge 和安装 ID）的 `frames.Review`，分别解析操作者提交的 STS `GetCallerIdentity`、Lightsail `GetInstance`、`GetInstanceSnapshot` 字节，交叉核账号及 ARN、源 VM/唯一系统盘、同 challenge 快照 name/state/fromInstance/zone/size 和输入时序。256 KiB 限制、重复键/非标准数字/错阶段均阻断，仅返回固定有限摘要与来源原字节 SHA-256，且 `awsOriginAuthenticated/operatorSessionAuthenticated/snapshotAvailable/readyToInstall/canExecute/installationComplete/restoreProven=false`。
+**USER_APPROVED_BOUNDED_MANUAL_ATTESTATION_DIRECTION / OFFLINE_MODEL_LOCAL / CI_NOT_RUN / NOT_WIRED_TO_PEER / PRODUCTION_NO-GO。** 用户授权第二条受限人工见证路线后，新增同一 Runtime/Ops 所有者内的 `ops/release/sanq_install_manual_witness.py` 和聚焦离线测试。仅对既有 `frames.Review` 第二帧和 FI-MAC-1B6 不可信 JSON 结构交叉核对，再将人工声明限定到精确 source/retention/installation/challenge/目标实例/快照/原始摘要及不超过一小时的声明窗口、固定 IAM `sanq-operator`。本内存 reviewer 不可复用，拒绝记录同时将当前 Review 标为 failed；输出保留 `awsOriginAuthenticated/manualAttestationAuthorizedForProduction/readyToInstall/canExecute/restoreProven=false`，无任何 VM evidence 回复、离机 ACK 或 sudo/SSH/API 执行。
+
+**安全边界变更的处理：** 用户已选择“程序 AWS 来源认证以有限人工见证替代”的未来准入方向，但**本批只实现受限审核候选**；人工用户/窗口/CloudShell 输出未经独立程序认证，不能复用既有 `operatorVerification.authenticatedAwsSession=true` 冒称程序完成认证，也不自动开放 public `submit`。生产采用 B 的真实安装仍要另外对接具有持久防重、明确人工批准权威与 G3/快照/恢复门禁的协议，并经独立现场写入许可。此阶段是新增/向后兼容的内部原子审核模块，不修改现有协议使用方或部署，12-context 权责不变。详见 [FI-MAC-1B8 人工见证合同](../runbooks/Runtime-FI-MAC-1B8-受限人工见证离线合同-20261205.md)。
+
+## 2026-12-05 — FI-MAC-1B8 CloudShell 查询权限已人工验证，不等于首次安装授权
+
+**STANDALONE_CLOUDSHELL_READ_PASS / AWS_ORIGIN_PROGRAMMATIC_AUTH_UNPROVEN / MANUAL_ADMISSION_NOT_AUTHORIZED / NO_LIVE_SUBMIT / G5_NO-GO。** 用户使用 `sanq-operator`（IAM MFA）在 CloudShell 实际成功查询 STS/两 Lightsail 实例、生产 `Sanq-AWS` 60 GiB 系统盘及准确历史**手动**快照 `Sanq-AWS-1795323254`（`available`，2026-11-22T04:54:23.693Z，`isFromAutoSnapshot=false`，来源生产实例）。这是**CloudShell 只读查询与账号权限现场回执 PASS**，但该旧快照不是更新前冻结后且与新 `challenge` 绑定的保护点，不证明事务恢复内容、API 来源程序认证、自动快照创建权或 VM 安装就绪。
+
+方案 B 最少改动决议不变：不安装本地 CLI、不新增自动 AWS 适配器，也不改变既有 `EvidenceReview`、`sanq_install_peer`、`awsOriginAuthenticated=false` 的保守外部解释。若将人工见证变成允许真实 `submit` 的受信来源，涉及**原安全信任合同变更**：必须事先解释风险/替代方案、限定窗口/来源/快照/责任、事故冻结与可审原件，取得用户单独授权后才能修改；仅输入 `authenticatedAwsSession=true` 不会自动满足独立来源验证。正式 sudoers、生产 IAM 快照创建、首装、G3/G5 等其余门禁不变。完整审计与结果详见 [FI-MAC 方案 B 只读验证和人工准入审阅](../runbooks/Runtime-FI-MAC-1B7-AWS认证来源实施方案评审-20261205.md)。
+
+
+## 2026-12-05 — FI-MAC-1B7 决议：人工 CloudShell B，开发电脑更新后再审 A
+
+**B_SELECTED_MANUAL_CLOUDSHELL / A_DEFERRED_UNTIL_NEW_DEVELOPMENT_COMPUTER / NO_LOCAL_AWS_CLI / NO_NEW_AWS_ADAPTER / PUBLIC_SUBMIT_DISABLED / PRODUCTION_NO-GO。** 用户在 [FI-MAC-1B7 方案审阅](../runbooks/Runtime-FI-MAC-1B7-AWS认证来源实施方案评审-20261205.md) 后选定最少改动的 B：仅在需要 AWS 人工核验时使用网页版 CloudShell 的预认证 AWS CLI，对固定账号、Lightsail 实例及**本次 challenge 生成的准确手动快照**做人工只读核对；旧 Mac 继续仅使用现有 SSH/Python，不安装/绑定本地 AWS CLI、SDK 或新的 AWS IAM 长期凭据。未来更换开发电脑后再评估方案 A，不默认继续新依赖或 API 接线。
+
+**这不是修改安全权威：** CloudShell 文本/截图拷贝后无法单凭内容证明 AWS API 认证来源，现有 `sanq_install_aws_metadata.compare_metadata` 仍只核结构，`awsOriginAuthenticated=false`、`readyToInstall=false`、`canExecute=false`；真实 `sanq_install_peer.observe_one_session`、`sanq-install.sh submit`、VM root 安装、精确 sudoers 临时授权和任何生产快照/恢复/更新仍未获本次许可。若要让人工见证替代程序来源认证，必须**另行**提出有界人工准入变更及风险/失联/冻结处理供用户授权，不能因选 B 而偷偷放宽原合同。普通应用发布无需本地 CLI；Runtime 本体重大更新仍依既有维护冻结及更新前专用 AWS 快照合同，不因此免除。文档阶段不增加业务模块、依赖或新权威，生产保持 **NO-GO**。
+
+
+## 2026-12-05 — FI-MAC-1B7 AWS 认证来源路径选择（本地设计，不新增实际权限）
+
+**PR_3091_CI_7887_SUCCESS / MERGED_DEV_f9f2a03c / SOURCE_REVIEW_ONLY / REAL_AWS_AUTH_NOT_RUN / PUBLIC_INSTALL_SUBMIT_DISABLED / PRODUCTION_NO-GO。** 在原 FI-MAC-1B6 离线模型已通过 GitHub CI、合并 dev 之后，继续原 `ops/release` 所有者的来源权限方案审阅。2026-12-05 官方 AWS CLI v2 安装矩阵表明最新版要求 macOS 11+，而此前 G4 回执记录 Mac 是 10.15.8；直接在当前 Mac 接入最新版 CLI 并不可行。推荐选择**支持 AWS CLI 的完整操作者执行环境**，将已认证的即时 STS、Lightsail GetInstance/GetInstanceSnapshot API 响应与唯一 VM challenge、原固定账户/实例绑定，限定单独临时 IAM 只读权限，真实的人工快照创建仍不向验证器授予写权限。CloudShell 可用于预认证会话的**人工审阅**，但复制过来的 JSON 不具来源签名，不可改写现有 `awsOriginAuthenticated=false` 或直接开放 live submit。
+
+该路径引入**外部 AWS API/凭据/执行环境信任边界**，需在代码修改前独立批准：运行位置/CLI/SDK 依赖及 OS，精确 IAM 角色与凭据生命周期、禁 endpoint/CA 覆盖和信息外泄、精确 challenge 请求时序、Mac/SSH credential 隔离、异常/未知状态保持冻结与后续验收。此处**没有**修改现有 VM 双锁、维护门禁、文件 Manifest、CI、权限、快照或公开客户端行为；`sanq_install_peer.snapshot_reply_supplier` 仍不具 AWS 来源认证。完整影响/替代方案见 [FI-MAC-1B7 认证来源审阅](../runbooks/Runtime-FI-MAC-1B7-AWS认证来源实施方案评审-20261205.md)。
+
+
+## 2026-12-05 — FI-MAC-1B6 AWS 三份元数据离线交叉核查（PR #3091 CI #7887 SUCCESS，合并 dev）
+
+**PR_3091_CI_7887_SUCCESS / MERGED_DEV_f9f2a03c / AWS_ORIGIN_NOT_AUTHENTICATED / PUBLIC_SUBMIT_DISABLED / PRODUCTION_NO-GO。** PR #3090 的 FI-MAC-1B5 三帧私有交接经 CI #7884 SUCCESS 合并 `dev`，但该交接依旧不证明快照 evidence 的 AWS 来源。因此本批仅在原 `ops/release` 增加**无副作用、无 AWS API 调用**的 `sanq_install_aws_metadata.py::compare_metadata`，仅对已进入第二帧（取得随机 challenge 和安装 ID）的 `frames.Review`，分别解析操作者提交的 STS `GetCallerIdentity`、Lightsail `GetInstance`、`GetInstanceSnapshot` 字节，交叉核账号及 ARN、源 VM/唯一系统盘、同 challenge 快照 name/state/fromInstance/zone/size 和输入时序。256 KiB 限制、重复键/非标准数字/错阶段均阻断，仅返回固定有限摘要与来源原字节 SHA-256，且 `awsOriginAuthenticated/operatorSessionAuthenticated/snapshotAvailable/readyToInstall/canExecute/installationComplete/restoreProven=false`。
 
 这些 JSON 字节即使声称来自官方 AWS CLI，**脱离原认证会话后也无法凭文本证明其真实来源**；不把 STS 账号字段、HTTPS 连接的假设、ISO 时间或快照 `available` 字段当认证证明。本批没有 CLI/SDK、凭据读取、网络、签名校验、SSH、sudo、新安装许可或持久原件；既有 `sanq_install_peer` 和正式 `sanq-install.sh` 都不调用此模块，不能推进真实安装。要把真实 AWS 查询纳入公开/私有操作者审批链，必须先定义有可信来源的本机/CloudShell AWS 认证会话与目标绑定，审查对外调用与凭据安全及可替代方案，再单独批准该执行边界。无架构图/九 helper/17+Manifest/原双锁变化；聚焦离线测试已编写但未运行。详见 [FI-MAC AWS 离线元数据交叉核查合同](../runbooks/Runtime-FI-MAC-AWS元数据离线交叉核查-20261205.md)。
 
