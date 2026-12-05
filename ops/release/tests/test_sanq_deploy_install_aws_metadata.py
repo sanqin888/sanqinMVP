@@ -12,6 +12,9 @@ import test_sanq_deploy_install_evidence as evidence_fixture
 import test_sanq_deploy_install_frames as fixture
 
 
+_DEFAULT_OBSERVED = object()
+
+
 class AwsMetadataContractTests(unittest.TestCase):
     def setUp(self):
         self.review = evidence_fixture.request_round()
@@ -32,13 +35,15 @@ class AwsMetadataContractTests(unittest.TestCase):
         # AWS CLI pretty JSON, not SanQ canonical; do not claim a signed receipt.
         return (json.dumps(value, indent=2, sort_keys=True) + "\n").encode("utf-8")
 
-    def compare(self, *, sts=None, instance=None, snapshot=None, observed_at=None):
+    def compare(self, *, sts=None, instance=None, snapshot=None,
+                observed_at=_DEFAULT_OBSERVED):
         return aws.compare_metadata(
             self.review,
             self.raw(self.sts if sts is None else sts),
             self.raw(self.instance if instance is None else instance),
             self.raw(self.snapshot if snapshot is None else snapshot),
-            observed_at=self.seen if observed_at is None else observed_at)
+            observed_at=(self.seen if observed_at is _DEFAULT_OBSERVED
+                         else observed_at))
 
     def test_matching_claims_are_observations_not_aws_authentication(self):
         output = self.compare()
