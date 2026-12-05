@@ -1,5 +1,19 @@
 # Current 12-context dependency graph
 
+## 2026-12-05 — FI-MAC-1B8 受限人工见证模型（无业务依赖图变化）
+
+用户已授权受限人工见证路径的本地实现：新增 `ops/release/sanq_install_manual_witness.py`，只引用同所有者原 `sanq_install_frames` 与 `sanq_install_aws_metadata`，不新增 AWS API/CLI/网络、root helper、公开 submit、VM 协议或第二永久状态权威；结构检查仅报告人工声明并保留所有生产执行许可为 false。没有改变 12-context 业务所有权/直接导入债务/SCC、Manifest/双锁、应用依赖或部署单元。见 [FI-MAC-1B8 合同](../runbooks/Runtime-FI-MAC-1B8-受限人工见证离线合同-20261205.md)。
+
+## 2026-12-05 — FI-MAC-1B7 手工 CloudShell B 路线选定（无代码或依赖图变更）
+
+用户选择现有设备成本最低的 CloudShell **人工只读取证**，延后支持新版 AWS CLI 的本地 API/SDK 方案 A，直到以后更换开发电脑。当前仓库不引入 AWS 调用、凭据、权限、跨业务上下文或第二来源权威，既有 Runtime/Ops 源码原封不动；人工观察不会变成 `awsOriginAuthenticated=true` 或公开 `submit` 的准入事实。业务 12-context 边、SCC、原 VM 两锁及 Manifest、九 helper、容器/备份/支付状态、生产部署均不变。详见 [FI-MAC-1B7 人工方案](../runbooks/Runtime-FI-MAC-1B7-AWS认证来源实施方案评审-20261205.md)。
+
+
+## 2026-12-05 — FI-MAC-1B7 AWS 认证来源设计，架构图无变更
+
+本批只审核未来 `ops/release` 来源边界的**两种不同证据**：预认证 CloudShell 人工观察、受支持平台的真正 AWS CLI/SDK 只读 API 会话。当前 Mac10.15.8 无法运行 AWS CLI v2.21+ 官方支持安装；新增 AWS IAM/认证/网络适配及调用 `sanq_install_peer` 所需权限**尚未获得独立授权**。不改动 12-context 直接导入、业务所有权、VM helper/Manifest、双锁、持久数据、依赖清单、CI 或生产运行状态，原 `awsOriginAuthenticated=false` 门禁保持，`G5`/生产仍 NO-GO。参见 [FI-MAC 方案决议](../runbooks/Runtime-FI-MAC-1B7-AWS认证来源实施方案评审-20261205.md)。
+
+
 ## 2026-12-05 — FI-MAC-1B6 AWS 离线元数据字段交叉核查
 
 新 `ops/release/sanq_install_aws_metadata.py` 在同一 Runtime/Ops 所有者内复用 `sanq_install_frames.Review`，只解析未经来源认证的 STS/Lightsail JSON 字节与随机 challenge 的字段一致性，不调用 AWS、引入 SDK、提权、创建/删除数据或开放首装 CLI；结果所有执行/来源认证许可均为 false。没有第二个 AWS/VM 业务权威、12-context 直接依赖图或债务基线变化，不改变原九个 VM helper、17+Manifest、两锁与业务服务部署单元。见 [FI-MAC AWS 离线合同](../runbooks/Runtime-FI-MAC-AWS元数据离线交叉核查-20261205.md)。

@@ -1,6 +1,6 @@
 # Runtime FI-MAC-1B6 — AWS 元数据离线交叉核查合同（2026-12-05）
 
-> **状态：LOCAL_OFFLINE_METADATA_CROSSCHECK / AWS_ORIGIN_NOT_AUTHENTICATED / NO_AWS_SESSION / PUBLIC_SUBMIT_DISABLED / CI_NOT_RUN / PRODUCTION_NO-GO。** 此文只定义受限的开发与离线审阅模型，不提供可执行的 AWS / SSH / root 安装命令，不授权生产首次安装。
+> **状态：PR_3091_CI_7887_SUCCESS / MERGED_DEV_f9f2a03c / AWS_ORIGIN_NOT_AUTHENTICATED / NO_AWS_SESSION / PUBLIC_SUBMIT_DISABLED / PRODUCTION_NO-GO。** 此文只定义受限的开发与离线审阅模型，不提供可执行的 AWS / SSH / root 安装命令，不授权生产首次安装。
 
 ## 1. 为什么仍需要这一阶段
 
@@ -47,5 +47,5 @@ AWS 官方接口包含本批需要的字段：
 ## 4. 兼容、测试及完成判据
 
 - 所有者仍是 `ops/release`，Python 标准库实现，无 AWS CLI、boto3/SDK、网络调用、SSH、sudo、数据库、Compose、systemd、C1、PWA/POS 或持久状态新增。17+Manifest、九个 Helper、原双锁和 12-context 架构基线不变。
-- 本批只写入本地工作区；`MCP-workspace` 不提供测试执行，以后经用户独立授权的 GitHub Actions `ops-checks` Python 3.14.10 / 3.10 为准。
+- 该实现经 [PR #3091](https://github.com/sanqin888/sanqinMVP/pull/3091) [CI #7887](https://github.com/sanqin888/sanqinMVP/actions/runs/47565801943) 最终 SUCCESS、squash 合并 `dev@f9f2a03c`；Mac 3.14.10、Python 3.10、默认 Release 和 C1 回归均成功。这证明源码离线测试通过，不证明 AWS 真实会话或 VM 安装。
 - 本阶段可声明 **离线 AWS 元数据字段交叉核查源码已编写**，不可声明 AWS 来源真实性、生产快照可用、正式首装可执行、G5 E2E 已通过或 Runtime ready。生产维持 **NO-GO**。
