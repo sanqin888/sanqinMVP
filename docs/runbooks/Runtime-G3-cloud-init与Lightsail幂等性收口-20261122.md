@@ -1,5 +1,11 @@
 # Runtime G3 — cloud-init sudo 与 Lightsail SSH CA 配置幂等性收口（2026-11-22）
 
+## 2026-12-05 最新决议及实机复测（优先于下方 11-22 历史状态）
+
+用户明确选择 **A+D**：sudo 采用 cloud-init 官方完整规则块进行有限字节幂等收口；Lightsail CA 原平台脚本保持不动，有限接受已验证的同一 CA 指令重复风险，**不**视为 SSH 配置文本幂等 PASS。独立 AWS 实验机 `SanQ-G3-LAB-20261205` 实际安装 cloud-init `26.1-0ubuntu1~22.04.1`，直接核其 `write_sudo_rules` 的完整块包含判断；方案 B 及 sudoers 在普通重启、**连续两次** `cloud-init clean --reboot` 后保持 SHA 不变，`ubuntu P`、冷缓存拒绝免密与交互密码 sudo 均通过。与此同时 `TrustedUserCAKeys` **1→2→3**，CA 文件指纹和默认有效 SSH 认证配置保持不变，浏览器 SSH 两次因 hostkey 变化需重置记录后才恢复。正式来源特定 `sshd -T -C`、独立新 hostkey 指纹校验、Mac Runtime 真正端到端、**新候选从快照恢复到不同实例身份**仍未验收。准确回执、风险接受边界和复审触发条件见 [2026-12-05 A+D 决议与实机报告](Runtime-G3-A加D方案决议与AWS连续重初始化回执-20261205.md)。
+
+**最新标记：USER_APPROVED_A_PLUS_D / G3-1_AWS_26_1_DOUBLE_REINIT_PASS / G3-2_CA_TEXT_IDEMPOTENCE_FAIL_RISK_ACCEPTED_WITH_GATES / PRODUCTION_SUDO_CUTOVER_NO-GO。** 本文下面的原“尚待批准 / 未复测”措辞是 **2026-11-22 的历史时点**，不可反向覆盖本条，也不被篡改为当时已 PASS。
+
 > **当前结论：G3-1_MINIMAL_CANDIDATE_DOCUMENTED / G3-2_PLATFORM_RISK_DECISION_OPEN / OFFLINE_TESTS_AUTHORED_NOT_RUN / G3_SOURCE_READY=NO / AWS_DYNAMIC_RETEST_REQUIRED / PRODUCTION_SUDO_CUTOVER_NO-GO。**
 >
 > 本文基于 `dev@31e3ac6b23436cace344b824f752dc351cf831ec` 与 [2026-11-22 AWS 原始回执整理](Runtime-AWS实机sudo重初始化与离线救援演练报告-20261122.md)，并核对 cloud-init **上游 tag 25.2** 的写入实现；未取得 Ubuntu 包 `25.2-0ubuntu1~22.04.1` 的逐字节补丁对照，所以下文“源码机制”属于上游版本静态推理与 AWS 现象相符，不冒称已在安装包中再次逐行取证。当前未创建新 AWS 实例、未执行新的云重初始化、未编辑生产配置。源代码改动只含 **离线模型测试**，不接生产服务或赋予新的特权入口。此处 G3 专指 sudo/cloud-init 与 Lightsail SSH CA，不是旧 Runtime 首次安装监督阶段的同名 G3。

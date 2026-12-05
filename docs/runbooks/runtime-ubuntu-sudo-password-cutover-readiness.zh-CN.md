@@ -1,5 +1,11 @@
 # SanQ 生产 VM：ubuntu sudo 密码认证与精确免密授权切换预案
 
+## 2026-12-05：A+D 已获用户选择，AWS 26.1 连续两次 clean 已实测
+
+用户采用 G3 **A+D**（保留 cloud-init 官方完整密码 sudo 规则块；不改 Lightsail CA 所有者或自动清理重复配置，有限接受已验证同一 CA 指令重复风险）。`SanQ-G3-LAB-20261205` 的普通 reboot 与两次完整 clean 后，sudoers SHA 固定为 `0d9ae753040fa29a6993499dc35c6562615ed405a4559c56ff8d9c5f2f1c656e`；原一条 ubuntu 密码授权未增加，全量 NOPASSWD 未重现，密码 sudo 及浏览器 SSH 恢复成功。平台 `TrustedUserCAKeys` 仍 **1→2→3**，严格文本幂等 **FAIL**，与有效策略等价性应分开判定；两次 hostkey 警告只经浏览器重置记录恢复，独立新指纹核验仍需补证。
+
+上述 PASS 只适用于 Ubuntu 22.04.5 / cloud-init 26.1 当前隔离实验机，不证明旧生产 cloud-init 25.2、新候选快照**新身份恢复**、正式 Mac Runtime status E2E、备份自然调度或生产登录通道完成。**A+D 的风险接受不授权生产 sudo 切换；PRODUCTION_SUDO_CUTOVER_NO-GO。** 详见 [G3 A+D 用户决议及 AWS 实测](Runtime-G3-A加D方案决议与AWS连续重初始化回执-20261205.md)。下文 11 月历史进度保持原貌。
+
 ## 2026-11-22：G3 配置幂等性复核（本地候选，非生产授权）
 
 2026-11-22 AWS 实机报告确认方案 B 在正常重启、重新初始化及快照新实例后均保持密码 sudo，但 cloud-init sudoers 与 Lightsail SSH CA 配置出现追加重复。后续 [G3 静态根因、方案比较和动态验收合同](Runtime-G3-cloud-init与Lightsail幂等性收口-20261122.md) 提出与 cloud-init 25.2 **完整生成规则块**相匹配的候选，不再把旧单行 sudoers SHA 当作最终安装目标；不触碰 Lightsail 平台脚本，SSH CA 重复的有限风险接受尚待明确决定。未执行新的 AWS 复测、正式 Mac Runtime 人工客户端端到端或生产配置切换，**G3_SOURCE_READY=NO / PRODUCTION_SUDO_CUTOVER_NO-GO**。下文 11 月 11 日与之前的历史状态不因本条改写。

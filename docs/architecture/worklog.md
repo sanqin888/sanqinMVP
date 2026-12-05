@@ -1,5 +1,9 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-05 — Runtime G3 A+D 风险决议与 AWS 连续重新初始化现场回执（本地文档整理）
+
+**USER_APPROVED_A_PLUS_D / G3-1_AWS_26_1_DOUBLE_REINIT_PASS / G3-2_CA_TEXT_IDEMPOTENCE_FAIL_RISK_ACCEPTED_WITH_GATES / PRODUCTION_SUDO_CUTOVER_NO-GO。** 用户批准 A（cloud-init 官方完整 sudo 规则块）+ D（保留 Lightsail user-data / CA，不增特权修复程序，有限接受经过核验的同文 CA 指令重复）。AWS 隔离机 `SanQ-G3-LAB-20261205` Ubuntu 22.04.5 / cloud-init 26.1 实际安装源码核对、方案 B 合并、密码设置、sudo 原字节回退包和两份可用快照有操作者回执；sudoers 完整规则块 SHA `0d9ae753…c656e` 在普通重启及**连续两次** cloud-init clean 后稳定、密码 sudo 成功且全量免密拒绝。Lightsail `TrustedUserCAKeys` **1→2→3**，严格字节幂等仍 FAIL，同一 CA 指纹与默认 SSH 有效选项稳定；浏览器 SSH 每次重置主机记录后恢复，但独立主机密钥验证/来源特定 SSH 生效策略、Mac Runtime 真正 E2E、新候选跨实例快照恢复、自然备份与生产门禁仍 OPEN。本批只整理操作者提交的证据及风险决议，不连 AWS、不改变生产、架构、代码或测试；本地分支 `docs/runtime-g3-ad-risk-acceptance-20261205`，未运行本批 CI、未提交远端。详见 [2026-12-05 G3 A+D 回执](../runbooks/Runtime-G3-A加D方案决议与AWS连续重初始化回执-20261205.md)。
+
 ## 2026-11-22 — Runtime G3 cloud-init / Lightsail 配置幂等性根因与最小候选（MCP 本地审阅）
 
 基于 PR #3085 合并 `dev@31e3ac6b`、既有 AWS 2026-11-22 终端回执与 cloud-init 25.2 上游源码，确定 `90-cloud-init-users` 的**完整规则块判定后追加**机制，并区分 Lightsail user-data 对 `TrustedUserCAKeys` 的无条件追加。保持 SanQ 方案 B、Mac Runtime/backup 权限及平台 SSH CA 所有权不变；提出未来一次性使用官方完整 sudo 规则块的候选，与 SSH CA 重复现状须**明确风险接受**的受控门禁。新建 `ops/runtime/tests/test_cloud_init_g3_model.py` 纯离线模型回归、G3 运行手册，同步 2026-11-22 AWS 报告、sudo 现场验收与切换预案。仅 Runtime/Ops 内部测试与文档，不修改架构/依赖、sudoers、sshd、user-data、CI 或 Runtime 发布；当前分支 `audit/runtime-g3-cloudinit-lightsail-idempotence-20261122` **未提交/未推送/无 PR**，MCP 不开放测试执行，**CI_NOT_RUN / AWS_NEW_RETEST_NOT_RUN / G3_SOURCE_READY=NO / PRODUCTION_SUDO_CUTOVER_NO-GO**。详见 [G3 收口](../runbooks/Runtime-G3-cloud-init与Lightsail幂等性收口-20261122.md)。下一阶段正式 Mac Runtime G4/G5 端到端仅已规划，未开始。
