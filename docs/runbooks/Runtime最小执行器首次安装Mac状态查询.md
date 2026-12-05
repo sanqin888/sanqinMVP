@@ -1,5 +1,10 @@
 # FI-MAC-1A：首次安装 Mac 只读状态查询
 
+## 2026-12-05 — FI-MAC-1B6 AWS 元数据离线核对（只读源码，现场禁用）
+
+本阶段新增原 Ops 所有者的 `sanq_install_aws_metadata.compare_metadata`，在**没有网络、AWS CLI/SDK 或生产凭据**的环境里，只对**已取得随机 challenge 的同代次 `Review`** 核三份 JSON 声称值（STS 账户身份、Lightsail 实例系统盘及 `InstanceSnapshot` 元数据）。要求真实精确快照名称、`state=available`、非自动快照、相同区域/实例 ARN/系统盘大小及合理输入时间，同时对原始字节做哈希审阅，拒绝错代次/格式/内容。**复制的 JSON 本身无法证明 AWS 签名 TLS API 真实性**，因此即使字段全对，`awsOriginAuthenticated/snapshotAvailable/readyToInstall/canExecute` 仍 false，不会生成可发往 VM 的 live snapshot reply。本批**没有**连接 `sanq_install.sh`、`sanq_install_peer` 或 `open_live`，更没有生产现场命令；首装依然 NO-GO。下一阶段先独立批准真实 AWS 认证会话来源/操作者人工 review/动态 challenge 绑定、权限和出错冻结行为，再考虑联入现有单会话活管道。参见 [FI-MAC-1B6 审计合同](Runtime-FI-MAC-AWS元数据离线交叉核查-20261205.md)。
+
+
 ## 2026-12-05 — FI-MAC-1B5 私有 peer 阶段（本地，禁止现场执行）
 
 现有 `sanq_install_live.open_live` 仍不是公开 CLI。本地新增的 `sanq_install_peer.observe_one_session` 仅连接**已开启且经受审的**单条 `LiveChannel`，复用原目标来源/hostkey、三个固定 VM frame、原 `EvidenceReview` 和原 `offhost.retain_index`；只有 create-only Mac 离机索引成功落盘、fsync、回读后才生成第三回执。SSH 子进程真实零退出也只报告 `SSH_CHILD_EXIT_ZERO_OBSERVED`，绝不声明安装成功。用户/快照字段均在现有结构合同下检查，但第三方提供的原始快照 reply **没有独立 AWS 来源认证**，而且**传入真实 LiveChannel 会真正发送 SSH 回复、推进 VM 首装，绝非 dry-run**，因此此私有代码**目前仅可在离线假进程中测试，禁止连接真实 AWS/生产 VM**，也不增加 `sanq-install.sh submit`。没有新 sudoers、现场云实例、SSH 连接、VM 安装或结果清理。断线/坏帧/未知结果一律保持 UNKNOWN，禁止自动重试或重开服务。相关安全/CI 状态详见 [安装合同](../architecture/Runtime最小执行器工具交付与安装合同.md)。

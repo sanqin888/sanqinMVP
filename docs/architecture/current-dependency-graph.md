@@ -1,5 +1,10 @@
 # Current 12-context dependency graph
 
+## 2026-12-05 — FI-MAC-1B6 AWS 离线元数据字段交叉核查
+
+新 `ops/release/sanq_install_aws_metadata.py` 在同一 Runtime/Ops 所有者内复用 `sanq_install_frames.Review`，只解析未经来源认证的 STS/Lightsail JSON 字节与随机 challenge 的字段一致性，不调用 AWS、引入 SDK、提权、创建/删除数据或开放首装 CLI；结果所有执行/来源认证许可均为 false。没有第二个 AWS/VM 业务权威、12-context 直接依赖图或债务基线变化，不改变原九个 VM helper、17+Manifest、两锁与业务服务部署单元。见 [FI-MAC AWS 离线合同](../runbooks/Runtime-FI-MAC-AWS元数据离线交叉核查-20261205.md)。
+
+
 ## 2026-12-05 — FI-MAC-1B5 私有 operator-peer 管道交接
 
 只在 `ops/release` 内部添加 `sanq_install_peer.py`：依赖既有 Mac target/固定 SSH/profile、`sanq_install_frames/evidence/live/offhost` 的受限公共模型/实现；无跨 12-context 业务边界依赖，无新的 VM helper、sudoers 安装器、AWS 自动代理、常驻服务或第二持久状态权威。业务上下文图边、SCC、债务基线不变。公网 submit CLI 仍保持不可用，快照真实性/精确授权未合格时不能执行 VM 安装。见 [Runtime 安装合同](Runtime最小执行器工具交付与安装合同.md)。

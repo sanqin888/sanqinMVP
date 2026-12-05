@@ -1,5 +1,10 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-05 — FI-MAC-1B6 AWS 三份元数据离线对照（本地待审）
+
+**PR_3090_CI_7884_SUCCESS / DEV_ce185c1a / FI_MAC_1B6_LOCAL / CI_NOT_RUN / AWS_ORIGIN_NOT_AUTHENTICATED / PUBLIC_SUBMIT_DISABLED / PRODUCTION_NO-GO。** 经核 PR #3090 最终 CI #7884 SUCCESS，工作区已 `git fetch origin dev`，从 `dev@ce185c1a` 创建 `feat/runtime-fi-mac-aws-readonly-crosscheck-20261205`。沿原 `ops/release` owner 增加 `sanq_install_aws_metadata.py`，只针对已有第二帧随机 challenge 的 `Review` 和未认证的 AWS STS/get-instance/get-instance-snapshot 字节做严格有界的账号/实例/系统盘/快照身份、状态、区域和输入时序交叉核查；任何输出不宣称 AWS 来源、可信时间、快照真实可用或安装授权。新增 `test_sanq_deploy_install_aws_metadata.py` 离线正负夹具，覆盖错源账户/资源/快照/自动快照/错盘/错时间/重复键/伪 NaN/超限/错流程；不用真实 AWS API，也不接私有 `LiveChannel` 或公开 `submit`。无 SDK/依赖、权限/业务/持久化合同、VM Runtime/C1、数据库更改；下阶段若增加**实际带身份认证的 AWS API 会话与真实 Mac 操作端绑定**，需独立说明并批准外部访问/凭据及接口边界，不能仅凭当前受限结构对照放行。详情见 [FI-MAC AWS 对照审阅](../runbooks/Runtime-FI-MAC-AWS元数据离线交叉核查-20261205.md)。本批止于本地待审，未推远端、未 CI、未 AWS/生产安装。
+
+
 ## 2026-12-05 — FI-MAC-1B5 私有三帧操作端交接模型（本地待审）
 
 **FI_MAC_1B5_LOCAL / CI_NOT_RUN / PUBLIC_INSTALL_SUBMIT_NOT_CONNECTED / REAL_AWS_NOT_RUN / PRODUCTION_NO-GO。** 基于已合并 PR #3089 后的最新 `dev@841a61c8` 在独立 `feat/runtime-fi-mac-offline-submit-peer-20261205` 分支新增原 `ops/release` owner 的私有 `sanq_install_peer.py`：对已打开的原 `LiveChannel` 严格绑定原 Mac 目标字节/hostkey、三轮真实 VM frame 顺序、快照人工结构审阅、离机索引 fsync/readback 后的原生 ACK 和 SSH 子进程零退出观察。**本模块没有 SSH 启动点、公共 CLI、AWS API 认证或生产 sudo 权限**；供应者传入的快照回复虽可通过结构验收，但不能据此证明 AWS 来源，未来公开 submit 必须追加独立可信来源核查。异常只消耗本轮、不重连、重提、清事故标记或停止未知 manager。新增纯本地 `test_sanq_deploy_install_peer.py` 管道/负向测试，未在 MCP 工作区执行，生产仍 NO-GO。PR #3089 精确 sudoers 模板已 CI #7881 SUCCESS 并合并 dev，本分支从合并后的最新 dev 基线建立。详见 [FI-MAC 运行手册](../runbooks/Runtime最小执行器首次安装Mac状态查询.md)。
