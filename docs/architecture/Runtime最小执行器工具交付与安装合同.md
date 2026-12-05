@@ -1,5 +1,16 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-05 — FI-MAC-1B9B 离线人工决定原件（本地待审）
+
+用户明确授权 B 批：独立 `sanq_install_manual_admission.retain_decision` 复核原始见证与三份 AWS JSON，绑定显式 APPROVE/REJECT 和见证摘要，按 installationId 在经确认的 Mac 私有目录 create-only 保存原件；文件/目录 fsync、Darwin F_FULLFSYNC、原字节读回及身份核对后才返回观察结果。复用 offhost 私有文件系统检查而不改变其 ACK 职责。所有尝试消耗本轮 Review；未知文件保留，不覆盖。声明窗口与 challenge+1800 秒取较早截止，本机时钟不可信；无实际 SSH 等待证明。防重仅限同一保留目录，不防删除、克隆或换目录；原始见证/AWS JSON 由调用者另行保留。未接 live/public CLI，未改 VM 协议，CI 未运行，生产 NO-GO。
+
+## 2026-12-05 — FI-MAC-1B9A 人工准入/VM 协议安全差异审计（最新 dev，本地仅文档）
+
+**PR_3092_CI_7889_SUCCESS_MERGED_DEV_9d9d8b45 / FI_MAC_1B9A_DESIGN_ONLY / VM_PROTOCOL_EXTENSION_NOT_AUTHORIZED / NO_LIVE_SUBMIT / PRODUCTION_NO-GO。** 完整回读原 VM `install_minimal_executor.py::_installation_snapshot_content_value`、Mac `sanq_install_evidence.EvidenceReview`、`sanq_install_peer`、`sanq_install_manual_witness` 后确认：VM/Mac 旧证据结构只认 `operator-authenticated-aws-session`/原生 `authenticatedAwsSession=true`，而方案 B 的人工结构观察始终不认证 AWS 来源。不能复用旧字段为人工批准事实，否则突破既有证据真实性合同。拟采用**独立显式人证 method 及审批记录**的双端增量扩展，并保持旧协议原义不变；此行为会修改 VM↔Mac 外部证据合同与原件，需要另行明确授权后才编码。
+
+同样发现 VM/SSH 快照等待 `maxWaitSeconds=1800`（30 分钟），与 FI-MAC-1B8 的最长 1 小时**人工声明窗口**不是同一个时钟/等待合同；人工创建快照并确认 `available` 的流程尚无时长证明，超过 30 分钟须 UNKNOWN/冻结，不允许自动重交。建议先明确 1800 秒保留还是正式审阅可持久暂停/恢复的架构调整。人工一时签字/本机 create-only durable 批准、原 VM 第二帧回复/第三帧 index ACK、精确 sudoers、AWS IAM 快照创建与 G3/G5 实机授权仍须分开审核。详见 [FI-MAC-1B9A 执行协议审计](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。本批未改源码/权限/外部行为，生产继续 NO-GO。
+
+
 ## 2026-12-05 — FI-MAC-1B8 人工见证本地模型实现（仅扩展，不替换原 AWS 来源权威）
 
 **USER_APPROVED_BOUNDED_MANUAL_ATTESTATION_DIRECTION / OFFLINE_MODEL_LOCAL / CI_NOT_RUN / NOT_WIRED_TO_PEER / PRODUCTION_NO-GO。** 用户授权第二条受限人工见证路线后，新增同一 Runtime/Ops 所有者内的 `ops/release/sanq_install_manual_witness.py` 和聚焦离线测试。仅对既有 `frames.Review` 第二帧和 FI-MAC-1B6 不可信 JSON 结构交叉核对，再将人工声明限定到精确 source/retention/installation/challenge/目标实例/快照/原始摘要及不超过一小时的声明窗口、固定 IAM `sanq-operator`。本内存 reviewer 不可复用，拒绝记录同时将当前 Review 标为 failed；输出保留 `awsOriginAuthenticated/manualAttestationAuthorizedForProduction/readyToInstall/canExecute/restoreProven=false`，无任何 VM evidence 回复、离机 ACK 或 sudo/SSH/API 执行。
