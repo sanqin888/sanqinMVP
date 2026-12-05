@@ -1,5 +1,9 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
+## 2026-12-05 — G5 正式人工客户端 status 来源/安装准入审计（本地待审，不改变原生产首用决议）
+
+用户在接受 G3 跨实例新候选 SHA 狭义豁免后授权开始 G5。仓库静态审阅确认 Mac 正式人工 status 固定调用安装后的 `/opt/sanq/runtime/ops/release/release_task.py`；当前隔离 AWS VM 现场已证该工具 **ABSENT**，故只能记录 `G5_SOURCE_CHAIN_AUDITED / G5_FORMAL_E2E_BLOCKED`，不能以先前 Mac 原生 `ssh -tt`/sudo PASS、CLI help、local-check 或临时假工具代替。正式 VM status 需安装完整受审 Runtime/原私有 state 与双锁；源码的状态观察可能以 O_CREAT 产生受控锁文件，但不提交发布任务。原生产首用计划与 G3/G4/G5 生产准入门禁之间存在先装工具、后测 `status` 的时序问题，本批**仅记录问题，不改动门禁，也不批准绕过安装来源、生产 SSH、Runtime 安装或迁移**。进一步核出首装 `sanq-install.sh` 现公开接口只有 `status/check-target`，私有 `sanq_install_live.py` 尚未接入公开 submit，root 完成原件查询尚无 Mac 公开/特权允许接口；故生产首用本身也不能直接启动。下一步需先补齐原 Owner 的受控首装 peer 与持久结果查询（改变权限/入口前说明影响并另获明确批准），并选定 G5 安装前/后验收时序，或经另行授权准备完整非生产安装环境。参见 [G5 准入审计](../runbooks/Runtime-G5-正式客户端status端到端准入审计-20261205.md)。
+
 ## Mac固定Python3.14启动与本地预检（本地待审）
 
 **MAC_PYTHON314_LAUNCHER_LOCAL / CI_PENDING / MAC_PREFLIGHT_NOT_RUN / NOT_INSTALLED。**
