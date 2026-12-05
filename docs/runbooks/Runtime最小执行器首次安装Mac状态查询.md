@@ -1,5 +1,20 @@
 # FI-MAC-1A：首次安装 Mac 只读状态查询
 
+## 2026-12-05 — FI-MAC-1B3c 本地新增 root 原件审阅接口（非现场命令）
+
+本地源码已为 `sanq-install.sh` 添加第三个受控子命令 `evidence`，不改原 `status` / `check-target`。严格固定 `--source-sha`、`--retention-id`，通过已有 Mac 安全 SSH profile 和独立 VM 受限 `installation-evidence-query` 读取**仅摘要**，要求 VM 输出 canonical JSON，原身份一致，所有安装完成、可执行、恢复证明标志 false。无 sudo allowlist 时，特别是 G3 方案 B 密码 sudo 下，`sudo -n` 会拒绝，因此 **当前不能在 AWS 或生产执行该命令**；没有安装工具的实验机亦不能执行。此命令一旦单独完成权限部署审查后，只允许用于已安装 bootstrap 的同代次既有原件审阅，不替代旧 `systemctl show`、历史 cleanup 成功证书或发布状态。
+
+参考形式（**仅未来授权后，不是现在的现场执行指令**）：
+
+```sh
+/bin/sh ops/release/sanq-install.sh evidence \
+  --source-sha <已审40位小写来源SHA> \
+  --retention-id <已审64位小写保留ID>
+```
+
+本批没有公开 submit、没有 NOPASSWD 规则、没有真实 SSH/Runtime 安装和 CI 结果。后续先审核准确 sudoers allowlist 与撤销；首装真正提交还需现有私有 live peer 的可审人工 AWS 快照、离机材料耐久和最终结果回执后再公开。状态 `FI_MAC_1B3C_LOCAL_SOURCE / NOT_INSTALLED / NO_GO`。
+
+
 ## 2026-11-02 FI-MAC-1B3b：受限 root 只读报告命令（源码本地待审，生产不可使用）
 
 在 VM 安装器 owner 内预备 `installation-evidence-query --source-sha <准确40小写hex> --retention-id <准确64小写hex>`，仅由具 root、固定独立受信 bootstrap 来源、`/usr/bin/python3 -I -S -B` 的受权操作环境调用。它不接受任意路径/host/unit/FD/命令，不调用 submit/run/cleanup，不创建或删除目录/文件，不导出原始恢复归档；保留原双锁和全部变更指纹。只报告当前已有原件结构和读时 marker/manager 观察，不能证明历史 clean exit、恢复、AWS 来源或业务健康。异常返回 `BLOCKED` 无具体文件内容；unit 回收不代表历史成功。

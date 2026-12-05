@@ -1,0 +1,54 @@
+# Runtime G5 — 正式 Mac 客户端与首次安装验收准入（2026-12-05）
+
+> **最新状态：G5_SOURCE_CHAIN_AUDITED / FI_MAC_EVIDENCE_LOCAL_SOURCE_PENDING_CI / FI_MAC_PUBLIC_SUBMIT_NOT_IMPLEMENTED / G5_FORMAL_STATUS_E2E_BLOCKED / PRODUCTION_SUDO_CUTOVER_NO-GO。**
+>
+> 本文记录**已经得到的事实、尚缺少的生产前证据和明确不可放宽的门禁**，不等同生产首次安装许可。与 [G4 已验原生 SSH/TTY](Runtime-G4-Mac-SSH-TTY-acceptance-20261205.md) 及 [安装合同](../architecture/Runtime最小执行器工具交付与安装合同.md) 一起使用。
+
+## 1. 正式客户端与实验机现状
+
+```text
+Mac sanq-deploy-manual.sh (Python 3.14.10)
+  → sanq_deploy_manual.py / pinned ~/.sanq-deploy profile
+  → /usr/bin/ssh -F /dev/null -tt (strict hostkey, single identity)
+  → remote sudo -k -p (interactive password; no sudo -S)
+  → installed /opt/sanq/runtime/ops/release/release_task.py status <real-plan-id>
+  → original deployment plan / locks / maintenance marker / systemd observation
+```
+
+- 2026-12-05 Mac `sanq-deploy.sh local-check` RC0、人工 `--help` RC0，**都没有实际发起远端 G5 请求**。
+- Mac 现有 `ad8d7a18` 比 `origin/dev@50d11171` 少 4 个提交；GitHub 对比该四提交仅文档与 G3 离线模型测试，**没有修改 `sanq_deploy_manual.py` 或依赖的 `sanq_deploy.py`**。
+- `SanQ-G3-LAB-20261205` 的现场回执明确 `RUNTIME_RELEASE_TASK_ABSENT`，未发现可核真实 `<plan-id>`、正式安装来源、root 私有状态或完整业务依赖。不可用一个假任务 JSON/临时 root helper 模拟通过。
+- `status` 是**发布业务层面观察**，依原 `.release.lock` / `.prepare.lock` 协议读取（源码在锁不存在时可用 `O_CREAT` 创建锁文件），不表示绝对无文件系统写入；`canExecute=false`、`TARGET_RUNNING_OBSERVED` 或 SSH RC0 **不等于发布/安装成功证明**。
+- **结论：正式人工客户端 E2E 未执行；当前 G5 BLOCKED。** 11 月 22 日原生 `ssh -tt`/sudo/TTY 历史 PASS 不能当作正式客户端 PASS。
+
+## 2. 首次安装客户端相关接口：按当前开发状态区分
+
+| 接口 | 来源与作用 | 当前状态 |
+| --- | --- | --- |
+| `sanq-install.sh status --source-sha … --retention-id …` | 既有 Mac 公开只读 `systemctl show sanq-runtime-install-<retention>.service`，不提供持久成功证明 | 已有源码；真机未验 |
+| `sanq-install.sh check-target …` | 固定本机目标 JSON 的结构/hostkey 校验，不认证 AWS 来源 | 已有源码；生产准入 NO-GO |
+| `sanq-install.sh evidence …` | 本批 **FI-MAC-1B3c 本地新增**：固定 SSH 调用现有 VM `installation-evidence-query`，只收校验过的 canonical 摘要，要求全部执行/安装完成/恢复授权字段 false | **本地代码与测试已写，尚未 CI，未合并/安装** |
+| `sanq_install_live.py::open_live` | 私有实时 SSH 三帧原语：目标请求、人工 AWS 快照证据、Mac 离机 fsync 索引 ACK | 已有私有代码；**没有公开 submit CLI**，不得直接对生产调用 |
+| `install_minimal_executor.py installation-evidence-query` | 原 VM installer owner 的受限 root 两锁原件查询；返回原件结构核验，而非历史成功证书 | 已有代码；生产未安装；无已审精确 sudoers allowlist |
+
+注意：目前 ubuntu 方案 B 是**密码 sudo**。新增 `evidence` 的非交互 `sudo -n` 在没有经单独审阅的准确 `source-sha/retention-id` 允许规则时将拒绝。**不得以全量 NOPASSWD、任意 sudo 路径、生产授权或自动安装绕过**。公开提交路径仍缺少可审的人工 AWS 凭据/快照来源验证、离机保存原件/一次性交易/失败未知状态审查。
+
+## 3. 独立安全边界与失败语义
+
+- **单一权威：** VM `ops/release` 的固定安装合同、可信源码 archive/Manifest、九 helper、原双锁和 root 私有记录。不可在 Mac 创建第二份任务成功权威。
+- **受限 root 证据：** VM 的结构观察可核维护 marker 当前缺席、同代次原件及 manager 当下状态；预清 marker 的 `completion.json` 与 manager unit 已回收均**无法证明历史 clean exit**，`managerHistoricalCleanExitProven=false`、`installationComplete=false`、`restoreProven=false`。如需要后清标记持久证书，需要单独设计持久合同与故障窗口。
+- **硬故障：** SSH 失败/中断、超时、非 canonical 数据、源或身份不符、lock 不可取、目录/原件缺损、未知 plan、已改变目标、来源不可信 → BLOCKED/UNKNOWN；绝不重交 `installation-submit`、自动清 marker、擅自启动服务或推断成功。
+- **现场权限：** 用户批准了接口源码扩展，**没有批准**生产 sudoers、部署、快照创建、真实安装、AWS 网络修改或未知结果自动恢复。
+
+## 4. 剩余任务与执行顺序
+
+1. **FI-MAC-1B3c 本批交付：** 本地新公开 `evidence` 固定查询与负向测试；待 PR GitHub CI 才有源码验证，不得称已完成实机。
+2. **FI-MAC live peer 接口扩展（后续本地批次）：** 独立审阅原 `sanq_install_frames/evidence/offhost/live` 一次性交互、人工 AWS 真来源核验、Mac 离机耐久 ACK、凭证及退出清理；在用户明确授权的安全边界内实现，**在生产源/快照/权限/终态门禁没有明确验收前不开放生产提交**。
+3. **准确定义权限与上线时序：** 受限 VM `installation-evidence-query` 的 sudoers 精确白名单、source/runtime ownership、撤销路径需另外审阅；生产 sudo 方案和首装 bootstrap 先后次序未闭环，不能擅自把 G5 真实端到端从生产前门禁移动到安装后。
+4. **G5 真正运行：** 仅在具有完整受审 Runtime 安装、真实已有 plan ID、可信 SSH/hostkey/原件及业务依赖的目标机上，实测 `sanq-deploy-manual.sh status`；分别证明交互 sudo、结果解析、失败后 Mac TTY 恢复。允许结构化 UNKNOWN，不伪称健康或发布成功。
+
+可选方案：若坚持**生产首次安装前**完成 G5 全端到端，需另行建设完整真实依赖的非生产安装环境；不能在当前空 Ubuntu 实验机复制一两个脚本凑数。若需要改变原架构/长期授权或发布门禁，须先说明成本、影响及替代方案并获得新的明确批准。
+
+## 5. 阶段结论
+
+**G4 原生 SSH 历史 PASS；G5 静态调用链已审、实机 E2E 尚未执行；FI-MAC 只读 evidence 本地实现待 CI；首次安装 public submit 与可信历史终态仍 OPEN；生产 sudo 切换及 Runtime 首次安装继续 NO-GO。** 任何文档或 PR 合并都不代表实际 AWS/生产执行成功。

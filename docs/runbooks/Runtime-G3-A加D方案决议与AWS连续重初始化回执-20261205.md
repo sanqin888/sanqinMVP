@@ -4,6 +4,10 @@
 >
 > 本记录仅依据操作者于 2026-12-05 在当前对话提交的 AWS CloudShell、Lightsail 浏览器 SSH 输出和两张主机密钥警告截图；未通过 MCP 独立登录 AWS 实例，亦未从 AWS 平台审计日志独立证实每一步。保留 [2026-11-22 旧版 25.2 AWS 报告](Runtime-AWS实机sudo重初始化与离线救援演练报告-20261122.md) 的历史 **sudoers 1→2 / CA 1→2** 失败事实，不以此次成功覆盖。
 
+## 2026-12-05 后续决议：新版跨实例 SHA 重复验收 WAIVED
+
+用户在独立审阅后明确授权将“为完整 cloud-init 26.1 候选再额外创建一个不同 Instance ID，以观察 sudoers SHA 是否一致”的单项由生产前阻断改为 `G3_NEW_CANDIDATE_CROSS_INSTANCE_SHA_WAIVED`。它**没有执行，也不作 PASS**。依据是 11-22 旧候选 AWS 快照跨身份恢复的密码 sudo、Mac SSH 与离线救援实演，以及 12-05 新候选同实例 reboot / 连续两次 clean 后 SHA 稳定；两者组合为合理工程判断，**不是对新候选跨身份行为的直接证明**。本文件以下提到“新版候选跨实例尚未验收”的段落仍为历史事实，但该单项不再是本次生产 sudo 切换强制前置。新版本、异构平台、source identity/CA 或真实恢复失败应重新评估豁免。其余备份/恢复、G4/G5、公钥及按来源 sshd 验证、生产切换单独授权均继续阻断。G4 操作准备详见 [Mac SSH/TTY 只读验收](Runtime-G4-Mac-SSH-TTY-acceptance-20261205.md)。
+
 ## 1. 用户决议与风险接受边界
 
 用户于 2026-12-05 明确选择 [G3 最小方案](Runtime-G3-cloud-init与Lightsail幂等性收口-20261122.md) **A + D**：

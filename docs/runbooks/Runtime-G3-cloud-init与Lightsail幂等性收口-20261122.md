@@ -1,5 +1,11 @@
 # Runtime G3 — cloud-init sudo 与 Lightsail SSH CA 配置幂等性收口（2026-11-22）
 
+## 2026-12-05 后续决议：仅豁免新版候选跨实例 SHA 单项（优先于历史验收表）
+
+用户在已知 2026-11-22 **跨实例恢复能力已真实 PASS、但旧候选 sudoers 1→2**，以及 2026-12-05 **新候选在同一实例连续两次完整 clean 后 sudoers SHA 不变**的事实后，明确选择：**不再单独从 26.1 新候选快照创建另一台实例，仅为复测新 Instance ID 下 sudoers 原字节 SHA 是否不变**。该狭义单项登记 `G3_NEW_CANDIDATE_CROSS_INSTANCE_SHA_WAIVED`，结论是**未执行、豁免作为本次生产 sudo 切换的强制前置条件**，**不是 PASS**。由此替代下方历史验收矩阵中对此单项要求“必须新增实测”的解释，不篡改 11-22 原始实测及 12-05 连续 clean 回执。
+
+豁免**不**覆盖：已有的跨实例恢复可用性验收及恢复计划、生产新旧 VM 身份/hostkey 校验、准确 cloud-init 版本与 datasource、完整 sudoers 与 backup helper 规则、生产恢复快照/备份一致性、G4 Mac 真正公钥 SSH/TTY 认证、G5 正式 Runtime 只读 status E2E、用户对生产 sudo 切换和维护窗口的单独批准。以后若 cloud-init 包、datasource/user-data、CA 身份或快照恢复形态变化，必须重新评估豁免；不得以豁免理由关闭其余 NO-GO。详细决议与 G4 入口见 [G3 A+D AWS 回执](Runtime-G3-A加D方案决议与AWS连续重初始化回执-20261205.md)及 [G4 Mac SSH 只读预检](Runtime-G4-Mac-SSH-TTY-acceptance-20261205.md)。
+
 ## 2026-12-05 最新决议及实机复测（优先于下方 11-22 历史状态）
 
 用户明确选择 **A+D**：sudo 采用 cloud-init 官方完整规则块进行有限字节幂等收口；Lightsail CA 原平台脚本保持不动，有限接受已验证的同一 CA 指令重复风险，**不**视为 SSH 配置文本幂等 PASS。独立 AWS 实验机 `SanQ-G3-LAB-20261205` 实际安装 cloud-init `26.1-0ubuntu1~22.04.1`，直接核其 `write_sudo_rules` 的完整块包含判断；方案 B 及 sudoers 在普通重启、**连续两次** `cloud-init clean --reboot` 后保持 SHA 不变，`ubuntu P`、冷缓存拒绝免密与交互密码 sudo 均通过。与此同时 `TrustedUserCAKeys` **1→2→3**，CA 文件指纹和默认有效 SSH 认证配置保持不变，浏览器 SSH 两次因 hostkey 变化需重置记录后才恢复。正式来源特定 `sshd -T -C`、独立新 hostkey 指纹校验、Mac Runtime 真正端到端、**新候选从快照恢复到不同实例身份**仍未验收。准确回执、风险接受边界和复审触发条件见 [2026-12-05 A+D 决议与实机报告](Runtime-G3-A加D方案决议与AWS连续重初始化回执-20261205.md)。

@@ -1,5 +1,11 @@
 # SanQ 生产 VM：ubuntu sudo 密码认证与精确免密授权切换预案
 
+## 2026-12-05 后续调整：G3 新候选跨实例 SHA 单项 WAIVED，G4 已启动只读预检
+
+用户明确豁免“以 cloud-init 26.1 完整官方规则块为候选，再单独创建不同 Instance ID 的快照恢复机核 sudoers SHA”的**重复实验**作为生产 sudo 切换前置。原 2026-11-22 AWS 实例快照新身份恢复、SSH/密码 sudo 验收继续记历史 PASS；但其旧 sudoers 候选 **1→2 不幂等**仍是原始 FAIL，新候选跨新 Instance ID SHA 未执行、不记 PASS。此次豁免基于新版在同一实例两次完整 clean 的 SHA 稳定与 11-22 平台恢复实演，限定在已核的 Ubuntu 22.04.5/cloud-init 26.1 候选和当前风险背景，不将不同 datasource/版本或未来生产恢复结果默认视为已验。
+
+**其余生产切换门禁全部保留**：当前生产配置/版本及备份 helper 核查、主机密钥与用户身份、G4/G5 Mac 人工 SSH/TTY 和 Runtime status、最新业务恢复快照、自然备份回执、明确维护窗口与逐项现场写入授权。现在仍 `PRODUCTION_SUDO_CUTOVER_NO-GO`。G4 从 Mac 本地只读 `local-check`、真实终端和 SSH 来源/hostkey 预检开始；详见 [G4 受控验收](Runtime-G4-Mac-SSH-TTY-acceptance-20261205.md)。
+
 ## 2026-12-05：A+D 已获用户选择，AWS 26.1 连续两次 clean 已实测
 
 用户采用 G3 **A+D**（保留 cloud-init 官方完整密码 sudo 规则块；不改 Lightsail CA 所有者或自动清理重复配置，有限接受已验证同一 CA 指令重复风险）。`SanQ-G3-LAB-20261205` 的普通 reboot 与两次完整 clean 后，sudoers SHA 固定为 `0d9ae753040fa29a6993499dc35c6562615ed405a4559c56ff8d9c5f2f1c656e`；原一条 ubuntu 密码授权未增加，全量 NOPASSWD 未重现，密码 sudo 及浏览器 SSH 恢复成功。平台 `TrustedUserCAKeys` 仍 **1→2→3**，严格文本幂等 **FAIL**，与有效策略等价性应分开判定；两次 hostkey 警告只经浏览器重置记录恢复，独立新指纹核验仍需补证。

@@ -156,6 +156,109 @@ class TransportTests(unittest.TestCase):
 
 
 
+class PrivilegedEvidenceQueryTests(unittest.TestCase):
+    """The public observer cannot turn root records into installation authority."""
+
+    @staticmethod
+    def operation():
+        return observer._operation(["evidence", "--source-sha", SOURCE,
+                                    "--retention-id", RETENTION])
+
+    @staticmethod
+    def response():
+        return {"schemaVersion": 1,
+                "kind": "sanq-minimal-install-privileged-read-observation",
+                "outcome": "STRUCTURALLY_CONSISTENT_UNDER_PRIVILEGED_READ",
+                "requestedSourceSha": SOURCE, "retentionId": RETENTION,
+                "installationId": "c" * 64, "preclearCompletionSha256": "d" * 64,
+                "privilegedOriginalsStructurallyMatched": True,
+                "maintenanceMarkerAbsentAtRead": True, "managerUnitLoaded": False,
+                "managerHistoricalCleanExitProven": False,
+                "verificationFactsRecomputed": False, "awsOriginAuthenticated": False,
+                "offHostRestoreProven": False, "installationComplete": False,
+                "canExecute": False, "readyToInstall": False, "restoreProven": False}
+
+    @staticmethod
+    def encode(value):
+        return json.dumps(value, sort_keys=True, separators=(",", ":"),
+                          ensure_ascii=True) + "\n"
+
+    def test_exact_remote_root_query_not_submit_or_arbitrary_shell(self):
+        command = self.operation()
+        self.assertEqual(command["command"], "installation-evidence-query")
+        self.assertEqual(command["timeout"], 60)
+        self.assertEqual(command["remote"],
+            "/usr/bin/sudo -n -- /usr/bin/python3 -I -S -B "
+            "/opt/sanq/install-bootstrap/" + SOURCE +
+            "/ops/release/install_minimal_executor.py installation-evidence-query"
+            " --source-sha " + SOURCE + " --retention-id " + RETENTION)
+        self.assertNotIn("installation-submit", command["remote"])
+        self.assertNotIn("/bin/sh", command["remote"])
+        for flag in ("--host", "--exec", "--port", "--source-sha"):
+            argv = ["evidence", "--source-sha", SOURCE, "--retention-id", RETENTION,
+                    flag, "evil"]
+            with self.subTest(flag=flag), contextlib.redirect_stderr(io.StringIO()):
+                with self.assertRaises(SystemExit):
+                    observer._operation(argv)
+
+    def test_only_canonical_non_authorizing_bound_report_is_accepted(self):
+        report = self.response()
+        self.assertEqual(observer._evidence_observation(
+            self.operation(), self.encode(report)), report)
+        variants = []
+        for key, value in (
+            ("installationComplete", True), ("canExecute", True),
+            ("maintenanceMarkerAbsentAtRead", False),
+            ("privilegedOriginalsStructurallyMatched", False),
+            ("requestedSourceSha", "e" * 40), ("retentionId", "e" * 64),
+            ("installationId", "../unknown"), ("managerUnitLoaded", 1),
+            ("schemaVersion", True), ("kind", "foreign")):
+            variant = dict(report)
+            variant[key] = value
+            variants.append(self.encode(variant))
+        unknown = dict(report, extra="secret")
+        variants.extend((self.encode(unknown),
+            self.encode(report).replace('"outcome":', '"outcome":"UNKNOWN","outcome":'),
+            self.encode(report)[:-1],
+            self.encode(report) + "garbage\n",
+            self.encode(report).replace('"schemaVersion":1', '"schemaVersion":1 ')))
+        for raw in variants:
+            with self.subTest(raw=raw[-60:]), self.assertRaises(
+                    observer.transport.ClientError):
+                observer._evidence_observation(self.operation(), raw)
+
+    def test_real_public_entry_only_reports_checked_facts(self):
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(observer.sys, "platform", "darwin"), \
+             patch.object(observer.transport.os, "geteuid", return_value=501), \
+             patch.object(observer.transport, "_profile",
+                          return_value=contextlib.nullcontext({})), \
+             patch.object(observer.transport, "_execute",
+                          return_value=(0, self.encode(self.response()), "")) as remote, \
+             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(observer.main(["evidence", "--source-sha", SOURCE,
+                                            "--retention-id", RETENTION]), 0)
+        remote.assert_called_once()
+        self.assertEqual(remote.call_args.args[1]["remote"], self.operation()["remote"])
+        self.assertIs(json.loads(out.getvalue())["installationComplete"], False)
+        self.assertEqual(err.getvalue(), "")
+
+    def test_sudo_denied_and_remote_error_do_not_leak_or_claim_success(self):
+        out, err = io.StringIO(), io.StringIO()
+        with patch.object(observer.sys, "platform", "darwin"), \
+             patch.object(observer.transport.os, "geteuid", return_value=501), \
+             patch.object(observer.transport, "_profile",
+                          return_value=contextlib.nullcontext({})), \
+             patch.object(observer.transport, "_execute",
+                          return_value=(1, '{"outcome":"BLOCKED"}\n', "SECRET\n")), \
+             contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+            self.assertEqual(observer.main(["evidence", "--source-sha", SOURCE,
+                                            "--retention-id", RETENTION]), 1)
+        self.assertEqual(out.getvalue(), "")
+        self.assertIn("禁止自动重新提交", err.getvalue())
+        self.assertNotIn("SECRET", err.getvalue())
+
+
 class TargetMaterialTests(unittest.TestCase):
     """Operator-owned AWS observation is only structural input, never provenance."""
 
