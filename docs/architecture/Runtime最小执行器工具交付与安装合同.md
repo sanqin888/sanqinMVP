@@ -1,5 +1,12 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-05 — FI-MAC-1B6 AWS 三份元数据离线交叉核查（本地待审）
+
+**PR_3090_CI_7884_SUCCESS / DEV_ce185c1a / LOCAL_OFFLINE_AWS_METADATA_CROSSCHECK / AWS_ORIGIN_NOT_AUTHENTICATED / PUBLIC_SUBMIT_DISABLED / CI_NOT_RUN / PRODUCTION_NO-GO。** PR #3090 的 FI-MAC-1B5 三帧私有交接经 CI #7884 SUCCESS 合并 `dev`，但该交接依旧不证明快照 evidence 的 AWS 来源。因此本批仅在原 `ops/release` 增加**无副作用、无 AWS API 调用**的 `sanq_install_aws_metadata.py::compare_metadata`，仅对已进入第二帧（取得随机 challenge 和安装 ID）的 `frames.Review`，分别解析操作者提交的 STS `GetCallerIdentity`、Lightsail `GetInstance`、`GetInstanceSnapshot` 字节，交叉核账号及 ARN、源 VM/唯一系统盘、同 challenge 快照 name/state/fromInstance/zone/size 和输入时序。256 KiB 限制、重复键/非标准数字/错阶段均阻断，仅返回固定有限摘要与来源原字节 SHA-256，且 `awsOriginAuthenticated/operatorSessionAuthenticated/snapshotAvailable/readyToInstall/canExecute/installationComplete/restoreProven=false`。
+
+这些 JSON 字节即使声称来自官方 AWS CLI，**脱离原认证会话后也无法凭文本证明其真实来源**；不把 STS 账号字段、HTTPS 连接的假设、ISO 时间或快照 `available` 字段当认证证明。本批没有 CLI/SDK、凭据读取、网络、签名校验、SSH、sudo、新安装许可或持久原件；既有 `sanq_install_peer` 和正式 `sanq-install.sh` 都不调用此模块，不能推进真实安装。要把真实 AWS 查询纳入公开/私有操作者审批链，必须先定义有可信来源的本机/CloudShell AWS 认证会话与目标绑定，审查对外调用与凭据安全及可替代方案，再单独批准该执行边界。无架构图/九 helper/17+Manifest/原双锁变化；聚焦离线测试已编写但未运行。详见 [FI-MAC AWS 离线元数据交叉核查合同](../runbooks/Runtime-FI-MAC-AWS元数据离线交叉核查-20261205.md)。
+
+
 ## 2026-12-05 — FI-MAC-1B5 私有首次安装操作端三帧交接（本地，非生产）
 
 **OFFLINE_PEER_HANDOFF_LOCAL / PUBLIC_SUBMIT_DISABLED / AWS_ORIGIN_NOT_AUTHENTICATED / MAC_REAL_E2E_NOT_RUN / CI_NOT_RUN / FIRST_INSTALL_NO-GO。** 沿原 `ops/release` owner 新增 `sanq_install_peer.py::observe_one_session`，接受**已经由独立受审调用方打开**的 `sanq_install_live.LiveChannel`，但本模块不打开 SSH、不访问 AWS/凭据、不调用真实 sudo、不创建云快照或公开可执行 CLI。原固定 Mac hostkey profile 与原始目标文件结构复核之后，按唯一通道交接 VM 的 target-request → target 原字节、snapshot-request → 人工提供并由现有 `EvidenceReview` 校验的原始证据回复、index-transfer → 经原 `offhost.retain_index` 的 create-only/fsync/readback ACK；最后只返回现有 `SSH_CHILD_EXIT_ZERO_OBSERVED`，`installationComplete/canExecute/readyToInstall/restoreProven` 恒 false。
