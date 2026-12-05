@@ -40,7 +40,7 @@ def _hex(value, length):
 def _operation(argv):
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
     commands = parser.add_subparsers(dest="command", required=True)
-    for name in ("status", "check-target"):
+    for name in ("status", "check-target", "evidence"):
         sub = commands.add_parser(name, allow_abbrev=False)
         sub.add_argument("--source-sha", required=True, type=lambda v: _hex(v, 40))
         sub.add_argument("--retention-id", required=True, type=lambda v: _hex(v, 64))
@@ -49,10 +49,22 @@ def _operation(argv):
         parser.error("duplicate options are not accepted")
     args = parser.parse_args(argv)
     unit = UNIT_PREFIX + args.retention_id + ".service"
-    remote = ("/usr/bin/systemctl --system show " + unit
-              + " --no-pager --property=" + ",".join(KEYS)) if args.command == "status" else None
-    return {"command": "installation-status" if args.command == "status" else "target-check",
-            "remote": remote, "timeout": 60 if remote else 0,
+    if args.command == "status":
+        remote = ("/usr/bin/systemctl --system show " + unit
+                  + " --no-pager --property=" + ",".join(KEYS))
+    elif args.command == "evidence":
+        # Only the original root-owned installer can inspect retained originals.
+        # This is intentionally a noninteractive, exact-command sudo request:
+        # absent a separately approved sudoers rule it fails closed.
+        remote = ("/usr/bin/sudo -n -- /usr/bin/python3 -I -S -B "
+                  "/opt/sanq/install-bootstrap/" + args.source_sha
+                  + "/ops/release/install_minimal_executor.py installation-evidence-query"
+                  " --source-sha " + args.source_sha + " --retention-id " + args.retention_id)
+    else:
+        remote = None
+    kind = {"status": "installation-status", "check-target": "target-check",
+            "evidence": "installation-evidence-query"}[args.command]
+    return {"command": kind, "remote": remote, "timeout": 60 if remote else 0,
             "sourceSha": args.source_sha, "retentionId": args.retention_id,
             "unit": unit, "planId": None}
 
@@ -235,6 +247,45 @@ def _observation(operation, raw):
             "readyToInstall": False, "restoreProven": False}
 
 
+def _evidence_observation(operation, raw):
+    """Accept only the original installer root query's finite non-authority report."""
+    transport._need(type(raw) is str and 0 < len(raw.encode("utf-8")) <= 4096,
+                    "privileged evidence response size differs")
+    try:
+        value = json.loads(raw, object_pairs_hook=_pairs,
+            parse_constant=lambda _: transport._need(False, "nonfinite evidence field"))
+        canonical = json.dumps(value, sort_keys=True, separators=(",", ":"),
+                               ensure_ascii=True, allow_nan=False) + "\n"
+    except (ValueError, UnicodeError, TypeError, RecursionError):
+        raise transport.ClientError("privileged evidence response is invalid") from None
+    transport._need(type(value) is dict and canonical == raw
+        and set(value) == {"schemaVersion", "kind", "outcome", "requestedSourceSha",
+                           "retentionId", "installationId", "preclearCompletionSha256",
+                           "privilegedOriginalsStructurallyMatched", "maintenanceMarkerAbsentAtRead",
+                           "managerUnitLoaded", "managerHistoricalCleanExitProven",
+                           "verificationFactsRecomputed", "awsOriginAuthenticated",
+                           "offHostRestoreProven", "installationComplete", "canExecute",
+                           "readyToInstall", "restoreProven"}
+        and type(value["schemaVersion"]) is int and value["schemaVersion"] == 1
+        and value["kind"] == "sanq-minimal-install-privileged-read-observation"
+        and value["outcome"] == "STRUCTURALLY_CONSISTENT_UNDER_PRIVILEGED_READ"
+        and value["requestedSourceSha"] == operation["sourceSha"]
+        and value["retentionId"] == operation["retentionId"]
+        and type(value["installationId"]) is str
+        and re.fullmatch(r"[a-f0-9]{64}", value["installationId"]) is not None
+        and type(value["preclearCompletionSha256"]) is str
+        and re.fullmatch(r"[a-f0-9]{64}", value["preclearCompletionSha256"]) is not None
+        and value["privilegedOriginalsStructurallyMatched"] is True
+        and value["maintenanceMarkerAbsentAtRead"] is True
+        and type(value["managerUnitLoaded"]) is bool
+        and all(value[key] is False for key in (
+            "managerHistoricalCleanExitProven", "verificationFactsRecomputed",
+            "awsOriginAuthenticated", "offHostRestoreProven", "installationComplete",
+            "canExecute", "readyToInstall", "restoreProven")),
+        "privileged evidence is not an exact non-authorizing observation")
+    return value
+
+
 def main(argv=None):
     operation = _operation(sys.argv[1:] if argv is None else argv)
     attempted = False
@@ -255,11 +306,13 @@ def main(argv=None):
             print(json.dumps(local_report, sort_keys=True, separators=(",", ":")))
             return 0
         if code != 0:
-            if error:
+            if error and operation["command"] != "installation-evidence-query":
                 sys.stderr.write(error)
             print("安装任务结果未知；按原 source-sha/retention-id 核查，禁止自动重新提交。", file=sys.stderr)
             return code
-        report = _observation(operation, output)
+        report = (_evidence_observation(operation, output)
+                  if operation["command"] == "installation-evidence-query"
+                  else _observation(operation, output))
         print(json.dumps(report, sort_keys=True, separators=(",", ":")))
         return 0
     except transport.ClientInterrupted as error:

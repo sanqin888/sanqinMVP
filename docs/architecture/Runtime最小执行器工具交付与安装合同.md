@@ -1,5 +1,12 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-05 — FI-MAC-1B3c Mac root 原件查询公开入口（本地开发、未授权生产使用）
+
+**USER_APPROVED_INTERFACE_EXTENSION / LOCAL_SOURCE_EDIT / CI_NOT_RUN / NO_PR / NO_SUDOERS_CHANGE / NOT_INSTALLED / PRODUCTION_NO-GO。** 用户批准继续扩展原 `ops/release` 中受限首装操作者入口与可信只读结果查询。本批首先复用已合并的 VM `install_minimal_executor.py installation-evidence-query`，只在原 `sanq_install.py` 的既有公开只读 CLI 增加 `evidence --source-sha <40小写hex> --retention-id <64小写hex>`，通过固定 SSH profile/agent/hostkey、原只读 SSH 子进程及准确 `sudo -n -- /usr/bin/python3 -I -S -B /opt/sanq/install-bootstrap/<sha>/ops/release/install_minimal_executor.py installation-evidence-query ...` 调用，不接受任意远端命令、路径或参数。新增严格的 canonical JSON/字段集合/原代次/明确 false 授权位校验，root 拒绝或输出异常一律不宣称成功，不回显 root 查询 stderr，绝不提交、重试、清 marker、解除维护或修改 VM 原件。返回的 `STRUCTURALLY_CONSISTENT_UNDER_PRIVILEGED_READ` **不是持久安装完成证明**：`managerHistoricalCleanExitProven/installationComplete/canExecute/restoreProven` 始终 false。
+
+**明确受控门禁：** 现有方案 B ubuntu 密码 sudo 下该固定 `sudo -n` 查询没有额外精确 allowlist 时必定被拒绝，本批**不**擅自设置广泛 NOPASSWD、部署 sudoers、安装 bootstrap 或打开生产 SSH；单独审阅准确 source/retention 白名单、来源/owner、撤销和现场授权后才能在合规目标读取。已审私有 `sanq_install_live.py` 虽具活管道原语，公开 `installation-submit` 仍不存在；当前 G5 只读查询入口开发不等于首次安装提交 peer 完成，先继续审查 AWS 独立证据、离机 fsync 和实时身份/权限协议，禁止为赶进度直接公开私有 submit。**没有持久后清标记可信历史终态合同（B）**，需要单独设计。新增聚焦离线回归到既有 `test_sanq_deploy_install_status.py`，原 status/check-target 行为不变。CI 在用户批准远端交付后以 GitHub Actions 为准。
+
+
 ## 2026-11-03：Mac 人工 sudo TTY 通道与现有非交互边界并存（本地待审）
 
 **USER_APPROVED_ARCH_CHANGE / LOCAL_CODE / CI_NOT_RUN / NO_PR / NO_PRODUCTION_WRITE。** 用户在 2026-11-03 明确授权方案 C（单独显式人工 SSH TTY sudo 密码通道），不授权放宽旧 `ssh -n -T`、`sudo -n`、增加全局免密 sudo、修改生产实例或使用生产 Runtime 更新。现有部署工具未安装在生产；root 查询 PR #3080 已 CI SUCCESS 合并 `dev` `19237f13`，仍非生产验收。

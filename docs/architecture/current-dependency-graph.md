@@ -1,5 +1,10 @@
 # Current 12-context dependency graph
 
+## 2026-12-05：FI-MAC-1B3c 首次安装 root 原件查询公开 Mac 适配（本地）
+
+本批仍仅落在原 `ops/release` Runtime/Ops 所有者内：`sanq_install.py` 对原已有 `installation-evidence-query` 增加准确 source/retention 绑定的非交互只读 SSH 适配，消费现有 root 查询摘要并严格保持 `installationComplete/canExecute/restoreProven=false`。不跨 Orders/Payments/Accounting 等业务依赖边界，不修改原 VM helper 语义、维护双锁、持久状态、Manifest、模块接口或 12-context 依赖图及债务计数。新客户端能力**仍须独立特权 allowlist / 来源审阅与 VM 工具安装**才能现场运行；既有私有 live submit 尚未公开。相关运行合同见 [Runtime 最小执行器工具交付与安装合同](Runtime最小执行器工具交付与安装合同.md)。
+
+
 ## 2026-11-22：Runtime G3 cloud-init / Lightsail 只读根因与离线测试
 
 本批在既有 Runtime/Ops 范围新增 cloud-init 25.2 与 Lightsail user-data 追加机制的**纯离线特征模型测试**，并编写 G3 候选及风险门禁文档；没有新增生产脚本、root helper、unit、CI workflow、业务上下文依赖、运行状态 authority 或平台 SSH 配置所有者。既有 12-context 依赖图节点、直接导入及债务计数不变。源码 CI、AWS 动态复测与生产 sudo 切换均未通过/未执行；详见 [G3 方案](../runbooks/Runtime-G3-cloud-init与Lightsail幂等性收口-20261122.md)。
