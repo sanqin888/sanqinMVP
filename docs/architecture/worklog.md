@@ -1,5 +1,10 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-05 — FI-MAC-1B4 单组精确 sudoers 规则候选生成（本地待审）
+
+**LOCAL_SOURCE_ONLY / CI_NOT_RUN / NO_PR / NO_PRODUCTION_SUDOERS / G5_BLOCKED / FIRST_INSTALL_NO-GO。** 用户明确选择在现役 Ubuntu 22.04/sudo 1.9.9 上保持旧版系统，不使用 sudoers 正则或宽泛通配符，而采用单次已审 source(40hex)/retention(64hex) 的完整命令行有限 NOPASSWD 候选。在独立本地分支 `feat/runtime-fi-mac-exact-sudoers-20261205` 新增原 Ops/Runtime 所有者下 `sanq_install_sudoers.py` 离线文本渲染器，仅接受 `submit` 或 `evidence` 单用途和准确身份；不写文件或调用 sudo/SSH/AWS。新增 `test_sanq_deploy_install_sudoers.py` 负向测试验证规则和旧私有 live 固定命令精确一致、拒绝错误 ID、重复参数及宽泛授权；同步安装合同、12-context 依赖图与 [FI-MAC 权限手册](../runbooks/Runtime-FI-MAC-单次精确sudoers授权候选-20261205.md)。注意 sudoers 无原生“一次使用即失效”保证，必须配合原唯一事务/两锁/UNKNOWN 保持冻结及以后经批准的准确 sudoers 撤销。PR #3088 的 G4/G5 和 evidence 已经 CI #7879 SUCCESS 并合并 `dev@f5aa21f2`，**本批基于该最新 dev 创建新对齐分支、仍未独立运行 CI**；原 Mac `submit` 活执行入口仍未公开。MCP 工作区不能执行本地 lint/test/build，待审阅后另行授权交付。无系统软件升级、业务依赖、VM/生产更改；G5/首次安装仍 NO-GO。
+
+
 ## 2026-12-05 — FI-MAC-1B3c 首次安装 root 原件查询公开 Mac 适配（本地待审；G4/G5 文档已按最新事实收口）
 
 **USER_APPROVED_INTERFACE_EXTENSION / FI_MAC_1B3C_LOCAL_SOURCE / CI_NOT_RUN / NO_PR / NO_SUDOERS_CHANGE / INSTALL_SUBMIT_PEER_OPEN / PRODUCTION_NO-GO。** 用户已批准在原 `ops/release` 范围扩展首次安装操作者入口和可信结果查询。本批先完成最小且可独立审阅的只读接口切片：现有 `sanq-install.py` 新增准确来源/retention 绑定的 `evidence` 命令，仅用原受保护三文件 profile/SSH、准确 `sudo -n` VM root `installation-evidence-query`（此前已合并实现）。新增对 root 返回的准确 canonical JSON、事务身份及 false 权限标志校验，退出非零和敏感 stderr 不向操作员传播原文，禁止自动重试或通过预清 marker 宣称安装成功；聚焦负向测试同步扩展。现有 VM 安装器、Mac 原 `status/check-target`、两锁、Manifest 和历史审计语义未改；不新增广泛免密 sudo，生产 ubuntu 密码 sudo 因缺准确 allowlist 仍将拒绝此命令，尚未授权任何环境现场执行。审核 12-context 依赖图无新增业务节点/债务，相关安装合同及 FI-MAC runbook 已同步。**高风险 `installation-submit` 公开活通道和可信历史后清标记成功证书仍 OPEN**：现有私有 live peer 已实现但未接入，必须在 AWS 人工快照/离机耐久证据、准确授权、产物回收语义完成独立检查后分批审阅，不直接放开生产。当前本地分支 `docs/runtime-g3-restore-waiver-g4-readiness-20261205` 已保留前序文档提交，未推远端；MCP-workspace 无测试执行权限，以后提交远端须另获授权并经 GitHub CI。详见 [FI-MAC 首装运行手册](../runbooks/Runtime最小执行器首次安装Mac状态查询.md)及 [工具交付与安装合同](Runtime最小执行器工具交付与安装合同.md)。

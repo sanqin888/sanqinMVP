@@ -1,5 +1,12 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-05 — FI-MAC-1B4 单组准确参数 sudoers 候选生成（仅本地，未部署）
+
+**USER_APPROVED_EXACT_ARGV_SUDOERS_DIRECTION / LOCAL_CANDIDATE_SOURCE / CI_NOT_RUN / NO_PR / NO_PRODUCTION_WRITE / PRODUCTION_NO-GO。** 经审阅 G3 cloud-init、现役 Ubuntu 22.04/sudo 1.9.9 约束及 Mac/VM 固定 `installation-submit` 参数合同，用户批准采用**每次独立审阅一组 sourceSha(40 小写 hex)、retentionId(64 小写 hex)、操作用途**的精确 sudoers 规则，而不升级 sudo 或使用通配符/正则。原 `ops/release` 新增纯离线 `sanq_install_sudoers.py`，只渲染 `ubuntu ALL=(root) NOPASSWD: /usr/bin/python3 -I -S -B /opt/sanq/install-bootstrap/<source>/ops/release/install_minimal_executor.py <固定指令> --source-sha <source> --retention-id <retention>`；`submit` 与 `evidence` 互斥单条输出，不更改已有受限 VM 安装器、Mac 连接入口、两锁、持久状态或 sudoers。新聚焦测试核绝对路径/精确 argv 与旧活通道一致、拒绝不合法值/重复选项、无宽泛授权。
+
+**权限语义警告：** sudoers 在文件仍有效时**不能机械保证只执行一次**；本阶段的“单次”仅表示单一批准维护窗口中只有准确一组命令/身份，执行限于已审一次性 VM 安装事务合同，结束/事故后由经授权操作者撤销该临时规则并检查备份/全局 sudo 权限未漂移。既有 `_installation_namespace`、唯一事务和 UNKNOWN 不重交的保护仍不可替代；sudoers 也不校验脚本的原始字节，必须独立验 root-owned/bootstrap/Manifest 来源。**本批不安装 sudoers、不新增 NOPASSWD:ALL、不更改 cloud-init 或备份 helper、不执行现场 sudo/安装**。当期 G5/首次安装仍 NO-GO。生产写入、准确命令审阅及撤销须以后另获独立授权。详见 [FI-MAC 精确 sudoers 候选验收手册](../runbooks/Runtime-FI-MAC-单次精确sudoers授权候选-20261205.md)。
+
+
 ## 2026-12-05 — FI-MAC-1B3c Mac root 原件查询公开入口（本地开发、未授权生产使用）
 
 **USER_APPROVED_INTERFACE_EXTENSION / LOCAL_SOURCE_EDIT / CI_NOT_RUN / NO_PR / NO_SUDOERS_CHANGE / NOT_INSTALLED / PRODUCTION_NO-GO。** 用户批准继续扩展原 `ops/release` 中受限首装操作者入口与可信只读结果查询。本批首先复用已合并的 VM `install_minimal_executor.py installation-evidence-query`，只在原 `sanq_install.py` 的既有公开只读 CLI 增加 `evidence --source-sha <40小写hex> --retention-id <64小写hex>`，通过固定 SSH profile/agent/hostkey、原只读 SSH 子进程及准确 `sudo -n -- /usr/bin/python3 -I -S -B /opt/sanq/install-bootstrap/<sha>/ops/release/install_minimal_executor.py installation-evidence-query ...` 调用，不接受任意远端命令、路径或参数。新增严格的 canonical JSON/字段集合/原代次/明确 false 授权位校验，root 拒绝或输出异常一律不宣称成功，不回显 root 查询 stderr，绝不提交、重试、清 marker、解除维护或修改 VM 原件。返回的 `STRUCTURALLY_CONSISTENT_UNDER_PRIVILEGED_READ` **不是持久安装完成证明**：`managerHistoricalCleanExitProven/installationComplete/canExecute/restoreProven` 始终 false。
