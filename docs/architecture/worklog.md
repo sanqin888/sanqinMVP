@@ -1,5 +1,9 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-05 — FI-MAC-1B5 私有三帧操作端交接模型（本地待审）
+
+**FI_MAC_1B5_LOCAL / CI_NOT_RUN / PUBLIC_INSTALL_SUBMIT_NOT_CONNECTED / REAL_AWS_NOT_RUN / PRODUCTION_NO-GO。** 基于已合并 PR #3089 后的最新 `dev@841a61c8` 在独立 `feat/runtime-fi-mac-offline-submit-peer-20261205` 分支新增原 `ops/release` owner 的私有 `sanq_install_peer.py`：对已打开的原 `LiveChannel` 严格绑定原 Mac 目标字节/hostkey、三轮真实 VM frame 顺序、快照人工结构审阅、离机索引 fsync/readback 后的原生 ACK 和 SSH 子进程零退出观察。**本模块没有 SSH 启动点、公共 CLI、AWS API 认证或生产 sudo 权限**；供应者传入的快照回复虽可通过结构验收，但不能据此证明 AWS 来源，未来公开 submit 必须追加独立可信来源核查。异常只消耗本轮、不重连、重提、清事故标记或停止未知 manager。新增纯本地 `test_sanq_deploy_install_peer.py` 管道/负向测试，未在 MCP 工作区执行，生产仍 NO-GO。PR #3089 精确 sudoers 模板已 CI #7881 SUCCESS 并合并 dev，本分支从合并后的最新 dev 基线建立。详见 [FI-MAC 运行手册](../runbooks/Runtime最小执行器首次安装Mac状态查询.md)。
+
 ## 2026-12-05 — FI-MAC-1B4 单组精确 sudoers 规则候选生成（本地待审）
 
 **LOCAL_SOURCE_ONLY / CI_NOT_RUN / NO_PR / NO_PRODUCTION_SUDOERS / G5_BLOCKED / FIRST_INSTALL_NO-GO。** 用户明确选择在现役 Ubuntu 22.04/sudo 1.9.9 上保持旧版系统，不使用 sudoers 正则或宽泛通配符，而采用单次已审 source(40hex)/retention(64hex) 的完整命令行有限 NOPASSWD 候选。在独立本地分支 `feat/runtime-fi-mac-exact-sudoers-20261205` 新增原 Ops/Runtime 所有者下 `sanq_install_sudoers.py` 离线文本渲染器，仅接受 `submit` 或 `evidence` 单用途和准确身份；不写文件或调用 sudo/SSH/AWS。新增 `test_sanq_deploy_install_sudoers.py` 负向测试验证规则和旧私有 live 固定命令精确一致、拒绝错误 ID、重复参数及宽泛授权；同步安装合同、12-context 依赖图与 [FI-MAC 权限手册](../runbooks/Runtime-FI-MAC-单次精确sudoers授权候选-20261205.md)。注意 sudoers 无原生“一次使用即失效”保证，必须配合原唯一事务/两锁/UNKNOWN 保持冻结及以后经批准的准确 sudoers 撤销。PR #3088 的 G4/G5 和 evidence 已经 CI #7879 SUCCESS 并合并 `dev@f5aa21f2`，**本批基于该最新 dev 创建新对齐分支、仍未独立运行 CI**；原 Mac `submit` 活执行入口仍未公开。MCP 工作区不能执行本地 lint/test/build，待审阅后另行授权交付。无系统软件升级、业务依赖、VM/生产更改；G5/首次安装仍 NO-GO。

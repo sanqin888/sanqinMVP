@@ -1,5 +1,9 @@
 # Current 12-context dependency graph
 
+## 2026-12-05 — FI-MAC-1B5 私有 operator-peer 管道交接
+
+只在 `ops/release` 内部添加 `sanq_install_peer.py`：依赖既有 Mac target/固定 SSH/profile、`sanq_install_frames/evidence/live/offhost` 的受限公共模型/实现；无跨 12-context 业务边界依赖，无新的 VM helper、sudoers 安装器、AWS 自动代理、常驻服务或第二持久状态权威。业务上下文图边、SCC、债务基线不变。公网 submit CLI 仍保持不可用，快照真实性/精确授权未合格时不能执行 VM 安装。见 [Runtime 安装合同](Runtime最小执行器工具交付与安装合同.md)。
+
 ## 2026-12-05 — FI-MAC-1B4 精确 sudoers 单命令候选渲染（本地）
 
 本地新增的 `ops/release/sanq_install_sudoers.py` 是原 Runtime/Ops 范围的纯函数文本候选生成器及离线测试，不会创建 sudoers、调用云 API/SSH、执行 VM 安装或建立第二权限/安装状态权威。沿用已经冻结的固定解释器/脚本路径及 source/retention 识别，只增加开发侧候选审阅入口。未修改任何业务上下文、依赖、API、持久化格式、九个 helper、17/Manifest、架构图边、SCC 或债务基线；所有 sudoers 现场授权仍依原有独立门禁。见 [FI-MAC 安装合同](Runtime最小执行器工具交付与安装合同.md)。
