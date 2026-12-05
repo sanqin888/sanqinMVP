@@ -1,5 +1,9 @@
 # FI-MAC-1A：首次安装 Mac 只读状态查询
 
+## 2026-12-05 — FI-MAC-1B5 私有 peer 阶段（本地，禁止现场执行）
+
+现有 `sanq_install_live.open_live` 仍不是公开 CLI。本地新增的 `sanq_install_peer.observe_one_session` 仅连接**已开启且经受审的**单条 `LiveChannel`，复用原目标来源/hostkey、三个固定 VM frame、原 `EvidenceReview` 和原 `offhost.retain_index`；只有 create-only Mac 离机索引成功落盘、fsync、回读后才生成第三回执。SSH 子进程真实零退出也只报告 `SSH_CHILD_EXIT_ZERO_OBSERVED`，绝不声明安装成功。用户/快照字段均在现有结构合同下检查，但第三方提供的原始快照 reply **没有独立 AWS 来源认证**，而且**传入真实 LiveChannel 会真正发送 SSH 回复、推进 VM 首装，绝非 dry-run**，因此此私有代码**目前仅可在离线假进程中测试，禁止连接真实 AWS/生产 VM**，也不增加 `sanq-install.sh submit`。没有新 sudoers、现场云实例、SSH 连接、VM 安装或结果清理。断线/坏帧/未知结果一律保持 UNKNOWN，禁止自动重试或重开服务。相关安全/CI 状态详见 [安装合同](../architecture/Runtime最小执行器工具交付与安装合同.md)。
+
 ## 2026-12-05 — FI-MAC-1B3c 本地新增 root 原件审阅接口（非现场命令）
 
 本地源码已为 `sanq-install.sh` 添加第三个受控子命令 `evidence`，不改原 `status` / `check-target`。严格固定 `--source-sha`、`--retention-id`，通过已有 Mac 安全 SSH profile 和独立 VM 受限 `installation-evidence-query` 读取**仅摘要**，要求 VM 输出 canonical JSON，原身份一致，所有安装完成、可执行、恢复证明标志 false。无 sudo allowlist 时，特别是 G3 方案 B 密码 sudo 下，`sudo -n` 会拒绝，因此 **当前不能在 AWS 或生产执行该命令**；没有安装工具的实验机亦不能执行。此命令一旦单独完成权限部署审查后，只允许用于已安装 bootstrap 的同代次既有原件审阅，不替代旧 `systemctl show`、历史 cleanup 成功证书或发布状态。

@@ -1,5 +1,11 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-05 — FI-MAC-1B5 私有首次安装操作端三帧交接（本地，非生产）
+
+**OFFLINE_PEER_HANDOFF_LOCAL / PUBLIC_SUBMIT_DISABLED / AWS_ORIGIN_NOT_AUTHENTICATED / MAC_REAL_E2E_NOT_RUN / CI_NOT_RUN / FIRST_INSTALL_NO-GO。** 沿原 `ops/release` owner 新增 `sanq_install_peer.py::observe_one_session`，接受**已经由独立受审调用方打开**的 `sanq_install_live.LiveChannel`，但本模块不打开 SSH、不访问 AWS/凭据、不调用真实 sudo、不创建云快照或公开可执行 CLI。原固定 Mac hostkey profile 与原始目标文件结构复核之后，按唯一通道交接 VM 的 target-request → target 原字节、snapshot-request → 人工提供并由现有 `EvidenceReview` 校验的原始证据回复、index-transfer → 经原 `offhost.retain_index` 的 create-only/fsync/readback ACK；最后只返回现有 `SSH_CHILD_EXIT_ZERO_OBSERVED`，`installationComplete/canExecute/readyToInstall/restoreProven` 恒 false。
+
+**硬边界：** 传入的 `snapshot_reply_supplier` **仅能被现有模型做结构与代次校验，不能证明 AWS API 来源、人工会话和快照实际可用**；**若对其传入真实 LiveChannel，此模块确实会向 SSH 写入回复并推进 root 安装，不是空操作或真正的 dry-run**。所以此私有交接函数现阶段只允许离线假子进程测试，不能供生产提交入口或真实 VM 运行。未来只有独立审计 AWS 响应真实性、非营业窗口批准、精确单次 sudoers 授权、Mac 离机耐久现场回执及真实历史结果查询，才可能另行授权将 `open_live` 接入公开 submit。所有信号/异常/非零返回只冻结本地会话并保持远端 UNKNOWN，不重连、不重交、不清标记、不停止未知 systemd 任务。新增 `test_sanq_deploy_install_peer.py` 纯本地管道测试覆盖三帧绑定、错目标/错证据、无人工确认、已存在文件、错误退出/多余输出；不是实机测试。部署、安全权限和上游 VM 安装合同均不修改。该批从 PR #3089（CI #7881 SUCCESS）合并后的 `dev@841a61c8` 独立重新对齐，仍未获现场执行许可。
+
 ## 2026-12-05 — FI-MAC-1B4 单组准确参数 sudoers 候选生成（仅本地，未部署）
 
 **USER_APPROVED_EXACT_ARGV_SUDOERS_DIRECTION / LOCAL_CANDIDATE_SOURCE / CI_NOT_RUN / NO_PR / NO_PRODUCTION_WRITE / PRODUCTION_NO-GO。** 经审阅 G3 cloud-init、现役 Ubuntu 22.04/sudo 1.9.9 约束及 Mac/VM 固定 `installation-submit` 参数合同，用户批准采用**每次独立审阅一组 sourceSha(40 小写 hex)、retentionId(64 小写 hex)、操作用途**的精确 sudoers 规则，而不升级 sudo 或使用通配符/正则。原 `ops/release` 新增纯离线 `sanq_install_sudoers.py`，只渲染 `ubuntu ALL=(root) NOPASSWD: /usr/bin/python3 -I -S -B /opt/sanq/install-bootstrap/<source>/ops/release/install_minimal_executor.py <固定指令> --source-sha <source> --retention-id <retention>`；`submit` 与 `evidence` 互斥单条输出，不更改已有受限 VM 安装器、Mac 连接入口、两锁、持久状态或 sudoers。新聚焦测试核绝对路径/精确 argv 与旧活通道一致、拒绝不合法值/重复选项、无宽泛授权。
