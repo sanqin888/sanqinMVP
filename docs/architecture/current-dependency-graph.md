@@ -1,5 +1,10 @@
 # Current 12-context dependency graph
 
+## 2026-12-05 — FI-MAC-1B4 精确 sudoers 单命令候选渲染（本地）
+
+本地新增的 `ops/release/sanq_install_sudoers.py` 是原 Runtime/Ops 范围的纯函数文本候选生成器及离线测试，不会创建 sudoers、调用云 API/SSH、执行 VM 安装或建立第二权限/安装状态权威。沿用已经冻结的固定解释器/脚本路径及 source/retention 识别，只增加开发侧候选审阅入口。未修改任何业务上下文、依赖、API、持久化格式、九个 helper、17/Manifest、架构图边、SCC 或债务基线；所有 sudoers 现场授权仍依原有独立门禁。见 [FI-MAC 安装合同](Runtime最小执行器工具交付与安装合同.md)。
+
+
 ## 2026-12-05：FI-MAC-1B3c 首次安装 root 原件查询公开 Mac 适配（本地）
 
 本批仍仅落在原 `ops/release` Runtime/Ops 所有者内：`sanq_install.py` 对原已有 `installation-evidence-query` 增加准确 source/retention 绑定的非交互只读 SSH 适配，消费现有 root 查询摘要并严格保持 `installationComplete/canExecute/restoreProven=false`。不跨 Orders/Payments/Accounting 等业务依赖边界，不修改原 VM helper 语义、维护双锁、持久状态、Manifest、模块接口或 12-context 依赖图及债务计数。新客户端能力**仍须独立特权 allowlist / 来源审阅与 VM 工具安装**才能现场运行；既有私有 live submit 尚未公开。相关运行合同见 [Runtime 最小执行器工具交付与安装合同](Runtime最小执行器工具交付与安装合同.md)。

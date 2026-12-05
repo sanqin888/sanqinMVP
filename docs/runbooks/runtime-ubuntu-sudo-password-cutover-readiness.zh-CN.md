@@ -1,5 +1,9 @@
 # SanQ 生产 VM：ubuntu sudo 密码认证与精确免密授权切换预案
 
+## 2026-12-05 补充：FI-MAC 精确 sudoers 动态身份的审阅方式（非生产操作）
+
+为兼容 Ubuntu 22.04/sudo 1.9.9，采用每个**已审来源 SHA 与 retention ID、单条 VM 固定指令**的完整参数匹配候选，不为正则语法单独升级 sudo；新增纯离线渲染器及测试。不能将模板误作上线授权：sudoers 规则仍有效时可重复调用，并非自动一次性票据；必须靠已有 VM 根目录/两锁/单事务拒绝重交和独立授权的维护窗口/撤销流程约束。普通 `ubuntu` 管理员密码 sudo、cloud-init 官方生成规则块、现有 `sanq-backup` 专用 sudoers 均保持不变；实际安装前需核根所有权、全部 sudoers 匹配顺序、候选 `visudo` 及完整回滚快照。详见 [FI-MAC 精确规则设计](Runtime-FI-MAC-单次精确sudoers授权候选-20261205.md)。本次只完成本地源码候选，现场 sudo/生产切换维持 **NO-GO**。
+
 ## 2026-12-05 后续调整：G3 新候选跨实例 SHA 单项 WAIVED，G4 已启动只读预检
 
 用户明确豁免“以 cloud-init 26.1 完整官方规则块为候选，再单独创建不同 Instance ID 的快照恢复机核 sudoers SHA”的**重复实验**作为生产 sudo 切换前置。原 2026-11-22 AWS 实例快照新身份恢复、SSH/密码 sudo 验收继续记历史 PASS；但其旧 sudoers 候选 **1→2 不幂等**仍是原始 FAIL，新候选跨新 Instance ID SHA 未执行、不记 PASS。此次豁免基于新版在同一实例两次完整 clean 的 SHA 稳定与 11-22 平台恢复实演，限定在已核的 Ubuntu 22.04.5/cloud-init 26.1 候选和当前风险背景，不将不同 datasource/版本或未来生产恢复结果默认视为已验。
