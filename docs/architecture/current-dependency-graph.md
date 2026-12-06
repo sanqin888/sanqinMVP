@@ -1,5 +1,14 @@
 # Current 12-context dependency graph
 
+## 2026-12-05 — FI-MAC-1B9B Mac 离线决定存储
+
+同一 Runtime/Ops owner 新增 manual_admission，依赖既有 manual_witness、frames 及 offhost 私有文件系统检查；不改变 offhost 索引权威或 VM 协议，不新增跨业务上下文边、SCC 或兼容路径；17+Manifest、九 helper、双锁、1800 秒等待不变。仅静态审阅，未执行架构测试。
+
+## 2026-12-05 — FI-MAC-1B9A 人工见证协议差异仅文档审计
+
+基于 PR #3092 CI #7889 SUCCESS、合并 `dev@9d9d8b45`，对原 VM `install_minimal_executor.py` 的快照 evidence、Mac `EvidenceReview` 和新离线 witness 比对，确认将来**需要**一个显式版本化人工见证接受分支而不能把旧 `authenticatedAwsSession=true` 改义。此阶段只记录两端协议及 1800 秒快照等待风险的选择，**没有**修改生产行为、跨上下文依赖、架构所有者、12-context 直接导入边、SCC、17+Manifest、九 helper、双锁或备份恢复。若用户授权后增量修改原 VM/Mac 外部协议，必须在该代码批再次审计 expand-contract 与变更影响。见 [FI-MAC-1B9A 审计](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+
 ## 2026-12-05 — FI-MAC-1B8 受限人工见证模型（无业务依赖图变化）
 
 用户已授权受限人工见证路径的本地实现：新增 `ops/release/sanq_install_manual_witness.py`，只引用同所有者原 `sanq_install_frames` 与 `sanq_install_aws_metadata`，不新增 AWS API/CLI/网络、root helper、公开 submit、VM 协议或第二永久状态权威；结构检查仅报告人工声明并保留所有生产执行许可为 false。没有改变 12-context 业务所有权/直接导入债务/SCC、Manifest/双锁、应用依赖或部署单元。见 [FI-MAC-1B8 合同](../runbooks/Runtime-FI-MAC-1B8-受限人工见证离线合同-20261205.md)。

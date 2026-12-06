@@ -1,5 +1,14 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-05 — FI-MAC-1B9B 离线一次性人工决定（本地待审）
+
+**LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / PUBLIC_SUBMIT_DISABLED / PRODUCTION_NO-GO。** 用户明确授权 Mac 离线批准/拒绝原件与测试，沿用 1B9A 未推送分支和设计文档；新增 `ops/release/sanq_install_manual_admission.py` 与 `ops/release/tests/test_sanq_deploy_install_manual_admission.py`。原始见证/三份 AWS JSON 摘要绑定、create-only 0600、双 fsync/Darwin fullsync、读回、拒绝重复与故障冻结；保留 1800 秒，不改 VM、SSH submit、依赖或生产。实际 CI 与 Mac 真机耐久验证未完成；1B9C 独立授权仍待。见 [1B9 审计](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-05 — FI-MAC-1B9A 真实协议兼容/人工批准时序审计（本地待审）
+
+**PR_3092_CI_7889_SUCCESS / MERGED_DEV_9d9d8b45 / FI_MAC_1B9A_DESIGN_ONLY / NO_CODE_OR_PERMISSION_CHANGE / PRODUCTION_NO-GO。** PR #3092 最终 HEAD `70237f22` 的 Python 3.14.10、默认/3.10 两条 Release、Runtime/C1 与汇总 CI #7889 完成 SUCCESS，squash 合并 `dev@9d9d8b45`。工作区 `git fetch origin dev` 后新建 `docs/runtime-fi-mac-1b9-manual-admission-protocol-review-20261205`，只读审阅 VM 现役快照合同 `operatorVerification.method=operator-authenticated-aws-session` 且 `authenticatedAwsSession=true`、Mac `EvidenceReview` 与新增手动 `ManualWitnessReview` 的明确来源语义冲突。拟推荐增量版本化人工见证 method 与本机 create-only/耐久人工批准记录，拒绝以旧认证 true 代替人证；具体 VM/Mac 外部协议和 approval 权威改变须先讲清影响并独立获授权。另查当前 VM 第二帧与活 SSH 最多 1800 秒（30 分钟），人工声明最长 1 小时不延长真实等待，若手动 60 GiB 快照无法准时 available 须事故冻结 UNKNOWN，不可重试。研究两条时序方案及明确缺口后停止于文档审计；本批没有改代码、仓库依赖、AWS/IAM、sudoers、现场快照、实验机或生产 Runtime，不提交 PR。详见 [FI-MAC-1B9A 方案](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+
 ## 2026-12-05 — FI-MAC-1B8 CloudShell 只读实证、受限人工见证本地模型与准入合同
 
 **IAM_CLOUDSHELL_READ_OBSERVED_PASS / FI_MAC_1B8_LOCAL_CODE_AUTHORED / CI_UNVERIFIED_AT_AUTHORING / PRODUCTION_FIRST_INSTALL_BLOCKED / NO_LIVE_SUBMIT / NO_AWS_OR_VM_WRITE。** 用户已在 IAM `sanq-operator` 完成控制台登录、密码更换与 MFA，CloudShell `sts get-caller-identity` 成功；同一区域 `ca-central-1` 的生产 `Sanq-AWS` 和实验 `SanQ-G3-LAB-20261205` 实例可见，`Sanq-AWS` 唯一系统盘 `/dev/sda1` 60 GiB。随后准确只读 `GetInstanceSnapshot` 返回历史手动快照 `Sanq-AWS-1795323254`、`available`、`fromInstanceName=Sanq-AWS`、`isFromAutoSnapshot=false`、60 GiB、`createdAt=2026-11-22T04:54:23.693000+00:00`。这些是操作者在 AWS 会话取得并提供的回执；MCP 未执行 AWS 查询或认证其 API 来源。仅将 CloudShell/IAM 所需只读能力记为观察 PASS；历史快照不能用于未来首装所需新 challenge，不能证明 DB 一致性、可恢复或完成 AWS 来源认证。
