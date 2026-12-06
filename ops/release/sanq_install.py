@@ -224,18 +224,23 @@ def _manager_exec_matches(raw, expected):
 def _observation(operation, raw):
     fields = _manager_fields(raw)
     loaded = fields["LoadState"] == "loaded"
+    manual = False
     if loaded:
-        transport._need(fields["Transient"] == "yes" and fields["Type"] == "oneshot"
-                        and _manager_exec_matches(fields["ExecStart"],
-                              _task_argv(operation["sourceSha"], operation["retentionId"], "run"))
+        def matches(prefix):
+            return (_manager_exec_matches(fields["ExecStart"],
+                              _task_argv(operation["sourceSha"], operation["retentionId"], prefix + "run"))
                         and _manager_exec_matches(fields["ExecStopPost"],
-                              _task_argv(operation["sourceSha"], operation["retentionId"], "cleanup")),
+                              _task_argv(operation["sourceSha"], operation["retentionId"], prefix + "cleanup")))
+        manual = matches("manual-")
+        transport._need(fields["Transient"] == "yes" and fields["Type"] == "oneshot"
+                        and (manual or matches("")),
                         "manager unit does not match the requested first-install task identity")
     else:
         transport._need(fields["ExecStart"] == "" and fields["ExecStopPost"] == ""
                         and fields["InvocationID"] == "",
                         "unloaded installation task has ambiguous manager identity")
-    return {"schemaVersion": 1, "kind": "sanq-install-task-manager-observation",
+    return {"schemaVersion": 2 if manual else 1, "kind": "sanq-install-task-manager-observation",
+             **({"admissionMode": "operator-cloudshell-manual-witness-v1"} if manual else {}),
             "outcome": "MANAGER_UNIT_OBSERVED" if loaded else "MANAGER_UNIT_NOT_FOUND",
             "requestedSourceSha": operation["sourceSha"],
             "retentionId": operation["retentionId"], "unit": operation["unit"],
@@ -258,6 +263,7 @@ def _evidence_observation(operation, raw):
                                ensure_ascii=True, allow_nan=False) + "\n"
     except (ValueError, UnicodeError, TypeError, RecursionError):
         raise transport.ClientError("privileged evidence response is invalid") from None
+    manual = type(value) is dict and value.get("admissionMode") == "operator-cloudshell-manual-witness-v1"
     transport._need(type(value) is dict and canonical == raw
         and set(value) == {"schemaVersion", "kind", "outcome", "requestedSourceSha",
                            "retentionId", "installationId", "preclearCompletionSha256",
@@ -265,8 +271,8 @@ def _evidence_observation(operation, raw):
                            "managerUnitLoaded", "managerHistoricalCleanExitProven",
                            "verificationFactsRecomputed", "awsOriginAuthenticated",
                            "offHostRestoreProven", "installationComplete", "canExecute",
-                           "readyToInstall", "restoreProven"}
-        and type(value["schemaVersion"]) is int and value["schemaVersion"] == 1
+                           "readyToInstall", "restoreProven"} | ({"admissionMode"} if manual else set())
+        and type(value["schemaVersion"]) is int and value["schemaVersion"] == (2 if manual else 1)
         and value["kind"] == "sanq-minimal-install-privileged-read-observation"
         and value["outcome"] == "STRUCTURALLY_CONSISTENT_UNDER_PRIVILEGED_READ"
         and value["requestedSourceSha"] == operation["sourceSha"]

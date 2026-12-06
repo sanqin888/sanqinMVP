@@ -2,8 +2,8 @@
 
 No CLI, subprocess, SSH, AWS API, credentials or installation authority.
 The caller supplies an already-reviewed offline round and local text streams.
-Human input is a claim, not authenticated identity; blocking input is NOT a
-live transport deadline. Never pass these streams or outputs to a live peer.
+Human input is a claim, not authenticated identity. A separately reviewed
+private live caller MUST supply bounded terminal IO and a monotonic guard.
 """
 import datetime as dt
 import hashlib
@@ -78,17 +78,23 @@ def _prompt(reader, writer, message, choices):
 
 
 def review_and_build(review, directory, *, window_start_utc, window_end_utc,
-                     witnessed_at_utc, request_sent_at, reader, writer):
+                     witnessed_at_utc, request_sent_at, reader, writer, budget_check=None, live_context=False):
     """One offline human review; retain exact inputs before durable decision.
 
     Directory is an explicitly confirmed private local directory with the three
     fixed 0600 input files. Create-only copies and the witness are retained in
     the same directory as the existing approval and index. Unknown effects are
     never deleted. A refusal returns no reply. Times model an offline session;
-    constructedAt is NOT a VM receipt timestamp.
+    constructedAt is NOT a VM receipt timestamp. A live private caller may
+    supply a monotonic guard and a bounded terminal adapter; the request time
+    then represents local observation, not VM send. No SSH IO occurs here.
     """
     frames._need(type(review) is frames.Review)
     try:
+        frames._need(type(live_context) is bool and (budget_check is None or callable(budget_check))
+                     and (not live_context or callable(budget_check)))
+        if budget_check is not None:
+            budget_check()
         frames._need(review.manual_protocol and review.phase == 2 and not review.failed
                      and not review.manual_attempted and review.manual_materials is None
                      and review.manual_binding is None and not review.offhost_attempted)
@@ -105,11 +111,15 @@ def review_and_build(review, directory, *, window_start_utc, window_end_utc,
                      and dt.timedelta(0) < end - start <= dt.timedelta(hours=1))
 
         def check_time():
+            if budget_check is not None:
+                budget_check()
             now = dt.datetime.now(dt.timezone.utc)
             frames._need(initial <= now < deadline)
             return now
 
+        check_time()
         sts_raw, instance_raw, snapshot_raw = _load_inputs(directory, uid)
+        check_time()
         comparison = aws.compare_metadata(review, sts_raw, instance_raw, snapshot_raw,
                                           observed_at=witnessed_at_utc)
         snapshot = aws._json_object(snapshot_raw)["instanceSnapshot"]
@@ -131,9 +141,11 @@ def review_and_build(review, directory, *, window_start_utc, window_end_utc,
         raw = frames._canonical(witness)
         frames._frame(raw, 16 * 1024)
         digest = _sha(raw)
+        check_time()
         # Show the exact proposed statement, including every claim and digest.
         _prompt(reader, writer,
-                "OFFLINE ONLY / not AWS authentication or installation approval.\n"
+                ("ACTIVE PRIVATE INSTALLATION / approving evidence may advance root writes; not AWS authentication.\n"
+                 if live_context else "OFFLINE ONLY / not AWS authentication or installation approval.\n") +
                 "Confirm this is your private off-host local directory, not a VM: " + ascii(directory) + "\n"
                 "Confirm every statement, including console, CloudShell, MFA, exact snapshot, "
                 "no credentials exported and single window.\n"
@@ -149,17 +161,21 @@ def review_and_build(review, directory, *, window_start_utc, window_end_utc,
             check_time()
             admission._retain_original(directory, name, original, uid, fullsync)
         review.manual_materials = files
+        check_time()
         choice = _prompt(reader, writer,
             "Confirm the retained originals are on your private off-host computer, not the VM.\n"
-            "Type APPROVE " + digest + " or REJECT " + digest + " (offline decision only).",
+            "Type APPROVE " + digest + " or REJECT " + digest +
+            (" (active evidence decision, may advance installation)." if live_context else " (offline decision only)."),
             ("APPROVE " + digest + "\n", "REJECT " + digest + "\n"))
         check_time()
         with _private_directory(directory, uid) as root:
             for name, original in files:
                 frames._need(_readback(root, name, uid, len(original)) == original)
+        check_time()
         decision = admission.retain_decision(review, raw, sts_raw=sts_raw, instance_raw=instance_raw,
             snapshot_raw=snapshot_raw, directory=directory, decision=choice.split(" ", 1)[0],
             confirmed_witness_sha256=digest, operator_confirmed_off_host=True)
+        check_time()
         if decision["decision"] == "REJECT":
             return {"replyOriginal": None, "evidenceReview": None, "decisionObservation": decision}
         reply = _reply(review)

@@ -1,6 +1,14 @@
 # Runtime 最小执行器工具交付与安装合同
 
-## 2026-12-05 — FI-MAC-1B9D1 离线操作员流程（本地待审）
+## 2026-12-05 — FI-MAC-1B9D2 本地实施（待审阅）
+
+D2 源码已按用户明确授权本地实施。独立精确 manual submit/run/cleanup，复用原 unit/事务空间/双锁/安装 owner；原件 v2 mode 绑定、历史与 stop-post 同代校验，旧 v1 与原认证 grant 不扩大。Mac 私有 peer、同一帧截止与写前原件复核已接线；公开 submit 禁用，候选 sudoers 未安装。未执行 CI/Live/AWS/生产。参见 [D2 实施](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-05 — FI-MAC-1B9D2 活动准入预审（历史设计记录）
+
+PR #3095 / CI #7895 SUCCESS / dev@f736d335。D2 推荐独立精确 VM manual submit/run/cleanup 操作身份，复用原 unit/namespace/双锁和安装 owner，旧三 verb 及 sudoers 不扩大；mode 贯穿 manager context、task-originals v2、stop-post、只读历史，旧 v1 兼容。Mac 私有人工 peer 共享每帧绝对 deadline（含前轮写入/VM 准备的保守预算），VM 1800 秒权威、64/32 KiB 不变；禁止自动重交和未知任务清理。该方案改变实际 root 准入合同，需明确授权才改源码；D3 public submit 与现场权限仍独立。详见 [1B9 实施及审计](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。当前只改文档，Live 禁止，生产 NO-GO。
+
+## 2026-12-05 — FI-MAC-1B9D1 离线操作员流程（原本地记录，PR #3095 已合并）
 
 PR #3094 / CI #7893 SUCCESS / dev@0edd6cdf。新增私有 Mac `sanq_install_manual_operator`：固定三份私有原始 AWS JSON，显式两次摘要确认、原字节 create-only 耐久留存、一次性审批、v2 回复生成与既有 EvidenceReview 验证；在第三帧复核 D1 原件。旧 B/C 行为及 VM 协议、Live 阻断均不改变。离线 constructedAt 非真实 VM receipt，阻塞输入无硬截止，D2 必须另行解决统一真实等待预算并获激活授权。17 个离线测试方法，CI 未运行，生产 NO-GO。详见 [1B9 实施](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 

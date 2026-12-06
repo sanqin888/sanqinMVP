@@ -57,6 +57,24 @@ class EvidenceReview:
         self.snapshot_identity = None
         self.reply_sha256 = None
 
+    def recheck_manual_reply(self, raw):
+        """Exact D1 durable originals immediately before private live write."""
+        import sanq_install_manual_admission as admission
+        _need(self.round.manual_protocol and self.finished and not self.failed
+              and self.round.phase == 2 and not self.round.failed
+              and self.round.manual_materials is not None
+              and self.reply_sha256 == hashlib.sha256(raw).hexdigest())
+        try:
+            decision_raw, witness_raw, _ = admission.approved_original(self.round)
+            operator = frames._frame(raw, 65536)["evidence"]["operatorVerification"]
+            _need(operator["manualAdmissionDecisionOriginal"].encode("ascii") == decision_raw
+                  and operator["witnessOriginal"].encode("ascii") == witness_raw)
+            return _timestamp(frames._frame(decision_raw, 16 * 1024)["decisionDeadlineUtc"])
+        except BaseException:
+            self.round.failed = True
+            self.failed = True
+            raise
+
     def inspect(self, raw, *, request_sent_at, reply_received_at):
         if self.round.manual_protocol and (self.finished or self.failed):
             self.round.failed = True

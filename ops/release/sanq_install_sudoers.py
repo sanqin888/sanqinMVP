@@ -13,6 +13,7 @@ INTERPRETER = "/usr/bin/python3"
 BOOTSTRAP = "/opt/sanq/install-bootstrap/"
 INSTALLER = "/ops/release/install_minimal_executor.py"
 COMMANDS = {"submit": "installation-submit",
+             "manual-submit": "installation-manual-submit",
             "evidence": "installation-evidence-query"}
 
 

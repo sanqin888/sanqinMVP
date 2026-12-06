@@ -1,8 +1,47 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **状态：DESIGN_ONLY / PR_3092_CI_7889_SUCCESS_MERGED_DEV_9d9d8b45 / BOUNDED_MANUAL_ATTESTATION_DIRECTION_APPROVED / LIVE_VM_PROTOCOL_CHANGE_NOT_AUTHORIZED / PUBLIC_SUBMIT_DISABLED / PRODUCTION_NO-GO。** 本批仅梳理原有受限安装协议与 FI-MAC-1B8 纯离线审核之间的差异，未改源码、AWS/SSH/sudoers、生产 VM 或客户端公开入口。
+> **当前状态：D2_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / PUBLIC_SUBMIT_DISABLED / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** D2 已获本地源码与离线测试授权；未实际启动 Live、安装 sudoers、调用 AWS 或进行生产操作。较早各段设计记录按历史保留，当前状态以 0D 为准。
 
-## 0B. FI-MAC-1B9D1 — 离线操作员流程（本地待审）
+## 0D. FI-MAC-1B9D2 — 已授权的本地源码交付（待审阅、未执行 CI）
+
+基线：PR #3095 / CI #7895 SUCCESS / dev `f736d335f63a307fa6582e3f4a7dac9086243a7e`。用户明确授权 D2 独立 VM 人工操作身份、manager/原件绑定、历史/失败处置、Mac 私有 Live 和统一预算；只允许本地源码及离线测试。
+
+**D2_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / PUBLIC_SUBMIT_DISABLED / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。**
+
+- VM 精确新增 `installation-manual-submit/run/cleanup` 三个操作；复用原 source bootstrap 验证、retention 对应 unit、事务空间、双锁、安装 owner 与失败停写。旧 submit/run/cleanup 不接受 manual evidence，也没有可选的公开 mode flag。独立人工 submit 的候选 sudoers 只渲染，不安装；不能授予 run/cleanup 给 Mac。
+- manager 同时核对 ExecStart、ExecStopPost、实际 cgroup/cmdline、InvocationID；task-originals v2 额外绑定 admissionMode，原 v1 保持原格式，禁止混合。人工 run 仅接收 v2，源及 retention 从当前原件推导，继续使用原件、恢复、停写及 tool-write gate。历史和 cleanup 使用同一 generation 与模式，历史仅观察；失败继续原 original-writer containment，不重启或重试。
+- Mac 新私有 peer：确认独立维护窗口与 START 原件身份后，使用独立精确 SSH 操作；接到 VM challenge 后提示人工准备三个原件、READY、WITNESS、APPROVE/REJECT。复用 D1 原始 bytes 持久化、C v2 和原第三帧 ACK；实际写入前再次读取决定、四份材料和索引原件。人工输入采用非阻塞 FD/select，所有检查共享每帧截止；第二帧从上一次写入开始保守计时，不刷新为新的 1800 秒。VM 接收时间仍由 VM 独立判定。
+- Mac 只读 status/evidence 可识别 v2，不增加公开 submit；SSH exit=0 不作为安装成功证据。关闭本地子进程不代表取消独立 manager unit。任何失败停止本地会话、保留已写原件，不猜测远端状态或自动重交。
+- 新增两个离线测试文件，覆盖精确操作与历史配对、v1/v2 原件隔离、真实本地 pipe 三帧、超时/拒绝、完整 VM 模型及 stop-post。这里只编写并静态审阅，未执行测试；待用户批准后交由现有 CI 执行。
+- 限制：Mac 保守预算可能因 VM 准备耗时或时钟偏差而提前拒绝；普通文件 IO/fsync 等系统调用不能保证即时中断，只能返回后再检查截止；离线模型不能证明 macOS TTY、真实 systemd/SSH、AWS 来源、60 GiB snapshot 时长、灾备恢复或现场 sudoers。D3 仍须独立审批、现场验证、操作窗口及回退计划；本阶段未实际执行 AWS、SSH、VM 安装、sudoers 或生产操作。
+
+## 0C. FI-MAC-1B9D2 — 活动准入与时序接线审计（历史设计记录）
+
+[PR #3095](https://github.com/sanqin888/sanqinMVP/pull/3095) HEAD `dd171f12cf8424886e2997b034a9931229bdf7fc`、[CI #7895](https://github.com/sanqin888/sanqinMVP/actions/runs/47591991385) SUCCESS、squash 合并 `dev@f736d335f63a307fa6582e3f4a7dac9086243a7e`。D1 SOURCE/CI VERIFIED，非 macOS 真机验证。以下是待批准方案，不是已实现或已授权的活操作。
+
+### 受控准入：推荐独立精确操作，而非回复开关
+
+- 现有 `_installation_task_submit_args` 生成固定 systemd transient oneshot，run/cleanup argv、实际 /proc cmdline、cgroup、InvocationID、root 身份、双锁、bootstrap/source 都是已有门禁；`_installation_task_entry` -> `_complete_installation` -> `_observe_installed_runtime` -> snapshot/ACK -> tool write 是真实写路径。C 的拒绝点在 snapshot-review 持久化前，不能直接删除或按回复版本开启。
+- 建议最小独立 VM 精确操作 `installation-manual-submit`，及与其对应的 `installation-manual-run` / `installation-manual-cleanup`；旧三 verb、原 argv、旧 sudoers grant 均维持原认证 v1，拒绝 v2。新 submit 仅在单独授权的精确 source/retention root 操作内接受人工模式；无通用 --allow-manual、环境变量、自报 JSON 或历史文件恢复授权。Mac 仅新增受限私有 caller，仍无公开 submit。D2 可提供未安装的独立 sudoers 候选渲染及隔离 fixture，但 D3 才审定/安装任何现场权限。无需新 VM helper、服务或依赖。
+- 同一 retention unit 名、原 transaction namespace 和两把锁仍共享；不新建平行 task namespace 或平行安装 owner。复用 source check、 manager context、task entry、安装/恢复 owner，模式必须贯穿精确 run/cleanup argv 与 live generation 检查；人工操作只接受 v2，旧操作只接受 v1，不自动降级。只由已检查的 root task context 选择分支；在快照校验前和工具写入前再次绑定同一 generation/intent/source/retention；未知或不匹配 fail closed。
+- 真实消费者：`_installation_record_intent` 内 task context 重查（约 2768–2785）、`_installation_task_originals_bytes/match`（6940–6972）、失败 stop-post（7137、7192）、`_installation_task_entry`（7309–7397）、`_installation_query_manager`（7498–7531）及 `_installation_evidence_readonly`（7572–7603）均有旧固定角色/精确字段假设。新模式如进入真实 owner，须同步增量扩展原 task-originals v2 记录，绑定独立 mode；旧 v1 字节/字段保持，cleanup 只能核对同一 mode/generation 与原件，历史只读重算不得选择活模式或赋权。审阅 completion/clean exit/未知失败前后及 Mac status 的所有消费点；不允许新增模式导致 stop-post 跳过原有安全处置。
+- 备选：root 私有激活记录（额外文件、准入生命周期、重放/撤销、mode 贯通复杂度）；直接开启旧 submit（扩大既有精确 sudoers grant，拒绝）；保持离线等待方案 A（可回退但不满足 B）。推荐独立 verb 以最少额外持久状态表达授权边界；它不是一次性 sudoers 或真实 AWS 认证。
+
+### 时间与人工交互
+
+- VM 每次 exchange 的 1800 秒独立绝对 monotonic deadline 保持原样；Mac 当前 read/write 各自重开 deadline，D1 blocking readline 和本地 constructedAt 都不能直接用于 live。第二帧人工准备、导入、两次确认、耐久保存、证据审核与写入必须共享一个剩余预算；第三帧 index 读回/ACK 使用独立第三帧预算，不把两帧混成单次 1800 秒，也不将每个动作各给 1800 秒。
+- Mac 不可读取 VM 单调时钟。保守以之前回复开始写入前的本地 monotonic 时刻为下一轮上界起点（VM 不会在收到上轮完整回复前开始下一 exchange），因此包含 VM 冻结/持久化准备时间、可能提前拒绝；另结合已声明 UTC window 截止，仅收紧。实际 VM 接收时间/monotonic 仍由 VM owner 判断，不宣称跨机器同步。禁止通过刷新预算或改大 wait 降低超时概率；如果真实 60 GiB 演练无法满足，另行审阅方案，不能上线赌时间。
+- D2 必须提供 challenge/目标与截止可见的本地交互，在同一会话等待用户准备/导入固定 0600 三原件（D1 当前立即读文件，无等待准备步骤）；所有等输入使用有限非阻塞 FD/selector 读取、精确有界行/EOF/拒绝检查。禁止后台读取线程、自动调用 AWS 或自动创建快照、无限轮询、独立新预算。磁盘 fsync/系统调用可能阻塞，不能保证强制中断；返回后立即检查同一绝对 deadline，超期绝不发回复/ACK，未知磁盘结果保留。保持不回显原始 AWS 额外数据。
+- 分离 Mac 本地 request-observed、reply-constructed、write-complete 和 VM request-sent/reply-received 记录：Mac 结构审核使用本地观测作为保守时序检查，不命名或声称 VM receipt；VM 继续用真实 sent_times、received_at 核对，跨时钟偏差可拒绝、不能绕过。保留 64 KiB reply/32 KiB transfer 及原件大小，旧协议不变。
+- 一旦发生拒绝、超时、半帧、错误原件、未确认 fsync、SSH 断开或非零/未知退出：消耗同一会话，停止本地 SSH 子进程，仅观测原任务，绝不 reset/stop/restart 未证实 generation、自动回连/重交或解除冻结。systemd 独立拥有任务；真实 VM 原 stop-post/冻结与证据读取仍是事实来源。
+
+### D2 实施范围及回归门禁（待明确授权）
+
+允许新增受限 VM 精确 verb、manager/原件 mode 绑定及历史/cleanup 兼容、Mac 私有人工 peer 接线和可中断交互/共享 deadline；仅写源码和本地离线 fixtures。必须验证旧 v1 逐字节、旧 grant 不匹配新操作、伪造 mode、manager/argv/InvocationID/cleanup 不匹配、同一 retention 冲突、历史只读 v1/v2、半帧/未知结果、剩余时间不重置、人工准备超时、原件篡改/拒绝、写前再核查及 VM owner 门禁。CI 3.14.10、默认、3.10、Runtime/C1；不实际发 SSH、调用 AWS、执行 systemd、安装 sudoers、部署或生产操作；保留 Mac 公共 submit 禁用。D3 另审受限发布入口、真实 Mac/Darwin 耐久、60 GiB 时间窗、G3 权限及现场准入。
+
+状态：**D1_SOURCE_CI_VERIFIED / D2_DESIGN_LOCAL_REVIEW / MANUAL_LIVE_DISABLED / PRODUCTION_NO-GO**。无源码改动。明确批准上述新 VM 权限合同后方可实施 D2。
+
+## 0B. FI-MAC-1B9D1 — 离线操作员流程（原本地记录，PR #3095 已合并）
 
 [PR #3094](https://github.com/sanqin888/sanqinMVP/pull/3094) HEAD `b991e9d6c5dfffa44cb38b1f456e28dff2503420`、[CI #7893](https://github.com/sanqin888/sanqinMVP/actions/runs/47587819746) SUCCESS，squash 合并 `dev@0edd6cdf862c32a98a8b7cb7d1d36c69faa3892e`。1B9C SOURCE/CI VERIFIED（Linux fixture，不代表 Mac 真机或生产）。
 

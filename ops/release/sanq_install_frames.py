@@ -72,7 +72,7 @@ class Review:
                  "installation", "challenge", "snap", "failed",
                  "index_transfer_sha", "offhost_attempted", "offhost_ack_sha",
                  "manual_protocol", "manual_attempted", "manual_original", "manual_binding",
-                 "snapshot_request_sha", "manual_materials")
+                 "snapshot_request_sha", "manual_materials", "manual_index_original", "manual_live_attempted")
 
     def __init__(self, source, retention, target_raw, *, manual_protocol=False):
         _need(_hex(source, 40) and _hex(retention, 64)
@@ -99,12 +99,15 @@ class Review:
         self.index_transfer_sha = None
         self.offhost_attempted = False
         self.offhost_ack_sha = None
-        # Opt-in offline model only; all live entry points reject this mode.
+        # Explicit manual mode; legacy live entry points reject it. The private
+        # manual transport requires a separately matched fixed VM operation.
         self.manual_protocol = manual_protocol
         self.manual_attempted = False
         self.manual_original = self.manual_binding = None
         self.snapshot_request_sha = None
         self.manual_materials = None
+        self.manual_index_original = None
+        self.manual_live_attempted = False
 
     def _target_request(self, frame):
         _need(set(frame) == {"schemaVersion", "kind", "sourceSha", "retentionId",

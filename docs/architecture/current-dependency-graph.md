@@ -1,5 +1,13 @@
 # Current 12-context dependency graph
 
+## 2026-12-05 — FI-MAC-1B9D2 本地实施（待审阅）
+
+D2 在 Runtime/Ops 原 owner 内本地新增独立精确操作及 mode 原件，Mac 私有 peer 复用 transport/evidence/manual_operator/offhost；未引入新 VM 交付件、平行事务或跨业务上下文依赖。旧认证与 namespace/双锁保留；未运行 CI 或现场操作。
+
+## 2026-12-05 — FI-MAC-1B9D2 活动准入预审（历史设计记录）
+
+PR #3095 CI #7895 SUCCESS，dev@f736d335。拟在同一 Runtime/Ops owner 内扩展精确 root 操作身份与 mode 绑定、历史/stop-post 和 Mac 私有 caller，不增加 VM owner/交付件、平行事务或跨业务上下文；旧认证及 namespace/双锁保留。涉及活动权限合同，待明确授权；本批仅文档，无依赖图实际变化。
+
 ## 2026-12-05 — FI-MAC-1B9D1 私有离线编排
 
 同一 Mac Runtime/Ops owner 增加 manual_operator，依赖已有 frames、AWS metadata、manual_witness/admission、evidence/offhost 私有文件保护；admission 内抽取同一 create-only 原件持久化逻辑并在 D1 轮次附加原件读回。没有新增业务 owner、跨上下文边、VM 依赖/交付件、公开入口或活传输，旧 v1/v2 合同不变；17+Manifest、九 helper、双锁不变。PR #3094 CI #7893 SUCCESS 合并 dev@0edd6cdf；本批 CI 未运行。

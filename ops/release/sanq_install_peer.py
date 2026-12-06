@@ -38,7 +38,7 @@ def observe_one_session(channel, original_target, snapshot_reply_supplier,
         review = channel.review
         _need(type(review) is frames.Review and review.phase == 0
               and not review.failed and channel.phase == 0 and not channel.failed
-              and not review.offhost_attempted
+              and not review.offhost_attempted and not review.manual_protocol and not channel.manual
               and type(original_target) is bytes
               and callable(snapshot_reply_supplier)
               and operator_confirmed_off_host is True)

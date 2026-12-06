@@ -170,8 +170,33 @@ def retain_index(round_review, evidence_review, transfer_raw, directory, *,
             "operatorConfirmedOffHost": True, "clientIndexDurable": True,
             "syncMethod": "darwin-fullfsync" if fullsync is not None else "posix-fsync",
             "canExecute": False, "recoveryReady": False})
+        if round_review.manual_protocol:
+            round_review.manual_index_original = (directory, leaf, raw)
         round_review.offhost_ack_sha = hashlib.sha256(ack).hexdigest()
         return ack
+    except BaseException:
+        round_review.failed = True
+        raise
+
+
+def recheck_manual_ack(round_review, raw):
+    """Same retained v2 originals immediately before private live ACK write."""
+    import sanq_install_manual_admission as admission
+    _need(type(round_review) is frames.Review and round_review.manual_protocol
+          and round_review.phase == 3 and not round_review.failed
+          and round_review.manual_materials is not None
+          and round_review.manual_index_original is not None
+          and round_review.offhost_ack_sha == hashlib.sha256(raw).hexdigest())
+    try:
+        admission.approved_original(round_review)
+        directory, leaf, original = round_review.manual_index_original
+        ack = frames._frame(raw, 32768)
+        _need(directory == round_review.manual_original[0]
+              and leaf == "snapshot-index-" + round_review.installation + ".json"
+              and ack["indexSha256"] == hashlib.sha256(original).hexdigest()
+              and ack["indexBytes"] == len(original))
+        with _private_directory(directory, os.geteuid()) as root:
+            _need(_readback(root, leaf, os.geteuid(), len(original)) == original)
     except BaseException:
         round_review.failed = True
         raise
