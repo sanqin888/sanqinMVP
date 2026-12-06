@@ -722,7 +722,7 @@ def _installed_runtime_snapshot(old, old_sha):
 
 
 def _observe_installed_runtime(identity, *, fetch=release.github_json, include_configuration=False, include_docker=False, include_systemd=False,
-                               include_filesystem=False, include_prerequisites=False, include_application_binding=False, include_migrations=False, include_effective_configuration=False, include_external_backup=False, _record_intent=False, _load_deny_gates=False, _save_writers=False, _freeze_writers=False, _retain_recovery=False, _snapshot_channel=None, _snapshot_target=None, _retain_snapshot_review=False, _confirm_offhost_index=False, _write_tools=False, _handover_gates=False, _verify_gate_api=False, _verify_application=False, _restore_policies=False, _complete_installation=False, _task_source_sha=None, _task_application_progress=None):
+                               include_filesystem=False, include_prerequisites=False, include_application_binding=False, include_migrations=False, include_effective_configuration=False, include_external_backup=False, _record_intent=False, _load_deny_gates=False, _save_writers=False, _freeze_writers=False, _retain_recovery=False, _snapshot_channel=None, _snapshot_target=None, _retain_snapshot_review=False, _confirm_offhost_index=False, _write_tools=False, _handover_gates=False, _verify_gate_api=False, _verify_application=False, _restore_policies=False, _complete_installation=False, _task_source_sha=None, _task_application_progress=None, _manual_task=False):
     """Private staged observer; writes require complete fresh observations, never a CLI permit."""
     _need(all(type(flag) is bool for flag in (include_configuration, include_docker, include_systemd,
                                              include_filesystem, include_prerequisites, include_application_binding, include_migrations, include_effective_configuration, include_external_backup, _record_intent, _load_deny_gates, _save_writers, _freeze_writers, _retain_recovery, _retain_snapshot_review, _confirm_offhost_index, _write_tools, _handover_gates, _verify_gate_api, _verify_application, _restore_policies, _complete_installation))
@@ -756,6 +756,9 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
     _need(_task_application_progress is None or _complete_installation and _task_source_sha is not None
           and type(_task_application_progress) is dict and not _task_application_progress,
           "task ownership requires a new empty progress object for this supervised complete flow")
+    _need(type(_manual_task) is bool and (not _manual_task or _complete_installation
+          and _task_source_sha is not None and _snapshot_target is not None),
+          "manual admission requires the complete supervised task")
     target = _installation_snapshot_target(_snapshot_target) if _snapshot_target is not None else None
     channel_identity = (_installation_snapshot_fds(*_snapshot_channel) if _snapshot_channel is not None else None)
     deadline = time.monotonic() + 300
@@ -1042,21 +1045,36 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                     value = _installation_snapshot_reply_value(response, request)
                     supplied = value["evidence"]
                     operator_claim = supplied.get("operatorVerification")
-                    _need(not (supplied.get("kind") == "sanq-minimal-manual-snapshot-content"
-                               and supplied.get("schemaVersion") == 2)
-                          and not (type(operator_claim) is dict
-                                   and operator_claim.get("method") == MANUAL_SNAPSHOT_METHOD),
-                          "manual snapshot protocol live activation is disabled")
+                    is_manual = (supplied.get("kind") == "sanq-minimal-manual-snapshot-content"
+                                 and type(supplied.get("schemaVersion")) is int
+                                 and supplied["schemaVersion"] == 2
+                                 and type(operator_claim) is dict
+                                 and operator_claim.get("method") == MANUAL_SNAPSHOT_METHOD)
+                    if _manual_task:
+                        _need(is_manual and target is not None, "manual task requires manual evidence v2")
+                        original = _installation_record_value(intent, installation_id)
+                        _need(original["targetSourceSha"] == _task_source_sha
+                              and original["retentionId"] == identity, "manual intent identity differs")
+                        manual_identity = (_task_source_sha, identity)
+                    else:
+                        _need(not (supplied.get("kind") == "sanq-minimal-manual-snapshot-content"
+                                   and supplied.get("schemaVersion") == 2)
+                              and not (type(operator_claim) is dict
+                                       and operator_claim.get("method") == MANUAL_SNAPSHOT_METHOD),
+                              "manual snapshot protocol live activation is disabled")
+                        manual_identity = None
                     _need(_installation_snapshot_fds(*_snapshot_channel) == channel_identity,
                           "snapshot review descriptors changed during wait")
                     fresh_context()
                     if target is not None:
                         _need(len(sent_times) == 1, "snapshot challenge output was not confirmed complete")
                         reviewed = _installation_snapshot_content_value(response, request, bound,
-                            request_sent_at=sent_times[0], reply_received_at=received_at)
+                            request_sent_at=sent_times[0], reply_received_at=received_at,
+                                 **({"manual_identity": manual_identity} if _manual_task else {}))
                         if persist_snapshot is not None:
                             record = _snapshot_review_bytes(request, response, bound,
-                                request_sent_at=sent_times[0], reply_received_at=received_at)
+                                request_sent_at=sent_times[0], reply_received_at=received_at,
+                                 **({"manual_identity": manual_identity} if _manual_task else {}))
                             fresh_context()
                             saved = persist_snapshot(record)
                             fresh_context()
@@ -1207,7 +1225,7 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                     snapshot_review=review_snapshot if _snapshot_channel is not None else None,
                     retain_snapshot_review=_retain_snapshot_review, confirm_offhost_index=_confirm_offhost_index,
                     complete_installation=_complete_installation, task_source_sha=_task_source_sha,
-                    task_source_check=source_check)
+                    task_source_check=source_check, **({"manual": True} if _manual_task else {}))
             if _write_tools:
                 result["observationTiming"] = "PRE_INSTALLATION_INTENT"
             if _verify_application:
@@ -2727,8 +2745,12 @@ def _installation_owned_run(namespace, identity, *, saved_writers=None, recovery
                                                          intent, saved_writers, identity)
         if snapshot_review is not None:
             _need(_snapshot_review_read(root) == snapshot_review, "owned snapshot review bytes changed")
-            _snapshot_review_value(snapshot_review, recovery[0]["recovery.tar"], recovery[0]["recovery.json"],
+            reviewed_snapshot = _snapshot_review_value(snapshot_review, recovery[0]["recovery.tar"], recovery[0]["recovery.json"],
                                    intent, saved_writers, identity)
+            if task_handoff is not None:
+                _need((reviewed_snapshot["result"]["verificationMethod"] == MANUAL_SNAPSHOT_METHOD)
+                      == (task_handoff[0].get("admissionMode") == MANUAL_SNAPSHOT_METHOD),
+                      "snapshot evidence differs from original task admission mode")
         if snapshot_offhost is not None:
             _need(_snapshot_offhost_record_read(root) == snapshot_offhost, "owned off-host confirmation bytes changed")
             _snapshot_offhost_record_value(snapshot_offhost, snapshot_review, recovery[0]["recovery.tar"],
@@ -2744,7 +2766,7 @@ def _installation_owned_run(namespace, identity, *, saved_writers=None, recovery
         return intent
 
 
-def _write_installation_intent_locked(folders, retention_id, observation, *, recheck, load_gates=None, save_writers=None, freeze_writers=None, retain_recovery=None, recovery_namespace=None, snapshot_review=None, retain_snapshot_review=False, confirm_offhost_index=False, complete_installation=False, task_source_sha=None, task_source_check=None):
+def _write_installation_intent_locked(folders, retention_id, observation, *, recheck, load_gates=None, save_writers=None, freeze_writers=None, retain_recovery=None, recovery_namespace=None, snapshot_review=None, retain_snapshot_review=False, confirm_offhost_index=False, complete_installation=False, task_source_sha=None, task_source_check=None, manual=False):
     """Private observer continuation only; no CLI or externally imported approval."""
     _need(os.geteuid() == 0, "installation intent requires root")
     _need(snapshot_review is None or retain_recovery is not None, "snapshot wait requires recovery persistence")
@@ -2765,21 +2787,24 @@ def _write_installation_intent_locked(folders, retention_id, observation, *, rec
     _need(task_source_sha is None and task_source_check is None
           or task_source_sha is not None and callable(task_source_check),
           "supervised installation requires the live bound source check")
+    _need(type(manual) is bool and (not manual or complete_installation and task_source_sha is not None),
+          "manual mode requires supervised completion")
     task_context = None
     if task_source_sha is not None:
         task_source_check()
         task_context = _installation_task_context(task_source_sha, retention_id, "run",
-            deadline=time.monotonic() + 30)
+            deadline=time.monotonic() + 30, **({"manual": True} if manual else {}))
         _need(type(task_context) is dict and task_context.get("managerContextObserved") is True
               and task_context.get("sourceSha") == task_source_sha
-              and task_context.get("retentionId") == retention_id and task_context.get("role") == "run",
+              and task_context.get("retentionId") == retention_id and task_context.get("role") == "run"
+              and task_context.get("admissionMode") == (MANUAL_SNAPSHOT_METHOD if manual else None),
               "installation task run context unavailable")
         task_source_check()
     def task_check():
         if task_context is not None:
             task_source_check()
             current = _installation_task_context(task_source_sha, retention_id, "run",
-                deadline=time.monotonic() + 30)
+                deadline=time.monotonic() + 30, **({"manual": True} if manual else {}))
             _need(current == task_context, "installation task manager generation changed")
             task_source_check()
         return task_context
@@ -6653,8 +6678,9 @@ def _clear_owned_installation_marker(root, intent, identity, *, check_context, m
         os.close(fd)
 
 
-def _complete_installation(retention_id, target, *, input_fd, output_fd, fetch=release.github_json, task_source_sha=None, task_application_progress=None):
+def _complete_installation(retention_id, target, *, input_fd, output_fd, fetch=release.github_json, task_source_sha=None, task_application_progress=None, manual=False):
     """Fresh owned complete flow; neither disk receipts nor old progress authorize replay."""
+    _need(type(manual) is bool, "invalid completion admission mode")
     return _observe_installed_runtime(retention_id, fetch=fetch, include_configuration=True,
         include_docker=True, include_systemd=True, include_filesystem=True, include_prerequisites=True,
         include_application_binding=True, include_migrations=True, include_effective_configuration=True,
@@ -6663,7 +6689,7 @@ def _complete_installation(retention_id, target, *, input_fd, output_fd, fetch=r
         _snapshot_channel=(input_fd, output_fd), _retain_snapshot_review=True, _confirm_offhost_index=True,
         _write_tools=True, _handover_gates=True, _verify_gate_api=True, _verify_application=True,
         _restore_policies=True, _complete_installation=True, _task_source_sha=task_source_sha,
-        _task_application_progress=task_application_progress)
+        _task_application_progress=task_application_progress, **({"_manual_task": True} if manual else {}))
 
 
 # First-install bootstrap boundary. This is not the paused protected-loader work:
@@ -6810,12 +6836,12 @@ def _installation_task_id(retention_id):
     return retention_id
 
 
-def _installation_task_argv(source_sha, retention_id, role):
+def _installation_task_argv(source_sha, retention_id, role, *, manual=False):
     sha = release.require_sha(source_sha)
     identity = _installation_task_id(retention_id)
-    _need(type(role) is str and role in ("run", "cleanup"), "invalid installation task role")
+    _need(type(role) is str and role in ("run", "cleanup") and type(manual) is bool, "invalid installation task role")
     script = "/opt/sanq/install-bootstrap/" + sha + "/" + BOOTSTRAP
-    return ["/usr/bin/python3", "-I", "-S", "-B", script, "installation-" + role,
+    return ["/usr/bin/python3", "-I", "-S", "-B", script, "installation-" + ("manual-" if manual else "") + role,
             "--source-sha", sha, "--retention-id", identity]
 
 
@@ -6874,10 +6900,10 @@ def _installation_task_exit_matches(fields, role):
               and fields["ExecMainStatus"] == signals[status], "installation exit signal differs from manager")
 
 
-def _installation_task_context(source_sha, retention_id, role, *, deadline):
+def _installation_task_context(source_sha, retention_id, role, *, deadline, manual=False):
     """Manager facts only; not authority to load disk writers, mutate or skip cleanup."""
     _bootstrap_invocation(source_sha)
-    argv = _installation_task_argv(source_sha, retention_id, role)
+    argv = _installation_task_argv(source_sha, retention_id, role, manual=manual)
     unit = INSTALL_TASK_PREFIX + retention_id + ".service"
     _need(type(deadline) in (int, float) and time.monotonic() < deadline <= time.monotonic() + 30,
           "invalid installation manager observation budget")
@@ -6922,9 +6948,9 @@ def _installation_task_context(source_sha, retention_id, role, *, deadline):
               and fields["ControlPID"] == pid and fields["MainPID"] == "0",
               "not the installation stop-post process")
     _need(_installation_task_exec_matches(fields["ExecStart"],
-              _installation_task_argv(source_sha, retention_id, "run"))
+              _installation_task_argv(source_sha, retention_id, "run", manual=manual))
           and _installation_task_exec_matches(fields["ExecStopPost"],
-              _installation_task_argv(source_sha, retention_id, "cleanup")),
+              _installation_task_argv(source_sha, retention_id, "cleanup", manual=manual)),
           "installation manager commands differ")
     _need(_installation_task_process_file("cgroup") == ("0::/system.slice/" + unit + "\n").encode("ascii")
           and _installation_task_process_file("cmdline") == b"\0".join(v.encode("ascii") for v in argv) + b"\0",
@@ -6932,14 +6958,16 @@ def _installation_task_context(source_sha, retention_id, role, *, deadline):
     _installation_task_exit_matches(fields, role)
     _need(time.monotonic() < deadline, "installation manager observation expired")
     return {"sourceSha": source_sha, "retentionId": retention_id, "unit": unit, "invocationId": invocation, "role": role,
-            "managerContextObserved": True, "installationComplete": False, "canExecute": False}
+            "managerContextObserved": True, "installationComplete": False, "canExecute": False,
+            **({"admissionMode": MANUAL_SNAPSHOT_METHOD} if manual else {})}
 
 
 # Inert original-record association for a future owned installation handoff.
 # No persistence, task submission, disk-record adoption or cleanup permission.
 def _installation_task_originals_bytes(context, intent, writers, identity):
+    manual = type(context) is dict and context.get("admissionMode") == MANUAL_SNAPSHOT_METHOD
     _need(type(context) is dict and set(context) == {"sourceSha", "retentionId", "unit", "invocationId",
-          "role", "managerContextObserved", "installationComplete", "canExecute"}
+          "role", "managerContextObserved", "installationComplete", "canExecute"} | ({"admissionMode"} if manual else set())
           and context["role"] == "run" and context["managerContextObserved"] is True
           and context["installationComplete"] is False and context["canExecute"] is False,
           "original record association requires this run observation")
@@ -6954,7 +6982,8 @@ def _installation_task_originals_bytes(context, intent, writers, identity):
     _installation_writers_match(intent, writers, identity)
     _need(original["targetSourceSha"] == source and original["retentionId"] == retained,
           "original records belong to another material or source")
-    return _json({"schemaVersion": 1, "kind": "sanq-install-task-originals-binding",
+    return _json({"schemaVersion": 2 if manual else 1, "kind": "sanq-install-task-originals-binding",
+        **({"admissionMode": MANUAL_SNAPSHOT_METHOD} if manual else {}),
         "sourceSha": source, "retentionId": retained, "installationId": identity,
         "unit": context["unit"], "invocationId": invocation,
         "intentSha256": _hash(intent), "writersSha256": _hash(writers),
@@ -7118,8 +7147,9 @@ def _existing_installation_task_namespace(parent):
 
 
 @contextlib.contextmanager
-def _installation_cleanup_originals(retention_id, source_sha, *, fetch=release.github_json):
+def _installation_cleanup_originals(retention_id, source_sha, *, fetch=release.github_json, manual=False):
     """Hold exact same-generation originals for either cleanup branch; no mutation or disk success grant."""
+    _need(type(manual) is bool, "invalid cleanup admission mode")
     source = _bootstrap_invocation(release.require_sha(source_sha))
     retained_id = _installation_task_id(retention_id)
     status = _installation_task_exit_environment()
@@ -7135,10 +7165,11 @@ def _installation_cleanup_originals(retention_id, source_sha, *, fetch=release.g
                     _need(callable(source_check), "failed task source context unavailable")
                     source_check()
                     context = _installation_task_context(source, retained_id, "cleanup",
-                        deadline=time.monotonic() + 30)
+                        deadline=time.monotonic() + 30, **({"manual": True} if manual else {}))
                     _need(type(context) is dict and context.get("role") == "cleanup"
                           and context.get("sourceSha") == source and context.get("retentionId") == retained_id
-                          and context.get("managerContextObserved") is True, "failed stop-post context unavailable")
+                          and context.get("managerContextObserved") is True
+                          and context.get("admissionMode") == (MANUAL_SNAPSHOT_METHOD if manual else None), "failed stop-post context unavailable")
                     run_context = {**context, "role": "run"}
                     def names(fd, maximum):
                         found = set()
@@ -7190,7 +7221,7 @@ def _installation_cleanup_originals(retention_id, source_sha, *, fetch=release.g
                                 source_check()
                                 _need(_installation_task_exit_environment() == status
                                       and _installation_task_context(source, retained_id, "cleanup",
-                                          deadline=min(deadline, time.monotonic() + 30)) == context,
+                                          deadline=min(deadline, time.monotonic() + 30), **({"manual": True} if manual else {})) == context,
                                       "failed task manager generation or status changed")
                                 _material_jobs_idle(folders)
                                 fresh = _state_parent()
@@ -7233,10 +7264,11 @@ def _installation_cleanup_originals(retention_id, source_sha, *, fetch=release.g
             os.close(anchor)
 
 
-def _contain_failed_installation_task(retention_id, source_sha, *, fetch=release.github_json):
+def _contain_failed_installation_task(retention_id, source_sha, *, fetch=release.github_json, manual=False):
     """Failed stop-post only. Each original-ID action is attempted once, never resumed."""
+    _need(type(manual) is bool, "invalid failure admission mode")
     _failed_installation_task_status()
-    with _installation_cleanup_originals(retention_id, source_sha, fetch=fetch) as original:
+    with _installation_cleanup_originals(retention_id, source_sha, fetch=fetch, **({"manual": True} if manual else {})) as original:
         intent, writers, identity = original["intent"], original["writers"], original["identity"]
         context, check, deadline = original["context"], original["check"], original["deadline"]
         value = _installation_writers_match(intent, writers, identity)
@@ -7273,11 +7305,12 @@ def _contain_failed_installation_task(retention_id, source_sha, *, fetch=release
     return result
 
 
-def _installation_task_cleanup(retention_id, source_sha, *, fetch=release.github_json):
+def _installation_task_cleanup(retention_id, source_sha, *, fetch=release.github_json, manual=False):
     """Classify this exact stop-post; clean exit requires full original audit consistency."""
+    _need(type(manual) is bool, "invalid cleanup admission mode")
     if _installation_task_exit_environment() != ("success", "exited", "0"):
-        return _contain_failed_installation_task(retention_id, source_sha, fetch=fetch)
-    with _installation_cleanup_originals(retention_id, source_sha, fetch=fetch) as original:
+        return _contain_failed_installation_task(retention_id, source_sha, fetch=fetch, **({"manual": True} if manual else {}))
+    with _installation_cleanup_originals(retention_id, source_sha, fetch=fetch, **({"manual": True} if manual else {})) as original:
         check, root = original["check"], original["root"]
         identity, intent, writers = original["identity"], original["intent"], original["writers"]
         check()
@@ -7307,19 +7340,21 @@ def _installation_task_cleanup(retention_id, source_sha, *, fetch=release.github
 
 
 def _installation_task_entry(role, retention_id, source_sha, *, input_fd=0, output_fd=1,
-                             fetch=release.github_json):
+                             fetch=release.github_json, manual=False):
     """Finite role adapter: zero exit requires the complete selected branch and final source checks."""
     progress = {}
     return_locks = {}
     try:
-        _need(role in ("run", "cleanup"), "unknown installation task role")
+        _need(role in ("run", "cleanup") and type(manual) is bool, "unknown installation task role or mode")
         source = _bootstrap_invocation(release.require_sha(source_sha))
         retained = _installation_task_id(retention_id)
-        context = _installation_task_context(source, retained, role, deadline=time.monotonic() + 30)
+        context = _installation_task_context(source, retained, role, deadline=time.monotonic() + 30,
+            **({"manual": True} if manual else {}))
         _need(type(context) is dict and context.get("role") == role
               and context.get("sourceSha") == source and context.get("retentionId") == retained
               and context.get("managerContextObserved") is True
-              and context.get("canExecute") is False and context.get("installationComplete") is False,
+              and context.get("canExecute") is False and context.get("installationComplete") is False
+              and context.get("admissionMode") == (MANUAL_SNAPSHOT_METHOD if manual else None),
               "installation task context unavailable")
         with contextlib.ExitStack() as sources:
             # Keep source FDs across protocol/return handling, but release this read lock scope
@@ -7336,10 +7371,10 @@ def _installation_task_entry(role, retention_id, source_sha, *, input_fd=0, outp
             def same_task():
                 source_check()
                 _need(_installation_task_context(source, retained, role,
-                      deadline=time.monotonic() + 30) == context, "installation task manager changed")
+                      deadline=time.monotonic() + 30, **({"manual": True} if manual else {})) == context, "installation task manager changed")
             same_task()
             if role == "cleanup":
-                result = _installation_task_cleanup(retained, source, fetch=fetch)
+                result = _installation_task_cleanup(retained, source, fetch=fetch, **({"manual": True} if manual else {}))
                 _need(type(result) is dict and result.get("outcome") in (
                           "CLEAN_INSTALLATION_TASK_EXIT_OBSERVED", "FAILED_INSTALLATION_ORIGINAL_WRITERS_STOPPED")
                       and result.get("installationComplete") is False and result.get("canExecute") is False
@@ -7369,7 +7404,8 @@ def _installation_task_entry(role, retention_id, source_sha, *, input_fd=0, outp
             check_channel()
             _installation_snapshot_target(raw)
             result = _complete_installation(retained, raw, input_fd=input_fd, output_fd=output_fd,
-                fetch=fetch, task_source_sha=source, task_application_progress=progress)
+                fetch=fetch, task_source_sha=source, task_application_progress=progress,
+                **({"manual": True} if manual else {}))
             _need(type(result) is dict and result.get("outcome") == "INSTALLATION_COMPLETE"
                   and result.get("sourceSha") == source and result.get("retentionId") == retained
                   and result.get("installationComplete") is True and result.get("canExecute") is False
@@ -7402,10 +7438,10 @@ INSTALL_TASK_STOP_SECONDS = 900
 INSTALL_TASK_CLIENT_SECONDS = 10000
 
 
-def _installation_task_submit_args(source_sha, retention_id):
+def _installation_task_submit_args(source_sha, retention_id, *, manual=False):
     source = release.require_sha(source_sha)
     retained = _installation_task_id(retention_id)
-    cleanup = " ".join(_installation_task_argv(source, retained, "cleanup"))
+    cleanup = " ".join(_installation_task_argv(source, retained, "cleanup", manual=manual))
     return ["/usr/bin/systemd-run", "--system", "--quiet", "--no-ask-password", "--pipe", "--wait",
         "--unit=" + INSTALL_TASK_PREFIX + retained + ".service", "--service-type=oneshot",
         "--uid=root", "--gid=root", "--working-directory=/opt/sanq/install-bootstrap/" + source,
@@ -7414,17 +7450,17 @@ def _installation_task_submit_args(source_sha, retention_id):
         "--property=TimeoutStartSec=" + str(INSTALL_TASK_START_SECONDS),
         "--property=TimeoutStopSec=" + str(INSTALL_TASK_STOP_SECONDS),
         "--property=TimeoutStartFailureMode=terminate", "--property=TimeoutStopFailureMode=terminate",
-        "--property=ExecStopPost=" + cleanup, "--", *_installation_task_argv(source, retained, "run")]
+        "--property=ExecStopPost=" + cleanup, "--", *_installation_task_argv(source, retained, "run", manual=manual)]
 
 
 def _installation_task_submit(retention_id, source_sha, *, input_fd=0, output_fd=1,
-                              fetch=release.github_json):
+                              fetch=release.github_json, manual=False):
     """Submit once with borrowed live IO; unknown results never authorize retry or host cleanup."""
     process = None
     try:
         source = _bootstrap_invocation(release.require_sha(source_sha))
         retained = _installation_task_id(retention_id)
-        args = _installation_task_submit_args(source, retained)
+        args = _installation_task_submit_args(source, retained, manual=manual)
         channel = _installation_snapshot_fds(input_fd, output_fd)
         with contextlib.ExitStack() as sources:
             with _private_session() as folders, _private_directory(folders["installations"], retained) as materials:
@@ -7495,8 +7531,9 @@ def _installation_task_submit(retention_id, source_sha, *, input_fd=0, output_fd
 INSTALL_QUERY_KIND = "sanq-minimal-install-privileged-read-observation"
 
 
-def _installation_query_manager(source_sha, retention_id, invocation_id):
+def _installation_query_manager(source_sha, retention_id, invocation_id, *, manual=False):
     """Inspect the exact read-only systemd unit, never infer past clean exit."""
+    _need(type(manual) is bool, "invalid history admission mode")
     _need(type(invocation_id) is str and re.fullmatch(r"[a-f0-9]{32}", invocation_id)
           and invocation_id != "0" * 32, "invalid stored manager generation")
     raw = _bounded_host_client(_installation_task_show_args(retention_id),
@@ -7517,10 +7554,10 @@ def _installation_query_manager(source_sha, retention_id, invocation_id):
               and properties["InvocationID"] == invocation_id
               and _installation_task_exec_matches(properties["ExecStart"],
                   _installation_task_argv(
-                      source_sha, retention_id, "run"))
+                      source_sha, retention_id, "run", manual=manual))
               and _installation_task_exec_matches(properties["ExecStopPost"],
                   _installation_task_argv(
-                      source_sha, retention_id, "cleanup"))
+                      source_sha, retention_id, "cleanup", manual=manual))
               and properties["ActiveState"] in ("inactive", "failed"),
               "live or foreign manager cannot establish historical result")
     else:
@@ -7580,11 +7617,12 @@ def _installation_evidence_readonly(retention_id, source_sha, *, fetch=release.g
                             os.close(fd)
                         _need(len(handoff_raw) <= MAX_INSTALL_RECORD, "handoff original exceeds budget")
                         handoff = json.loads(handoff_raw, object_pairs_hook=_unique)
+                        manual = type(handoff) is dict and handoff.get("admissionMode") == MANUAL_SNAPSHOT_METHOD
                         _need(type(handoff) is dict and set(handoff) == {
                             "schemaVersion", "kind", "sourceSha", "retentionId", "installationId",
                             "unit", "invocationId", "intentSha256", "writersSha256",
-                            "installationComplete", "canExecute", "restoreProven"}
-                            and handoff["schemaVersion"] == 1
+                            "installationComplete", "canExecute", "restoreProven"} | ({"admissionMode"} if manual else set())
+                            and type(handoff["schemaVersion"]) is int and handoff["schemaVersion"] == (2 if manual else 1)
                             and handoff["kind"] == "sanq-install-task-originals-binding"
                             and handoff["sourceSha"] == source and handoff["retentionId"] == retained_id
                             and handoff["installationId"] == identity
@@ -7598,7 +7636,8 @@ def _installation_evidence_readonly(retention_id, source_sha, *, fetch=release.g
                         context = {"sourceSha": source, "retentionId": retained_id,
                             "unit": handoff["unit"], "invocationId": handoff["invocationId"],
                             "role": "run", "managerContextObserved": True,
-                            "installationComplete": False, "canExecute": False}
+                            "installationComplete": False, "canExecute": False,
+                            **({"admissionMode": MANUAL_SNAPSHOT_METHOD} if manual else {})}
                         association = _installation_task_handoff_read(
                             root, context, intent, writers, identity)
 
@@ -7625,7 +7664,7 @@ def _installation_evidence_readonly(retention_id, source_sha, *, fetch=release.g
                             (folders["installations"], retained_id, materials)]
                         directory_ids = tuple(_directory_identity(os.fstat(fd))
                                               for _, _, fd in directories)
-                        manager_first = _installation_query_manager(source, retained_id, handoff["invocationId"])
+                        manager_first = _installation_query_manager(source, retained_id, handoff["invocationId"], **({"manual": True} if manual else {}))
                         def verify():
                             source_check()
                             _material_jobs_idle(folders)
@@ -7652,13 +7691,14 @@ def _installation_evidence_readonly(retention_id, source_sha, *, fetch=release.g
                                   snapshot_review=snapshot, snapshot_offhost=offhost,
                                   completion=completion, task_handoff=(context, *association)) == intent,
                                   "original record validation changed")
-                            _need(_installation_query_manager(source, retained_id, handoff["invocationId"])
+                            _need(_installation_query_manager(source, retained_id, handoff["invocationId"], **({"manual": True} if manual else {}))
                                   == manager_first, "installation manager changed during query")
                             source_check()
                         verify()
                         # A manager may have been collected; neither outcome
                         # yields a durable post-clear success certificate.
-                        return {"schemaVersion": 1, "kind": INSTALL_QUERY_KIND,
+                        return {"schemaVersion": 2 if manual else 1, "kind": INSTALL_QUERY_KIND,
+                            **({"admissionMode": MANUAL_SNAPSHOT_METHOD} if manual else {}),
                             "outcome": "STRUCTURALLY_CONSISTENT_UNDER_PRIVILEGED_READ",
                             "requestedSourceSha": source, "retentionId": retained_id,
                             "installationId": identity,
@@ -7701,7 +7741,7 @@ def main(argv=None):
         if name in ("plan", "retain"):
             sub.add_argument("--current-runtime-archive", type=Path, required=True)
             sub.add_argument("--current-source-sha", required=True)
-    for role in ("run", "cleanup", "submit"):
+    for role in ("run", "cleanup", "submit", "manual-run", "manual-cleanup", "manual-submit"):
         sub = commands.add_parser("installation-" + role, allow_abbrev=False)
         sub.add_argument("--source-sha", required=True)
         sub.add_argument("--retention-id", required=True)
@@ -7712,16 +7752,23 @@ def main(argv=None):
     args = parser.parse_args(supplied)
     fetch = lambda path: release.github_json(path, token=os.environ.get("GITHUB_TOKEN") or None)
     try:
+        if args.command in ("installation-manual-submit", "installation-manual-run", "installation-manual-cleanup"):
+            _need(list(supplied) == [args.command, "--source-sha", args.source_sha,
+                  "--retention-id", args.retention_id], "manual task requires exact canonical operation argv")
         if args.command == "installation-evidence-query":
             # Query never calls submit, run or cleanup; no success inference.
             result = _installation_evidence_query_cli(supplied, fetch=fetch)
             print(json.dumps(result, sort_keys=True, separators=(",", ":"), ensure_ascii=True))
             return 0
-        if args.command == "installation-submit":
-            return _installation_task_submit(args.retention_id, args.source_sha, fetch=fetch)
-        if args.command in ("installation-run", "installation-cleanup"):
-            return _installation_task_entry(args.command.removeprefix("installation-"),
-                args.retention_id, args.source_sha, fetch=fetch)
+        if args.command in ("installation-submit", "installation-manual-submit"):
+            return _installation_task_submit(args.retention_id, args.source_sha, fetch=fetch,
+                **({"manual": True} if args.command == "installation-manual-submit" else {}))
+        if args.command in ("installation-run", "installation-cleanup",
+                            "installation-manual-run", "installation-manual-cleanup"):
+            role = args.command.removeprefix("installation-")
+            return _installation_task_entry(role.removeprefix("manual-"),
+                args.retention_id, args.source_sha, fetch=fetch,
+                **({"manual": True} if role.startswith("manual-") else {}))
         if args.command == "pack":
             _need(os.geteuid() != 0, "D1 pack output requires an unprivileged operator")
             payload = build_materials(_read_artifact(args.runtime_archive, bundle.MAX_ARCHIVE_BYTES),

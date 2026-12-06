@@ -1,6 +1,14 @@
 # SanQ 项目持续工作日志
 
-## 2026-12-05 — FI-MAC-1B9D1 私有离线操作员（本地待审）
+## 2026-12-05 — FI-MAC-1B9D2 本地实施（待审阅）
+
+**D2_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / PUBLIC_SUBMIT_DISABLED / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** 基线 dev@f736d335，沿用预审分支。用户已明确授权本地源码与离线测试；已实现 VM 独立人工操作、manager 与原件 v2、历史/cleanup、Mac 私有三帧及共同截止。新建两组离线回归测试，静态审阅后停在本地；未提交/推送、未安装 sudoers、未执行 AWS、SSH、VM 安装或生产操作。D3 现场准入仍独立。
+
+## 2026-12-05 — FI-MAC-1B9D2 活动准入预审（历史设计记录）
+
+**PR_3095_CI_7895_SUCCESS / MERGED_DEV_f736d335 / D2_DESIGN_LOCAL_REVIEW / MANUAL_LIVE_DISABLED / PRODUCTION_NO-GO。** 对齐 dev 并新建 `docs/runtime-fi-mac-1b9d2-live-admission-20261205`。已审实际 VM submit/run/cleanup、manager、intent、task-originals、历史查询、Mac peer/Live 及 D1 人工输入。推荐独立精确人工 verb，原任务 owner、锁、namespace 复用；拟增量 mode 关联与历史兼容、可中断交互/每帧共同预算。旧 grant 不扩权；无源码、权限、AWS/VM/生产改动。待明确新 root 合同授权；详见 [1B9 D2 审计](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-05 — FI-MAC-1B9D1 私有离线操作员（原本地记录，PR #3095 已合并）
 
 **PR_3094_CI_7893_SUCCESS / MERGED_DEV_0edd6cdf / D1_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / MANUAL_LIVE_DISABLED / PRODUCTION_NO-GO。** 对齐 dev 后新增 `feat/runtime-fi-mac-1b9d1-offline-operator-20261205`。固定 0600 三份本地输入、两次完整摘要文本确认、四份原字节耐久保留、既有批准及 Evidence v2 构建/审核、D1 原件在 offhost 阶段再读回；17 个离线测试方法。未改 public/peer/live/VM，未操作 AWS、真实 sudo/安装；阻塞交互无真实硬截止，constructedAt 非 VM receipt，D2/D3 激活需单独批准。详见 [1B9 实施](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 

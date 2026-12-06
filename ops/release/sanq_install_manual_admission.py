@@ -1,7 +1,8 @@
 """Offline Mac manual decision original; not a VM reply, ACK or permit.
 
 Caller supplies a reviewed local private directory and explicit human decision.
-The local clock is not trusted time. No live client may consume this result yet.
+The local clock is not trusted time. A decision observation is never a permit;
+the separate manual peer must recheck durable originals through evidence.
 One installation ID has one decision in the selected directory; deletion,
 directory substitution and privileged rollback are outside this guarantee.
 """
@@ -125,7 +126,7 @@ def retain_decision(review, witness_raw, *, sts_raw, instance_raw, snapshot_raw,
 def approved_original(review):
     """Re-read the exact durable original and recheck all original input bytes.
 
-    Offline only. No digest-only or caller-supplied permit is accepted.
+    Local evidence only. No digest-only or caller-supplied permit is accepted.
     """
     frames._need(type(review) is frames.Review and review.manual_protocol
                  and review.manual_attempted and not review.failed
@@ -137,6 +138,10 @@ def approved_original(review):
             if review.manual_materials is not None:
                 # D1 has retained the exact source files alongside the decision.
                 # Recheck those originals again before evidence or off-host ACK.
+                expected = tuple(("manual-" + kind + "-" + review.installation + ".json", data)
+                                 for kind, data in (("sts", sts_raw), ("instance", instance_raw),
+                                                    ("snapshot", snapshot_raw), ("witness", witness_raw)))
+                frames._need(review.manual_materials == expected)
                 for name, original in review.manual_materials:
                     frames._need(_readback(root, name, os.geteuid(), len(original)) == original)
         record = frames._frame(raw, 16 * 1024)
