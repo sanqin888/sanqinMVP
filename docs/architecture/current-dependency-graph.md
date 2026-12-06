@@ -1,5 +1,13 @@
 # Current 12-context dependency graph
 
+## 2026-12-05 — FI-MAC-1B9C 增量离线合同
+
+Runtime/Ops 内原 VM validator/history/index 及 Mac frames/evidence/manual_admission/offhost/live guard 增量支持独立人工 v2；原 VM 无新模块依赖，Mac 同所有者内证据/索引仅在人工模式延迟调用批准原件复核。新增独立持久协议版本但非旧 v1 退役兼容路径（不收缩旧认证）。无跨业务上下文边、SCC、12-context 基线、17+Manifest、九 helper、双锁或部署拓扑变化；未接 live、公有 submit，未运行 CI。
+
+## 2026-12-05 — FI-MAC-1B9C 接线边界审阅
+
+PR #3093 / CI #7891 SUCCESS / dev@549e7aa9。VM 既有 snapshot review → offhost receipt → recovery review → tool write 路径意味着新增接受分支不能默认为活协议；Mac 既有 Review 在 1B9B 批准或拒绝后终止。拟在原 owner 内版本化合同和独立激活门，未改源码、17+Manifest、九 helper、双锁、等待、依赖图、业务边界或兼容路径，生产 NO-GO。
+
 ## 2026-12-05 — FI-MAC-1B9B Mac 离线决定存储
 
 同一 Runtime/Ops owner 新增 manual_admission，依赖既有 manual_witness、frames 及 offhost 私有文件系统检查；不改变 offhost 索引权威或 VM 协议，不新增跨业务上下文边、SCC 或兼容路径；17+Manifest、九 helper、双锁、1800 秒等待不变。仅静态审阅，未执行架构测试。

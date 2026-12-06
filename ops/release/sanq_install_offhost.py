@@ -110,6 +110,14 @@ def retain_index(round_review, evidence_review, transfer_raw, directory, *,
               and round_review.index_transfer_sha == hashlib.sha256(transfer_raw).hexdigest())
         transfer = frames._frame(transfer_raw, 32 * 1024)
         index = transfer["index"]
+        if round_review.manual_protocol:
+            import sanq_install_manual_admission as admission
+            decision_raw, witness_raw, _ = admission.approved_original(round_review)
+            _need(directory == round_review.manual_original[0]
+                  and index["schemaVersion"] == 2
+                  and all(index.get(key) == value for key, value in round_review.manual_binding.items())
+                  and index["manualAdmissionDecisionDigest"] == hashlib.sha256(decision_raw).hexdigest()
+                  and index["witnessDigest"] == hashlib.sha256(witness_raw).hexdigest())
         arn, name, created, observed, zone = evidence_review.snapshot_identity
         _need(index["snapshotArn"] == arn and index["snapshotName"] == name
               and evidence._timestamp(index["createdAt"]) == created
