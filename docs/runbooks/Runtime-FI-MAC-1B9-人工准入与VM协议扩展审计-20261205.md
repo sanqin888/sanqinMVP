@@ -2,6 +2,18 @@
 
 > **状态：DESIGN_ONLY / PR_3092_CI_7889_SUCCESS_MERGED_DEV_9d9d8b45 / BOUNDED_MANUAL_ATTESTATION_DIRECTION_APPROVED / LIVE_VM_PROTOCOL_CHANGE_NOT_AUTHORIZED / PUBLIC_SUBMIT_DISABLED / PRODUCTION_NO-GO。** 本批仅梳理原有受限安装协议与 FI-MAC-1B8 纯离线审核之间的差异，未改源码、AWS/SSH/sudoers、生产 VM 或客户端公开入口。
 
+## 0B. FI-MAC-1B9D1 — 离线操作员流程（本地待审）
+
+[PR #3094](https://github.com/sanqin888/sanqinMVP/pull/3094) HEAD `b991e9d6c5dfffa44cb38b1f456e28dff2503420`、[CI #7893](https://github.com/sanqin888/sanqinMVP/actions/runs/47587819746) SUCCESS，squash 合并 `dev@0edd6cdf862c32a98a8b7cb7d1d36c69faa3892e`。1B9C SOURCE/CI VERIFIED（Linux fixture，不代表 Mac 真机或生产）。
+
+D1 是同一 Mac Runtime/Ops owner 的私有离线 orchestration，非新增公开命令或活动协议。继续使用已审阅的 `Review(manual_protocol=True)` 第二帧，独立提供声明窗口、观察时间和离线 requestSentAt；私有本地绝对 0700 目录中输入固定 `sts.json / instance.json / snapshot.json`（各 0600、单链接、最大 256 KiB）。FD/no-follow/读回身份检查复用 offhost；禁止覆盖、链接和非私有输入，不从 AWS 拉取数据。
+
+`sanq_install_manual_operator.review_and_build` 先检查时间/目标/快照/STS 结构，展示 canonical 见证候选全文、三份原始摘要和明确 off-host/Console/CloudShell/MFA/精确快照/不导出凭据/单窗口声明，必须输入完整 `WITNESS <sha256>` 才继续；只接受精确有换行的有界文本输入。依照既有 create-only 文件/目录 fsync、Darwin F_FULLFSYNC 与 readback 机制原字节复制 `manual-{sts,instance,snapshot,witness}-<installationId>.json`，不重构 AWS JSON。二次提示 `APPROVE <sha256>` 或 `REJECT <sha256>`，再次读回四原件后复用 1B9B 原决定持久化，拒绝不构建回复，异常/EOF/超期消耗本轮，未知文件保留。局部原件写入无回滚；无重交、无覆写。既有 B/C 原件/审批合同不变；D1 同一 Review 的四份保留原件在后续证据及 offhost 审核再次读回。
+
+批准后从原件构建唯一 v2 canonical reply（只投影必需快照字段，不回显附加 AWS 元数据），调用既有 EvidenceReview 绑定同一轮及完整字节；不生成第二个审批，不接旧 peer。返回私有 bytes/claim 和非权威观察，`constructedAt` 仅为本地构建时刻，用于离线模拟 `reply_received_at`；`vmReplyReceivedProven=false`，不能作为真实 VM 接收时间。保留现有 1800 秒/64 KiB/32 KiB。输入流只是离线交互模型，不证明真实 TTY 或真人，阻塞 readline 本身没有实时硬截止，只有返回后截止检查；D2 必须基于真实 VM 单调时钟统一预算、可中断交互、精确写入/接收及故障保持冻结，不能将本地构建时间冒充真实 VM receipt。
+
+新增 `test_sanq_deploy_install_manual_operator.py` 17 个测试方法，含原件、双端验证、无原始额外数据回显、拒绝/EOF/权限/链接/超期/重复/同步失败/原件篡改及旧 live 阻断。仅静态审阅、未运行 CI；不变更 public CLI、peer、LiveChannel、VM 源码、权限或交付清单。D2 激活受控 Live 与 D3 public submit/现场门禁分别需独立明确授权。生产 NO-GO。
+
 ## 0A. 1B9C 接线前真实消费者审阅（2026-12-05）
 
 基线 [PR #3093](https://github.com/sanqin888/sanqinMVP/pull/3093) HEAD `16ee91c638a35b92dfbbdcf3e8289441fe8fad14`、[CI #7891](https://github.com/sanqin888/sanqinMVP/actions/runs/47582234171) SUCCESS、squash 合并 `dev@549e7aa95ec30ce60f92a77d912b20d4452e77c3`。Release 3.14.10、默认、3.10、Runtime、C1 3.12.15 均通过；无 Mac 真机耐久或生产验证。1B9B 源码/CI 已验证。

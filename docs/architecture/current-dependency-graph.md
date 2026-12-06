@@ -1,5 +1,9 @@
 # Current 12-context dependency graph
 
+## 2026-12-05 — FI-MAC-1B9D1 私有离线编排
+
+同一 Mac Runtime/Ops owner 增加 manual_operator，依赖已有 frames、AWS metadata、manual_witness/admission、evidence/offhost 私有文件保护；admission 内抽取同一 create-only 原件持久化逻辑并在 D1 轮次附加原件读回。没有新增业务 owner、跨上下文边、VM 依赖/交付件、公开入口或活传输，旧 v1/v2 合同不变；17+Manifest、九 helper、双锁不变。PR #3094 CI #7893 SUCCESS 合并 dev@0edd6cdf；本批 CI 未运行。
+
 ## 2026-12-05 — FI-MAC-1B9C 增量离线合同
 
 Runtime/Ops 内原 VM validator/history/index 及 Mac frames/evidence/manual_admission/offhost/live guard 增量支持独立人工 v2；原 VM 无新模块依赖，Mac 同所有者内证据/索引仅在人工模式延迟调用批准原件复核。新增独立持久协议版本但非旧 v1 退役兼容路径（不收缩旧认证）。无跨业务上下文边、SCC、12-context 基线、17+Manifest、九 helper、双锁或部署拓扑变化；未接 live、公有 submit，未运行 CI。
