@@ -1,6 +1,10 @@
 # SanQ 项目持续工作日志
 
-## 2026-12-05 — FI-MAC-1B9C 接线前消费者审阅及离线双端实施（本地待审）
+## 2026-12-05 — FI-MAC-1B9D1 私有离线操作员（本地待审）
+
+**PR_3094_CI_7893_SUCCESS / MERGED_DEV_0edd6cdf / D1_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / MANUAL_LIVE_DISABLED / PRODUCTION_NO-GO。** 对齐 dev 后新增 `feat/runtime-fi-mac-1b9d1-offline-operator-20261205`。固定 0600 三份本地输入、两次完整摘要文本确认、四份原字节耐久保留、既有批准及 Evidence v2 构建/审核、D1 原件在 offhost 阶段再读回；17 个离线测试方法。未改 public/peer/live/VM，未操作 AWS、真实 sudo/安装；阻塞交互无真实硬截止，constructedAt 非 VM receipt，D2/D3 激活需单独批准。详见 [1B9 实施](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-05 — FI-MAC-1B9C 接线前消费者审阅及离线双端实施（原本地记录，PR #3094 已合并）
 
 **PR_3093_CI_7891_SUCCESS / MERGED_DEV_549e7aa9 / FI_MAC_1B9C_ACTIVATION_BOUNDARY_REVIEWED / PRODUCTION_NO-GO。** PR 最终 HEAD `16ee91c6` 的全部必需 CI 通过，已 squash 合并 dev。新建 `feat/runtime-fi-mac-1b9c-manual-protocol-20261205`。复核原 VM 第二帧到工具写入的实际调用链及 Mac APPROVE 也终止 Review 的状态约束，确定仅关闭公开 submit 不足以隔离新 VM method；推荐默认拒绝 live 的版本化离线扩展及独立激活审批，不清除 failed、不增加帧预算/等待、维持原权威。具体源/retention/审批原件/第三帧绑定见 [1B9 审计](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。上述为前置审阅。随后用户明确批准限定离线实现：原 VM owner 内增加 v2 原件结构/历史重算/第三帧 index 与活调用点默认拒绝；Mac 增加一次性显式离线审批状态、同一批准原件读回及 AWS 原始摘要复核、证据/索引精确绑定、Live 入口及写入拒绝。新增 18 个离线测试方法。保持旧认证 v1、64 KiB、32 KiB、1800 秒，未改变交付拓扑、依赖、生产权限；不接 peer/public submit。当前 LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / MANUAL_LIVE_DISABLED / PRODUCTION_NO-GO；实际 macOS 及生产验证未完成。本地差异待审，未推送。
 

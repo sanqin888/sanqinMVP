@@ -72,7 +72,7 @@ class Review:
                  "installation", "challenge", "snap", "failed",
                  "index_transfer_sha", "offhost_attempted", "offhost_ack_sha",
                  "manual_protocol", "manual_attempted", "manual_original", "manual_binding",
-                 "snapshot_request_sha")
+                 "snapshot_request_sha", "manual_materials")
 
     def __init__(self, source, retention, target_raw, *, manual_protocol=False):
         _need(_hex(source, 40) and _hex(retention, 64)
@@ -104,6 +104,7 @@ class Review:
         self.manual_attempted = False
         self.manual_original = self.manual_binding = None
         self.snapshot_request_sha = None
+        self.manual_materials = None
 
     def _target_request(self, frame):
         _need(set(frame) == {"schemaVersion", "kind", "sourceSha", "retentionId",

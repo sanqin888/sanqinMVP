@@ -1,6 +1,10 @@
 # Runtime 最小执行器工具交付与安装合同
 
-## 2026-12-05 — FI-MAC-1B9C 双端人工协议（本地待审）
+## 2026-12-05 — FI-MAC-1B9D1 离线操作员流程（本地待审）
+
+PR #3094 / CI #7893 SUCCESS / dev@0edd6cdf。新增私有 Mac `sanq_install_manual_operator`：固定三份私有原始 AWS JSON，显式两次摘要确认、原字节 create-only 耐久留存、一次性审批、v2 回复生成与既有 EvidenceReview 验证；在第三帧复核 D1 原件。旧 B/C 行为及 VM 协议、Live 阻断均不改变。离线 constructedAt 非真实 VM receipt，阻塞输入无硬截止，D2 必须另行解决统一真实等待预算并获激活授权。17 个离线测试方法，CI 未运行，生产 NO-GO。详见 [1B9 实施](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-05 — FI-MAC-1B9C 双端人工协议（原本地记录，PR #3094 已合并）
 
 用户明确授权 B 类增量扩展；现有认证 v1 不变，人工证据及第三帧 index v2 使用独立 method、批准原件和见证原件/摘要，VM 历史重算绑定已校验 intent，Mac 仅显式离线模式 durable APPROVE 后单向转移，同一目录原件再读回、原始 AWS 字节与精确请求/回复/证据/索引绑定。VM 活调用点在持久化前拒绝新 method/v2；Mac open_live/LiveChannel 也拒绝，未新增激活开关或公开 submit。64 KiB、32 KiB、1800 秒及原安装安全权威不变；VM 不独立认证 AWS 原件或 Mac 耐久，原始 AWS JSON 需另留。新增 18 个离线测试方法，未运行 CI，生产 NO-GO。详见 [1B9 审计及实施](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 

@@ -17,6 +17,39 @@ import sanq_install_manual_witness as manual
 from sanq_install_offhost import _private_directory, _readback, _file_fingerprint
 
 
+def _retain_original(directory, leaf, raw, uid, fullsync):
+    """Shared manual-material create-only persistence; no admission authority."""
+    frames._need(type(leaf) is str and leaf not in ("", ".", "..")
+                 and "/" not in leaf and type(raw) is bytes and len(raw) > 0)
+    with _private_directory(directory, uid) as root:
+        free = os.fstatvfs(root)
+        frames._need(free.f_bavail * free.f_frsize >= 1024 * 1024 + len(raw))
+        fd = os.open(leaf, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
+                     | os.O_CLOEXEC, 0o600, dir_fd=root)
+        try:
+            before = os.fstat(fd)
+            frames._need(stat.S_ISREG(before.st_mode) and before.st_uid == uid
+                         and before.st_nlink == 1 and stat.S_IMODE(before.st_mode) == 0o600)
+            remaining = memoryview(raw)
+            while remaining:
+                count = os.write(fd, remaining)
+                frames._need(count > 0)
+                remaining = remaining[count:]
+            os.fsync(fd)
+            os.fsync(root)
+            if fullsync is not None:
+                fcntl.fcntl(fd, fullsync)
+            written = os.fstat(fd)
+            frames._need(written.st_size == len(raw)
+                         and _readback(root, leaf, uid, len(raw)) == raw)
+            final = os.fstat(fd)
+            frames._need(_file_fingerprint(written) == _file_fingerprint(final)
+                         == _file_fingerprint(os.stat(leaf, dir_fd=root, follow_symlinks=False))
+                         and (before.st_dev, before.st_ino) == (final.st_dev, final.st_ino))
+        finally:
+            os.close(fd)
+
+
 def retain_decision(review, witness_raw, *, sts_raw, instance_raw, snapshot_raw,
                     directory, decision, confirmed_witness_sha256,
                     operator_confirmed_off_host=False):
@@ -69,33 +102,7 @@ def retain_decision(review, witness_raw, *, sts_raw, instance_raw, snapshot_raw,
         raw = frames._canonical(record)
         frames._need(frames._hex(review.installation, 64))
         leaf = "manual-admission-" + review.installation + ".json"
-        with _private_directory(directory, uid) as root:
-            free = os.fstatvfs(root)
-            frames._need(free.f_bavail * free.f_frsize >= 1024 * 1024 + len(raw))
-            fd = os.open(leaf, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW
-                         | os.O_CLOEXEC, 0o600, dir_fd=root)
-            try:
-                before = os.fstat(fd)
-                frames._need(stat.S_ISREG(before.st_mode) and before.st_uid == uid
-                             and before.st_nlink == 1 and stat.S_IMODE(before.st_mode) == 0o600)
-                remaining = memoryview(raw)
-                while remaining:
-                    count = os.write(fd, remaining)
-                    frames._need(count > 0)
-                    remaining = remaining[count:]
-                os.fsync(fd)
-                os.fsync(root)
-                if fullsync is not None:
-                    fcntl.fcntl(fd, fullsync)
-                written = os.fstat(fd)
-                frames._need(written.st_size == len(raw)
-                             and _readback(root, leaf, uid, len(raw)) == raw)
-                final = os.fstat(fd)
-                frames._need(_file_fingerprint(written) == _file_fingerprint(final)
-                             == _file_fingerprint(os.stat(leaf, dir_fd=root, follow_symlinks=False))
-                             and (before.st_dev, before.st_ino) == (final.st_dev, final.st_ino))
-            finally:
-                os.close(fd)
+        _retain_original(directory, leaf, raw, uid, fullsync)
         # A durable record finishing after the window is not a usable decision.
         frames._need(now <= dt.datetime.now(dt.timezone.utc) < deadline)
         result = {**record,
@@ -127,6 +134,11 @@ def approved_original(review):
         directory, leaf, raw, witness_raw, sts_raw, instance_raw, snapshot_raw = review.manual_original
         with _private_directory(directory, os.geteuid()) as root:
             frames._need(_readback(root, leaf, os.geteuid(), len(raw)) == raw)
+            if review.manual_materials is not None:
+                # D1 has retained the exact source files alongside the decision.
+                # Recheck those originals again before evidence or off-host ACK.
+                for name, original in review.manual_materials:
+                    frames._need(_readback(root, name, os.geteuid(), len(original)) == original)
         record = frames._frame(raw, 16 * 1024)
         frames._frame(witness_raw, 16 * 1024)
         frames._need(record["decision"] == "APPROVE"
