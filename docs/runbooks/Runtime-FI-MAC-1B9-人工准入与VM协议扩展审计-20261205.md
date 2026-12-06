@@ -2,7 +2,34 @@
 
 > **状态：DESIGN_ONLY / PR_3092_CI_7889_SUCCESS_MERGED_DEV_9d9d8b45 / BOUNDED_MANUAL_ATTESTATION_DIRECTION_APPROVED / LIVE_VM_PROTOCOL_CHANGE_NOT_AUTHORIZED / PUBLIC_SUBMIT_DISABLED / PRODUCTION_NO-GO。** 本批仅梳理原有受限安装协议与 FI-MAC-1B8 纯离线审核之间的差异，未改源码、AWS/SSH/sudoers、生产 VM 或客户端公开入口。
 
-## 0. 1B9B 实施续记（2026-12-05，本地待审）
+## 0A. 1B9C 接线前真实消费者审阅（2026-12-05）
+
+基线 [PR #3093](https://github.com/sanqin888/sanqinMVP/pull/3093) HEAD `16ee91c638a35b92dfbbdcf3e8289441fe8fad14`、[CI #7891](https://github.com/sanqin888/sanqinMVP/actions/runs/47582234171) SUCCESS、squash 合并 `dev@549e7aa95ec30ce60f92a77d912b20d4452e77c3`。Release 3.14.10、默认、3.10、Runtime、C1 3.12.15 均通过；无 Mac 真机耐久或生产验证。1B9B 源码/CI 已验证。
+
+本次继续任务，实查 1B9C 的消费者后发现三个不能隐式跨过的边界：
+
+1. **VM 不是独立离线 validator。** `install_minimal_executor.py:1048–1083` 在原第二帧核验后依次保存 snapshot-review、派生并发送 index、接受 ACK、持久化 offhost、审阅 recovery material；当 `_write_tools` 为真即开始工具写入准备。直接增加接受人工 method 的分支会改变已有 root installation-submit 准入，即使 Mac 公共 submit 保持关闭。不得用旧 method 或布尔 true 伪装来源，也不得仅依赖 public CLI 尚未开放隔离 VM 端。
+2. **1B9B 的成功决定目前也终止 Review。** `sanq_install_manual_admission.retain_decision` finally 将 `review.failed=True`（包括 APPROVE）；`EvidenceReview`、`Review.inspect`、offhost 等拒绝该轮继续。不能清除 failed 或另造同一 challenge 的 Review 跳过一次性门禁。需明确同一会话的单向状态转移：批准且耐久核对后才有人工证据审核状态；拒绝、缺失、异常或未知永久终止。先做离线转移回归，不能直接接 live supplier。
+3. **身份与原件必须贯通。** 现有第二帧 request 不直接携带 sourceSha/retentionId，VM 可从已校验的 intent（`_installation_record_value`）取得 targetSourceSha/retentionId，历史校验必须使用同一 intent 而非回复自报。第三帧 index 及恢复材料检查需要保持旧 schema 及旧字节语义，新分支绑定 method、witness digest、decision digest 和本轮 identity；当前 1B9B 原件保存摘要而非原始 AWS JSON，摘要不能单独证明批准，Mac 必须重新读回批准原件并核对原始见证及三份 JSON。VM 可保存经审阅的批准原件与必要的绑定投影，但不能声称独立认证 AWS 或 Mac 磁盘。若要求原始 AWS JSON 全部随帧传输，三份单件 256 KiB 的输入上限与当前 64 KiB reply 预算不兼容；不能默默增大预算、截断或重新序列化冒充原始输入。
+
+### 实施选择与门禁
+
+- 推荐 1B9C 先做**默认拒绝 live 的版本化合同扩展**：独立人工分支结构审核、原件校验、单向审批状态、历史与第三帧索引双版本的离线 fixture；保留原 v1 全部输入/输出/历史语义。新协议必须在原活动安装调用点明确阻断，不能由回复自带字段选择开启。只由后续明确授权的受限调用上下文决定是否接入活流程，不增加通用 CLI 开关或从证据自报值启用。具体激活授权、精确 sudoers 与现场演练留 1B9D。
+- 替代方案：直接修改当前活动 VM validator 并接到旧 installation-submit；减少接线步骤，但会提前改变 root 准入，拒绝在未明确批准此影响时使用。继续保持旧协议、等待方案 A 则不引入新边界，但阻断人工方案 B。
+- 1800 秒仍不变，实际单调时钟仍由 VM live exchange 控制；本机声明时间仅辅助。新旧端不匹配、缺审批原件、REJECT、过期、未知或摘要不一致都拒绝；任何历史读取不得触发真实安装。新分支不进入 17+Manifest、九 helper 以外的新增 VM 依赖；若确需新增交付件另行审阅。
+
+### 1B9C 实施结果（用户已授权，本地待审）
+
+**LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / MANUAL_LIVE_DISABLED / PRODUCTION_NO-GO。** 采用 B 类增量合同扩展：旧认证 v1 永久保留，不设置临时兼容回退/收缩任务；新增独立人证 v2 只供离线验证/历史重算，未切换活流量。回退为不激活新分支，不能覆盖已保存原件或把 v2 改写为 v1。
+
+- 第二帧外层 reply 仍 v1，内部 evidence 新 `schemaVersion=2`，固定 method `operator-cloudshell-manual-witness-v1`、`authenticatedAwsSession=false`，在原共同字段外仅加 `witnessOriginal/witnessDigest/manualAdmissionDecisionOriginal/manualAdmissionDecisionDigest/operatorIamArn`。两个原件分别严格 canonical ASCII JSON（各不超过 16 KiB）；整帧仍 64 KiB。仅传快照必需字段及 region/zone，三份 AWS 原始 JSON 留 Mac，不传额外 AWS 元数据。
+- VM 在独立离线上下文取得 source/retention，历史重算从已校验 intent 获取，复核完整见证原件、决定原件、身份、三个 AWS 摘要、snapshot、challenge、窗口及批准决定，重算见证观察和决定结构，不接受仅摘要、REJECT、错源、旧 method 冒用或过期。VM 不具备 AWS 原始 JSON，不能验证其内容/真实性或 Mac 磁盘耐久；结果继续 false 权威。
+- Mac `Review(manual_protocol=True)` 明确离线模式，`manual_attempted` 一次性；仅 durable APPROVE 后保存原始字节关联，默认旧模式仍终止，REJECT/异常/未知/二次尝试终止。证据审核重新读回批准文件、核对三份原始 AWS 字节及见证、快照投影、当前本机时间和声明时间；不接受外部 permit，不清除 failed、不重建轮次继续。
+- 第三帧外层 transfer/ACK 仍 v1，index 新 v2 增加 `verificationMethod/witnessDigest/manualAdmissionDecisionDigest/operatorIamArn`，同时 Mac 核对第二帧 request/reply/evidence 精确摘要和快照身份/时间；在同一目录再次读回批准原件才允许离线 index 持久化和模拟 ACK，ACK 继续绑定 index 全字节。历史 VM index/receipt 从原件重新派生；旧 index 保留原 v1 字节语义。旧 VM 离机 receiver 不接受 v2，恢复材料独立 index 比对仅为关联，不是批准证明。
+- VM 活调用点在 validator/持久化之前拒绝人工 method/v2，validator 默认也拒绝人工模式；Mac `open_live` / `LiveChannel` 构造及写入拒绝人工模式，未改 peer/public CLI。未加入任何 live 激活开关。原 1800 秒、64 KiB、32 KiB、17+Manifest、九 helper、双锁和所有 AWS/生产权限不变。
+- 新 `test_sanq_deploy_install_manual_protocol.py` 共 18 个测试方法，覆盖双端/第三帧、审批/过期/缺原件/篡改/重放、旧新版本不匹配、长度预算、VM 活调用点与 Mac 禁启动、真实历史 fixture 的 v1/v2 重算。仅静态审阅，MCP 无测试执行权限；后续 GitHub Actions 为权威。Mac 真机、原始证据保留目录的跨克隆防护、60 GiB 快照 1800 秒时序、实际人工操作与 Live 激活仍待独立验证/授权。
+
+## 0. 1B9B 实施续记（2026-12-05，PR #3093 已合并；以下为原本地记录）
 
 用户明确批准仅离线决定持久化，保留 1800 秒。新增 `sanq_install_manual_admission.py` 与 `test_sanq_deploy_install_manual_admission.py`；显式决定及确认的原始见证摘要须与本轮完整结构复核匹配。按 installationId 固定文件名，在操作者确认的同一私有目录中一次性创建，拒绝覆盖；记录原始证据摘要、目标、窗口、决定时刻及截止，文件与目录同步、Darwin fullsync 和读回后仅返回观察。所有尝试终止内存轮次；晚于截止完成同步亦不返回成功，不删除未知文件。不是签名或真实用户身份验证，原始 AWS JSON 与见证需另存；本机时钟不可信，目录替换/删除/旧盘恢复不在防重保证内。未运行 CI 或 Mac 真机测试；没有 live/SSH、VM 合同变化或生产授权。1B9C 仍需独立审批。
 

@@ -56,6 +56,11 @@ def _time(value):
         raise FrameRejected("invalid first-install observation timestamp") from None
 
 
+MANUAL_METHOD = "operator-cloudshell-manual-witness-v1"
+MANUAL_INDEX_FIELDS = ("verificationMethod", "witnessDigest",
+                       "manualAdmissionDecisionDigest", "operatorIamArn")
+
+
 class Review:
     """Single-use, monotonic in-memory observation of three VM frames.
 
@@ -65,10 +70,13 @@ class Review:
     """
     __slots__ = ("source", "retention", "target", "target_sha", "phase",
                  "installation", "challenge", "snap", "failed",
-                 "index_transfer_sha", "offhost_attempted", "offhost_ack_sha")
+                 "index_transfer_sha", "offhost_attempted", "offhost_ack_sha",
+                 "manual_protocol", "manual_attempted", "manual_original", "manual_binding",
+                 "snapshot_request_sha")
 
-    def __init__(self, source, retention, target_raw):
-        _need(_hex(source, 40) and _hex(retention, 64))
+    def __init__(self, source, retention, target_raw, *, manual_protocol=False):
+        _need(_hex(source, 40) and _hex(retention, 64)
+              and type(manual_protocol) is bool)
         target = _frame(target_raw, 65536)
         _need(set(target) == {"schemaVersion", "kind", "accountId", "region", "instanceArn",
                               "instanceName", "sshTarget", "sshHostKeySha256",
@@ -91,6 +99,11 @@ class Review:
         self.index_transfer_sha = None
         self.offhost_attempted = False
         self.offhost_ack_sha = None
+        # Opt-in offline model only; all live entry points reject this mode.
+        self.manual_protocol = manual_protocol
+        self.manual_attempted = False
+        self.manual_original = self.manual_binding = None
+        self.snapshot_request_sha = None
 
     def _target_request(self, frame):
         _need(set(frame) == {"schemaVersion", "kind", "sourceSha", "retentionId",
@@ -123,6 +136,7 @@ class Review:
         self.challenge = frame["challenge"]
         self.snap = {key: frame[key] for key in hashes}
         self.snap["challengePreparedAt"] = frame["challengePreparedAt"]
+        self.snapshot_request_sha = hashlib.sha256(_canonical(frame)).hexdigest()
         self.phase = 2
         return "SNAPSHOT_CHALLENGE_MATCHED"
 
@@ -152,8 +166,12 @@ class Review:
                   "sourceAvailabilityZone", "snapshotAvailabilityZone", "createdAt",
                   "availableObservedAt", "transactionPath", "retentionPath",
                   "snapshotReviewFile", "recoveryFiles"}
+        if self.manual_protocol:
+            _need(self.manual_binding is not None)
+            fields.update(MANUAL_INDEX_FIELDS)
+            _need(all(idx.get(key) == value for key, value in self.manual_binding.items()))
         _need(set(idx) == fields and type(idx["schemaVersion"]) is int
-              and idx["schemaVersion"] == 1
+              and idx["schemaVersion"] == (2 if self.manual_protocol else 1)
               and idx["kind"] == "sanq-minimal-snapshot-offhost-index"
               and all(_hex(idx[key], 64) for key in (*hashes, *identities))
               and _hex(idx["targetSourceSha"], 40)

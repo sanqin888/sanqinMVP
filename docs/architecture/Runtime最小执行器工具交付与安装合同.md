@@ -1,6 +1,14 @@
 # Runtime 最小执行器工具交付与安装合同
 
-## 2026-12-05 — FI-MAC-1B9B 离线人工决定原件（本地待审）
+## 2026-12-05 — FI-MAC-1B9C 双端人工协议（本地待审）
+
+用户明确授权 B 类增量扩展；现有认证 v1 不变，人工证据及第三帧 index v2 使用独立 method、批准原件和见证原件/摘要，VM 历史重算绑定已校验 intent，Mac 仅显式离线模式 durable APPROVE 后单向转移，同一目录原件再读回、原始 AWS 字节与精确请求/回复/证据/索引绑定。VM 活调用点在持久化前拒绝新 method/v2；Mac open_live/LiveChannel 也拒绝，未新增激活开关或公开 submit。64 KiB、32 KiB、1800 秒及原安装安全权威不变；VM 不独立认证 AWS 原件或 Mac 耐久，原始 AWS JSON 需另留。新增 18 个离线测试方法，未运行 CI，生产 NO-GO。详见 [1B9 审计及实施](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-05 — FI-MAC-1B9C 真实消费者与激活边界（前置审阅）
+
+PR #3093 最终 HEAD `16ee91c6`、CI #7891 SUCCESS、squash `dev@549e7aa9`；1B9B SOURCE/CI VERIFIED，未进行 Mac 真机/生产验证。实查 VM 第二帧接受后可经 offhost/recovery 审阅直接进入工具写入，单独禁用 Mac 公开 submit 不足以阻断新来源准入；且 1B9B 成功 APPROVE 也在 finally 终止原 Review。建议默认拒绝 live 的增量双协议离线合同与单向批准状态，原始 intent 绑定 source/retention、第三帧关联批准原件摘要、保持现有 64 KiB reply 和 1800 秒；不得伪造旧认证值、清除 failed 或重建轮次。实际激活留独立授权；本次只审阅并更新文档，详见 [1B9 审计](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-05 — FI-MAC-1B9B 离线人工决定原件（原本地记录，PR #3093 已合并）
 
 用户明确授权 B 批：独立 `sanq_install_manual_admission.retain_decision` 复核原始见证与三份 AWS JSON，绑定显式 APPROVE/REJECT 和见证摘要，按 installationId 在经确认的 Mac 私有目录 create-only 保存原件；文件/目录 fsync、Darwin F_FULLFSYNC、原字节读回及身份核对后才返回观察结果。复用 offhost 私有文件系统检查而不改变其 ACK 职责。所有尝试消耗本轮 Review；未知文件保留，不覆盖。声明窗口与 challenge+1800 秒取较早截止，本机时钟不可信；无实际 SSH 等待证明。防重仅限同一保留目录，不防删除、克隆或换目录；原始见证/AWS JSON 由调用者另行保留。未接 live/public CLI，未改 VM 协议，CI 未运行，生产 NO-GO。
 

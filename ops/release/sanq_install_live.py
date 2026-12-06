@@ -70,7 +70,7 @@ class LiveChannel:
         _need(process.stdin is not None and process.stdout is not None
               and process.stderr is not None
               and type(review) is frames.Review and review.phase == 0
-              and not review.failed and not review.offhost_attempted
+              and not review.failed and not review.offhost_attempted and not review.manual_protocol
               and review.target["sshTarget"] == target["host"]
               and review.target["sshHostKeySha256"] == target["fingerprint"])
         self.process, self.target, self.review = process, target, review
@@ -155,6 +155,7 @@ class LiveChannel:
               and 0 < timeout <= (30 if self.phase == 1 else 1800))
         deadline = time.monotonic() + timeout
         try:
+            _need(not self.review.manual_protocol and not self.review.failed)
             expected_kind = FRAME_KINDS[self.phase // 2][1]
             reply = frames._frame(raw, REPLY_LIMITS[self.phase // 2])
             _need(reply.get("kind") == expected_kind
@@ -165,6 +166,9 @@ class LiveChannel:
                 _need(hashlib.sha256(raw).hexdigest() == self.review.target_sha
                       and reply == self.review.target)
             elif self.phase == 3:
+                _need(type(reply.get("evidence")) is dict
+                      and type(reply["evidence"].get("schemaVersion")) is int
+                      and reply["evidence"]["schemaVersion"] == 1)
                 _need(type(evidence_review) is evidence.EvidenceReview
                       and evidence_review.round is self.review
                       and evidence_review.finished is True
@@ -235,7 +239,7 @@ def open_live(target, source_sha, retention_id, review):
     """Restricted internal launch point, not wired into any public CLI."""
     _need(sys.platform == "darwin" and os.geteuid() != 0
           and type(review) is frames.Review and review.phase == 0
-          and not review.failed and review.source == source_sha
+          and not review.failed and not review.manual_protocol and review.source == source_sha
           and review.retention == retention_id
           and review.target["sshTarget"] == target["host"]
           and review.target["sshHostKeySha256"] == target["fingerprint"])

@@ -1040,6 +1040,13 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                             deadline=time.monotonic() + MAX_SNAPSHOT_REVIEW_SECONDS)
                     received_at = _snapshot_utc_now() if target is not None else None
                     value = _installation_snapshot_reply_value(response, request)
+                    supplied = value["evidence"]
+                    operator_claim = supplied.get("operatorVerification")
+                    _need(not (supplied.get("kind") == "sanq-minimal-manual-snapshot-content"
+                               and supplied.get("schemaVersion") == 2)
+                          and not (type(operator_claim) is dict
+                                   and operator_claim.get("method") == MANUAL_SNAPSHOT_METHOD),
+                          "manual snapshot protocol live activation is disabled")
                     _need(_installation_snapshot_fds(*_snapshot_channel) == channel_identity,
                           "snapshot review descriptors changed during wait")
                     fresh_context()
@@ -4910,7 +4917,98 @@ def _snapshot_content_request(request, storage):
         "challengePreparedAt": _snapshot_utc_now()}
 
 
-def _installation_snapshot_content_value(raw, request, storage, *, request_sent_at, reply_received_at):
+# The v2 evidence and index are offline-only until a separate live activation.
+MANUAL_SNAPSHOT_METHOD = "operator-cloudshell-manual-witness-v1"
+MANUAL_SNAPSHOT_INDEX_FIELDS = ("verificationMethod", "witnessDigest",
+                                "manualAdmissionDecisionDigest", "operatorIamArn")
+
+
+def _manual_snapshot_original(text, digest):
+    _need(type(text) is str and type(digest) is str
+          and re.fullmatch(r"[a-f0-9]{64}", digest), "manual original digest differs")
+    try:
+        raw = text.encode("ascii")
+        _need(0 < len(raw) <= 16 * 1024 and _hash(raw) == digest,
+              "manual original size or digest differs")
+        value = json.loads(raw, object_pairs_hook=_unique,
+                           parse_constant=lambda _: _need(False, "invalid manual original constant"))
+        _need(type(value) is dict and _json(value) == raw, "manual original must be canonical")
+        return value
+    except (ValueError, TypeError, UnicodeError, RecursionError):
+        raise release.ReleaseContractError("invalid manual original") from None
+
+
+def _manual_snapshot_decision(operator, snapshot, request, target, identity,
+                              prepared, sent, created, observed, received):
+    """Validate original human claims; no authentication of AWS, person or Mac disk.
+
+    identity is supplied by the independent owned intent, never by the reply.
+    The existing active VM call deliberately does not supply it.
+    """
+    _need(type(identity) is tuple and len(identity) == 2
+          and all(type(v) is str and re.fullmatch(r"[a-f0-9]{" + str(n) + r"}", v)
+                  for v, n in zip(identity, (40, 64))), "manual evidence not enabled in this context")
+    witness = _manual_snapshot_original(operator["witnessOriginal"], operator["witnessDigest"])
+    decision = _manual_snapshot_original(operator["manualAdmissionDecisionOriginal"],
+                                         operator["manualAdmissionDecisionDigest"])
+    expected = {
+        "schemaVersion": 1, "kind": "sanq-fi-mac-manual-witness-review",
+        "method": "aws-console-cloudshell-human-v1",
+        "sourceSha": identity[0], "retentionId": identity[1],
+        **{key: request[key] for key in ("installationId", "challenge", "targetInputSha256",
+                                       "intentSha256", "writersSha256", "archiveSha256", "receiptSha256")},
+        **{key: target[key] for key in ("accountId", "region", "instanceName", "instanceArn")},
+        "snapshotName": snapshot["name"], "snapshotArn": snapshot["arn"],
+        "operatorIamArn": "arn:aws:iam::" + target["accountId"] + ":user/sanq-operator",
+        **{key: True for key in ("operatorSawAwsConsole", "operatorSawCloudShell",
+                               "operatorConfirmedMfa", "operatorConfirmedExactSnapshot",
+                               "operatorConfirmedNoCredentialsExported", "operatorConfirmedSingleWindow")},
+    }
+    hashes = ("stsPayloadSha256", "instancePayloadSha256", "snapshotPayloadSha256")
+    window = ("windowStartUtc", "windowEndUtc", "witnessedAtUtc")
+    _need(set(witness) == {*expected, *hashes, *window}
+          and _json({key: witness[key] for key in expected}) == _json(expected)
+          and all(type(witness[key]) is str and re.fullmatch(r"[a-f0-9]{64}", witness[key])
+                  for key in hashes)
+          and operator["operatorIamArn"] == expected["operatorIamArn"],
+          "manual witness identity or claims differ")
+    start, end, witnessed = (_snapshot_timestamp(witness[key]) for key in window)
+    _need(all(value.strftime("%Y-%m-%dT%H:%M:%S.%fZ") == witness[key]
+              for value, key in zip((start, end, witnessed), window))
+          and start <= prepared <= sent < created <= observed == witnessed
+          and dt.timedelta(0) < end - start <= dt.timedelta(hours=1)
+          and operator["availableObservedAt"] == witness["witnessedAtUtc"],
+          "manual witness time window differs")
+    deadline = min(end, prepared + dt.timedelta(seconds=MAX_SNAPSHOT_REVIEW_SECONDS))
+    _need("decidedAtUtc" in decision, "manual decision time missing")
+    decided = _snapshot_timestamp(decision["decidedAtUtc"])
+    _need(observed <= decided <= received < deadline
+          and decided.strftime("%Y-%m-%dT%H:%M:%S.%fZ") == decision["decidedAtUtc"],
+          "manual decision expired or contradicts the round")
+    observation = {
+        "schemaVersion": 1, "kind": "sanq-fi-mac-manual-witness-observation",
+        "outcome": "MANUAL_WITNESS_CLAIM_STRUCTURALLY_REVIEWED",
+        **{key: expected[key] for key in ("sourceSha", "retentionId", "installationId", "challenge")},
+        "claimedSnapshotArn": snapshot["arn"], "witnessInputSha256": operator["witnessDigest"],
+        **{key: witness[key] for key in hashes}, "manualWitnessClaimStructurallyMatched": True,
+        **{key: False for key in ("awsOriginAuthenticated", "operatorSessionAuthenticated",
+            "manualAttestationAuthorizedForProduction", "snapshotAvailable", "offHostRetentionConfirmed",
+            "readyToInstall", "canExecute", "installationComplete", "restoreProven", "remoteOperationPerformed")},
+    }
+    expected_decision = {**observation, "kind": "sanq-fi-mac-manual-admission-decision",
+        "outcome": "MANUAL_DECISION_RECORDED",
+        **{key: witness[key] for key in ("targetInputSha256", "intentSha256", "writersSha256",
+            "archiveSha256", "receiptSha256", "accountId", "region", "instanceName", "instanceArn",
+            "snapshotName", "operatorIamArn", *window)},
+        "decision": "APPROVE", "decidedAtUtc": decision["decidedAtUtc"],
+        "decisionDeadlineUtc": deadline.strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
+        "witnessObservationSha256": _hash(_json(observation)), "trustedTimeProven": False}
+    _need(_json(decision) == _json(expected_decision), "manual approval original differs")
+    return {key: operator[key] for key in MANUAL_SNAPSHOT_INDEX_FIELDS[1:]}
+
+
+def _installation_snapshot_content_value(raw, request, storage, *, request_sent_at, reply_received_at,
+                                         manual_identity=None):
     """Compare operator evidence to this owned round. Never authenticate AWS or authorize writes."""
     reply = _installation_snapshot_reply_value(raw, request)
     target = storage["target"]
@@ -4926,7 +5024,7 @@ def _installation_snapshot_content_value(raw, request, storage, *, request_sent_
           "snapshot request differs from the original bound target")
     evidence = reply["evidence"]
     _need(set(evidence) == {"schemaVersion", "kind", "instanceSnapshot", "operatorVerification"}
-          and type(evidence["schemaVersion"]) is int and evidence["schemaVersion"] == 1
+          and type(evidence["schemaVersion"]) is int and evidence["schemaVersion"] in (1, 2)
           and evidence["kind"] == "sanq-minimal-manual-snapshot-content",
           "snapshot content envelope differs")
     snapshot, operator = evidence["instanceSnapshot"], evidence["operatorVerification"]
@@ -4951,9 +5049,23 @@ def _installation_snapshot_content_value(raw, request, storage, *, request_sent_
           "snapshot location differs from the bound region or supported zone")
     operator_fields = {"method", "accountId", "region", "instanceArn", "snapshotArn",
                        "authenticatedAwsSession", "createdAfterChallenge", "availableObservedAt"}
-    _need(type(operator) is dict and set(operator) == operator_fields
-          and operator["method"] == "operator-authenticated-aws-session"
-          and operator["authenticatedAwsSession"] is True and operator["createdAfterChallenge"] is True
+    manual_mode = evidence["schemaVersion"] == 2
+    _need(not manual_mode or (set(snapshot) == fields and set(location) == {"regionName", "availabilityZone"}),
+          "manual snapshot projection contains unexpected fields")
+    _need(type(operator) is dict, "snapshot operator must be an object")
+    if manual_mode:
+        _need(manual_identity is not None, "manual snapshot protocol is not enabled for live use")
+        _need(type(request.get("maxWaitSeconds")) is int
+              and request["maxWaitSeconds"] == MAX_SNAPSHOT_REVIEW_SECONDS,
+              "manual snapshot wait contract differs")
+        operator_fields.update(("witnessDigest", "manualAdmissionDecisionDigest", "operatorIamArn",
+                                "witnessOriginal", "manualAdmissionDecisionOriginal"))
+        _need(set(operator) == operator_fields and operator["method"] == MANUAL_SNAPSHOT_METHOD
+              and operator["authenticatedAwsSession"] is False, "manual method or claims differ")
+    else:
+        _need(set(operator) == operator_fields and operator["method"] == "operator-authenticated-aws-session"
+              and operator["authenticatedAwsSession"] is True, "snapshot operator verification differs")
+    _need(operator["createdAfterChallenge"] is True
           and all(operator[key] == target[key] for key in ("accountId", "region", "instanceArn"))
           and operator["snapshotArn"] == snapshot["arn"], "snapshot operator verification differs")
     prepared = _snapshot_timestamp(request["challengePreparedAt"])
@@ -4961,7 +5073,9 @@ def _installation_snapshot_content_value(raw, request, storage, *, request_sent_
     created, observed = _snapshot_timestamp(snapshot["createdAt"]), _snapshot_timestamp(operator["availableObservedAt"])
     _need(prepared <= sent <= created <= observed <= received,
           "snapshot creation or observation order contradicts this round")
-    return {"outcome": "SNAPSHOT_CONTENT_VALIDATED",
+    manual_binding = (_manual_snapshot_decision(operator, snapshot, request, target, manual_identity,
+                    prepared, sent, created, observed, received) if manual_mode else {})
+    return {"outcome": "SNAPSHOT_CONTENT_VALIDATED", **manual_binding,
         "requestSha256": _hash(_json(request)), "replySha256": _hash(raw),
         "evidenceSha256": _hash(_json(evidence)), "replyBytes": len(raw),
         "targetInputSha256": target["targetInputSha256"], "targetStorageSha256": storage["observationSha256"],
@@ -4995,9 +5109,11 @@ SNAPSHOT_REVIEW_FILE = "snapshot-review.json"
 MAX_SNAPSHOT_REVIEW_RECORD = 192 * 1024
 
 
-def _snapshot_review_bytes(request, reply, storage, *, request_sent_at, reply_received_at):
+def _snapshot_review_bytes(request, reply, storage, *, request_sent_at, reply_received_at,
+                           manual_identity=None):
     result = _installation_snapshot_content_value(reply, request, storage,
-        request_sent_at=request_sent_at, reply_received_at=reply_received_at)
+        request_sent_at=request_sent_at, reply_received_at=reply_received_at,
+        manual_identity=manual_identity)
     raw = _json({"schemaVersion": 1, "kind": "sanq-minimal-snapshot-review",
         "installationId": request["installationId"], "request": request,
         "replyOriginal": reply.decode("ascii"), "requestSentAt": request_sent_at,
@@ -5036,10 +5152,12 @@ def _snapshot_review_value(raw, payload, receipt, intent, writers, identity):
         _need(RECOVERY_STORAGE_MEMBER in members, "snapshot review requires original target storage")
         storage_raw = members[RECOVERY_STORAGE_MEMBER]
         storage_value = json.loads(storage_raw, object_pairs_hook=_unique)
+        recorded = _installation_record_value(intent, identity)
         storage = _installation_recovery_storage_value(storage_raw,
-            storage_value["originalObservation"]["docker"], _installation_record_value(intent, identity))["facts"]
+            storage_value["originalObservation"]["docker"], recorded)["facts"]
         result = _installation_snapshot_content_value(value["replyOriginal"].encode("ascii"), request, storage,
-            request_sent_at=value["requestSentAt"], reply_received_at=value["replyReceivedAt"])
+            request_sent_at=value["requestSentAt"], reply_received_at=value["replyReceivedAt"],
+            manual_identity=(recorded["targetSourceSha"], recorded["retentionId"]))
         _need(_json(result) == _json(value["result"]), "snapshot review result differs from preserved originals")
         return value
     except (ValueError, TypeError, KeyError, UnicodeError, RecursionError):
@@ -5067,6 +5185,8 @@ def _snapshot_offhost_index(raw, payload, receipt, intent, writers, identity):
         "snapshotContainsFinalReview": False, "awsOriginAuthenticated": False,
         "trustedTimeProven": False, "restoreProven": False,
         "snapshotAvailable": False, "recoveryReady": False, "canExecute": False}
+    if result["verificationMethod"] == MANUAL_SNAPSHOT_METHOD:
+        index.update(schemaVersion=2, **{key: result[key] for key in MANUAL_SNAPSHOT_INDEX_FIELDS})
     _need(len(_json(index)) <= MAX_INSTALL_RECORD, "snapshot off-host index exceeds budget")
     return _snapshot_offhost_index_value(_json(index))
 
@@ -5157,8 +5277,15 @@ def _snapshot_offhost_index_value(raw):
                   "fromInstanceArn", "fromInstanceName", "accountId", "region", "sourceAvailabilityZone",
                   "snapshotAvailabilityZone", "createdAt", "availableObservedAt", "transactionPath", "retentionPath",
                   "snapshotReviewFile", "recoveryFiles"}
-        _need(type(value) is dict and set(value) == fields and _json(value) == raw
-              and type(value["schemaVersion"]) is int and value["schemaVersion"] == 1
+        _need(type(value) is dict and type(value.get("schemaVersion")) is int
+              and value["schemaVersion"] in (1, 2), "unknown off-host index version")
+        if value["schemaVersion"] == 2:
+            fields.update(MANUAL_SNAPSHOT_INDEX_FIELDS)
+            _need(value.get("verificationMethod") == MANUAL_SNAPSHOT_METHOD
+                  and all(type(value.get(key)) is str and re.fullmatch(r"[a-f0-9]{64}", value[key])
+                          for key in MANUAL_SNAPSHOT_INDEX_FIELDS[1:3]),
+                  "manual index method or digest differs")
+        _need(set(value) == fields and _json(value) == raw
               and value["kind"] == "sanq-minimal-snapshot-offhost-index"
               and all(type(value[key]) is str and re.fullmatch(r"[a-f0-9]{64}", value[key]) for key in (*hashes, *identities))
               and all(type(value[key]) is str and re.fullmatch(r"[a-f0-9]{40}", value[key])
@@ -5171,6 +5298,9 @@ def _snapshot_offhost_index_value(raw):
               and type(value["fromInstanceName"]) is str
               and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,254}", value["fromInstanceName"]),
               "off-host index target identity differs")
+        if value["schemaVersion"] == 2:
+            _need(value["operatorIamArn"] == "arn:aws:iam::" + value["accountId"] + ":user/sanq-operator",
+                  "manual index operator differs")
         prefix = "arn:aws:lightsail:" + value["region"] + ":" + value["accountId"] + ":"
         for key, resource in (("fromInstanceArn", "Instance/"), ("snapshotArn", "InstanceSnapshot/")):
             full = prefix + resource
@@ -5309,6 +5439,7 @@ def _retain_snapshot_index_offhost(transfer, directory, *, expected, operator_co
           "client retention requires an unprivileged confirmed off-host operator")
     request = _snapshot_index_transfer_value(transfer)
     index = request["index"]
+    _need(index["schemaVersion"] == 1, "legacy receiver cannot retain a manual approval index")
     context = {key: index[source] for key, source in (
         ("accountId", "accountId"), ("region", "region"), ("instanceArn", "fromInstanceArn"),
         ("instanceName", "fromInstanceName"), ("installationId", "installationId"),

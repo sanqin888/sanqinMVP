@@ -58,9 +58,13 @@ class EvidenceReview:
         self.reply_sha256 = None
 
     def inspect(self, raw, *, request_sent_at, reply_received_at):
+        if self.round.manual_protocol and (self.finished or self.failed):
+            self.round.failed = True
         _need(not self.finished and not self.failed and self.round.phase == 2
               and not self.round.failed)
         try:
+            if self.round.manual_protocol:
+                _need(self.round.manual_binding is None)
             reply = frames._frame(raw, 64 * 1024)
             bound = ("installationId", "intentSha256", "writersSha256",
                      "archiveSha256", "receiptSha256", "challenge")
@@ -72,7 +76,8 @@ class EvidenceReview:
                   and type(reply["evidence"]) is dict)
             evidence = reply["evidence"]
             _need(set(evidence) == {"schemaVersion", "kind", "instanceSnapshot", "operatorVerification"}
-                  and type(evidence["schemaVersion"]) is int and evidence["schemaVersion"] == 1
+                  and type(evidence["schemaVersion"]) is int
+                  and evidence["schemaVersion"] == (2 if self.round.manual_protocol else 1)
                   and evidence["kind"] == "sanq-minimal-manual-snapshot-content")
             snapshot, operator = evidence["instanceSnapshot"], evidence["operatorVerification"]
             required = {"arn", "name", "createdAt", "location", "resourceType", "state",
@@ -106,10 +111,34 @@ class EvidenceReview:
             operator_fields = {"method", "accountId", "region", "instanceArn", "snapshotArn",
                                "authenticatedAwsSession", "createdAfterChallenge",
                                "availableObservedAt"}
-            _need(set(operator) == operator_fields
-                  and operator["method"] == "operator-authenticated-aws-session"
-                  and operator["authenticatedAwsSession"] is True
-                  and operator["createdAfterChallenge"] is True
+            if self.round.manual_protocol:
+                operator_fields.update(("witnessDigest", "manualAdmissionDecisionDigest",
+                                        "operatorIamArn", "witnessOriginal",
+                                        "manualAdmissionDecisionOriginal"))
+                _need(set(operator) == operator_fields
+                      and operator["method"] == frames.MANUAL_METHOD
+                      and operator["authenticatedAwsSession"] is False)
+                # Deferred import: offhost owns the file checks and imports this module.
+                import sanq_install_manual_admission as admission
+                decision_raw, witness_raw, original_snapshot = admission.approved_original(self.round)
+                decision = frames._frame(decision_raw, 16 * 1024)
+                _need(operator["witnessOriginal"] == witness_raw.decode("ascii")
+                      and operator["manualAdmissionDecisionOriginal"] == decision_raw.decode("ascii")
+                      and operator["witnessDigest"] == hashlib.sha256(witness_raw).hexdigest()
+                      and operator["manualAdmissionDecisionDigest"] == hashlib.sha256(decision_raw).hexdigest()
+                      and operator["operatorIamArn"] == decision["operatorIamArn"]
+                      and operator["availableObservedAt"] == decision["witnessedAtUtc"]
+                      and set(snapshot) == required
+                      and set(location) == {"regionName", "availabilityZone"}
+                      and frames._canonical(snapshot) == frames._canonical({
+                          **{key: original_snapshot[key] for key in required - {"location"}},
+                          "location": {key: original_snapshot["location"][key]
+                                       for key in ("regionName", "availabilityZone")}}))
+            else:
+                _need(set(operator) == operator_fields
+                      and operator["method"] == "operator-authenticated-aws-session"
+                      and operator["authenticatedAwsSession"] is True)
+            _need(operator["createdAfterChallenge"] is True
                   and all(operator[key] == target[key] for key in
                           ("accountId", "region", "instanceArn"))
                   and operator["snapshotArn"] == snapshot["arn"])
@@ -118,6 +147,22 @@ class EvidenceReview:
                 _timestamp(v) for v in (request_sent_at, snapshot["createdAt"],
                                         operator["availableObservedAt"], reply_received_at))
             _need(prepared <= sent <= created <= observed <= received)
+            if self.round.manual_protocol:
+                decided = _timestamp(decision["decidedAtUtc"])
+                deadline = _timestamp(decision["decisionDeadlineUtc"])
+                _need(prepared <= sent < created <= observed <= decided <= received < deadline
+                      and decided <= dt.datetime.now(dt.timezone.utc) < deadline)
+                self.round.manual_binding = {
+                    "verificationMethod": frames.MANUAL_METHOD,
+                    **{key: operator[key] for key in frames.MANUAL_INDEX_FIELDS[1:]},
+                    "requestSha256": self.round.snapshot_request_sha,
+                    "replySha256": hashlib.sha256(raw).hexdigest(),
+                    "evidenceSha256": hashlib.sha256(frames._canonical(evidence)).hexdigest(),
+                    "snapshotArn": snapshot["arn"], "snapshotName": snapshot["name"],
+                    "createdAt": created.strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
+                    "availableObservedAt": observed.strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
+                    "snapshotAvailabilityZone": location["availabilityZone"],
+                }
             # Claimed identity only: no AWS authentication or VM receipt.
             self.snapshot_identity = (snapshot["arn"], snapshot["name"], created,
                                       observed, location["availabilityZone"])
@@ -125,6 +170,8 @@ class EvidenceReview:
             self.finished = True
             return {"schemaVersion": 1, "kind": "sanq-mac-snapshot-evidence-observation",
                     "outcome": "SNAPSHOT_EVIDENCE_STRUCTURE_MATCHED",
+                    **({key: self.round.manual_binding[key] for key in frames.MANUAL_INDEX_FIELDS}
+                       if self.round.manual_protocol else {}),
                     "requestedSourceSha": self.round.source,
                     "retentionId": self.round.retention,
                     "installationId": self.round.installation,
@@ -145,4 +192,6 @@ class EvidenceReview:
                     "restoreProven": False}
         except BaseException:
             self.failed = True
+            if self.round.manual_protocol:
+                self.round.failed = True
             raise

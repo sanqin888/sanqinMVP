@@ -22,11 +22,18 @@ def retain_decision(review, witness_raw, *, sts_raw, instance_raw, snapshot_raw,
                     operator_confirmed_off_host=False):
     """Review exact bytes and persist APPROVE or REJECT, never overwrite.
 
-    Every attempt consumes this in-memory round, including a refusal or
-    ambiguous filesystem result. An existing file is not a successful retry.
+    Every attempt consumes the decision slot. Refusal, ambiguous filesystem
+    results and the legacy observation-only mode terminate the round. Only an
+    explicit offline protocol APPROVE can continue to evidence review.
+    An existing file is not a successful retry.
     The caller must keep the original witness and AWS payloads separately.
     """
+    if type(review) is frames.Review and review.manual_attempted:
+        review.failed = True
+        raise frames.FrameRejected("manual admission already attempted")
     reviewer = manual.ManualWitnessReview(review)
+    review.manual_attempted = True
+    continued = False
     try:
         observation = reviewer.inspect(witness_raw, sts_raw=sts_raw,
                                        instance_raw=instance_raw,
@@ -91,11 +98,56 @@ def retain_decision(review, witness_raw, *, sts_raw, instance_raw, snapshot_raw,
                 os.close(fd)
         # A durable record finishing after the window is not a usable decision.
         frames._need(now <= dt.datetime.now(dt.timezone.utc) < deadline)
-        return {**record,
-                "kind": "sanq-fi-mac-manual-admission-observation",
-                "manualAdmissionDecisionDigest": hashlib.sha256(raw).hexdigest(),
-                "localDecisionDurable": True,
-                "syncMethod": "darwin-fullfsync" if fullsync is not None else "posix-fsync"}
+        result = {**record,
+                  "kind": "sanq-fi-mac-manual-admission-observation",
+                  "manualAdmissionDecisionDigest": hashlib.sha256(raw).hexdigest(),
+                  "localDecisionDurable": True,
+                  "syncMethod": "darwin-fullfsync" if fullsync is not None else "posix-fsync"}
+        # Only the explicitly offline protocol model can advance after APPROVE.
+        # Keep exact immutable inputs; no external permit or reconstructed review.
+        if review.manual_protocol and decision == "APPROVE":
+            review.manual_original = (directory, leaf, raw, witness_raw,
+                                      sts_raw, instance_raw, snapshot_raw)
+            continued = True
+        return result
     finally:
-        # Even APPROVE does not enable the old authenticated-session path.
+        if not continued:
+            review.failed = True
+
+
+def approved_original(review):
+    """Re-read the exact durable original and recheck all original input bytes.
+
+    Offline only. No digest-only or caller-supplied permit is accepted.
+    """
+    frames._need(type(review) is frames.Review and review.manual_protocol
+                 and review.manual_attempted and not review.failed
+                 and review.phase in (2, 3) and review.manual_original is not None)
+    try:
+        directory, leaf, raw, witness_raw, sts_raw, instance_raw, snapshot_raw = review.manual_original
+        with _private_directory(directory, os.geteuid()) as root:
+            frames._need(_readback(root, leaf, os.geteuid(), len(raw)) == raw)
+        record = frames._frame(raw, 16 * 1024)
+        frames._frame(witness_raw, 16 * 1024)
+        frames._need(record["decision"] == "APPROVE"
+                     and record["witnessInputSha256"] == hashlib.sha256(witness_raw).hexdigest()
+                     and all(record[key] == hashlib.sha256(data).hexdigest()
+                             for key, data in (("stsPayloadSha256", sts_raw),
+                                               ("instancePayloadSha256", instance_raw),
+                                               ("snapshotPayloadSha256", snapshot_raw)))
+                     and record["sourceSha"] == review.source
+                     and record["retentionId"] == review.retention
+                     and record["installationId"] == review.installation
+                     and record["challenge"] == review.challenge)
+        # Phase 2: re-run the original witness validator against the same round.
+        if review.phase == 2:
+            frames._need(manual._utc(record["decidedAtUtc"]) <= dt.datetime.now(dt.timezone.utc)
+                         < manual._utc(record["decisionDeadlineUtc"]))
+            observation = manual.ManualWitnessReview(review).inspect(
+                witness_raw, sts_raw=sts_raw, instance_raw=instance_raw, snapshot_raw=snapshot_raw)
+            frames._need(record["witnessObservationSha256"]
+                         == hashlib.sha256(frames._canonical(observation)).hexdigest())
+        return raw, witness_raw, manual.aws._json_object(snapshot_raw)["instanceSnapshot"]
+    except BaseException:
         review.failed = True
+        raise
