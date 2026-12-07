@@ -1,6 +1,14 @@
 # SanQ 项目持续工作日志
 
-## 2026-12-05 — FI-MAC-1B9D2 本地实施（待审阅）
+## 2026-12-07 — FI-MAC-1B9D3-A 本地实现（待审阅）
+
+**D3A_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / MANUAL_PUBLIC_ENTRY_AUTHORED / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** 基线 PR #3096 / CI #7897 / dev@443f4906，沿用 `docs/runtime-fi-mac-1b9d3-admission-review-20261205`。用户明确批准 D3-A 源码。新增独立 CLI/launcher、固定隔离导入、START 后 home retention 防重原件、SSH agent 后启动门禁、同轮 exit 后只读 v2 原件核对；23 个离线测试方法。未 commit/push、未实际运行 CI/SSH/AWS/安装或修改 sudoers/IAM/生产。D3-B/C 现场独立待授权。参见 [D3-A 实现](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-05 — FI-MAC-1B9D3 公共入口及现场准入预审（历史设计记录）
+
+**PR_3096_CI_7897_SUCCESS / MERGED_DEV_443f4906 / D3_DESIGN_LOCAL_REVIEW / PUBLIC_SUBMIT_DISABLED / PRODUCTION_NO-GO。** 对齐 dev 并新建 `docs/runtime-fi-mac-1b9d3-admission-review-20261205`；审实际 Mac launcher/模块加载、D2 peer、只读历史、G3/G5 与 CI。建议独立公开人工入口、固定模块身份、启动前 durable attempt 防误重提、真实结果分层核对；精确 sudoers/IAM、快照时序和完整隔离 Runtime E2E 仍分开授权，禁止将生产首用当作已验收。仅文档、未改源码/权限，未实际 SSH/AWS/VM/生产操作。详见 [D3 审计](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-05 — FI-MAC-1B9D2 本地实施（历史本地记录，PR #3096 已合并）
 
 **D2_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / PUBLIC_SUBMIT_DISABLED / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** 基线 dev@f736d335，沿用预审分支。用户已明确授权本地源码与离线测试；已实现 VM 独立人工操作、manager 与原件 v2、历史/cleanup、Mac 私有三帧及共同截止。新建两组离线回归测试，静态审阅后停在本地；未提交/推送、未安装 sudoers、未执行 AWS、SSH、VM 安装或生产操作。D3 现场准入仍独立。
 

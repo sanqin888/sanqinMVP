@@ -13,6 +13,7 @@ import sys
 import time
 
 import sanq_install as observer
+import sanq_install_attempt as attempts
 import sanq_install_frames as frames
 import sanq_install_live as live
 import sanq_install_manual_operator as operator
@@ -194,19 +195,21 @@ def _terminal():
 
 
 def run_manual_session(target, source_sha, retention_id, directory, *,
-                       window_start_utc, window_end_utc):
+                       window_start_utc, window_end_utc, attempt):
     """Private Mac entry; caller owns the accepted profile and separately approved window.
 
     Requires a local tty confirmation before SSH can start. Not a public CLI.
     No sudoers is installed here; the exact remote grant must already exist.
     """
-    _need(sys.platform == "darwin" and os.geteuid() > 0)
+    _need(sys.platform == "darwin" and os.geteuid() > 0
+          and type(attempt) is attempts.Attempt and attempt.target is target
+          and (attempt.source, attempt.retention, attempt.directory, attempt.start, attempt.end)
+              == (source_sha, retention_id, directory, window_start_utc, window_end_utc))
     _, last = _window(window_start_utc, window_end_utc)
     original_target = observer._target_bytes(target)
     review = frames.Review(source_sha, retention_id, original_target, manual_protocol=True)
     _target_check(original_target, target, review)
-    with offhost._private_directory(directory, os.geteuid()):
-        pass
+    attempt.bind(review)
     with _terminal() as fd:
         # This is pre-submit confirmation, not a reset of any VM exchange budget.
         preflight = time.monotonic() + min(1800, _wall_remaining(last))
@@ -219,12 +222,24 @@ def run_manual_session(target, source_sha, retention_id, directory, *,
                 "ACTIVE ROOT INSTALLATION, NOT A DRY RUN. Confirm the independently "
                 "approved source/retention and maintenance window, exact target and off-host directory.\n"
                 + ascii(review.target["instanceArn"]) + "\n" + ascii(directory) +
+                "\nA durable local attempt slot will be consumed before SSH; no retry/reset. "
+                "An exact independent VM evidence grant is needed for result readback." +
                 "\nWindow ends UTC: " + window_end_utc + "\nType " + token + " to begin.",
                 (token + "\n",))
             terminal.flush()
             target["check"]()
             _need(guard() > 0)
-            with live.open_live(target, source_sha, retention_id, review, manual=True) as channel:
+            attempt.consume()
+            _need(guard() > 0)
+
+            def before_launch():
+                _target_check(original_target, target, review)
+                _need(observer._target_bytes(target) == original_target)
+                attempt.before_launch()
+                _need(guard() > 0)
+
+            with live.open_live(target, source_sha, retention_id, review, manual=True,
+                                before_launch=before_launch) as channel:
                 return observe_manual_session(channel, original_target, directory,
                     window_start_utc=window_start_utc, window_end_utc=window_end_utc, terminal=terminal)
         except BaseException:

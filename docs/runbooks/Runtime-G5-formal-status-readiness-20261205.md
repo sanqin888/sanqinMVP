@@ -1,6 +1,6 @@
 # Runtime G5 — 正式 Mac 客户端与首次安装验收准入（2026-12-05）
 
-> **最新状态：G5_SOURCE_CHAIN_AUDITED / FI_MAC_EVIDENCE_LOCAL_SOURCE_PENDING_CI / FI_MAC_PUBLIC_SUBMIT_NOT_IMPLEMENTED / G5_FORMAL_STATUS_E2E_BLOCKED / PRODUCTION_SUDO_CUTOVER_NO-GO。**
+> **最新状态：D3A_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / MANUAL_PUBLIC_ENTRY_AUTHORED / G5_FORMAL_STATUS_E2E_BLOCKED / PRODUCTION_SUDO_CUTOVER_NO-GO。** D2 PR #3096 / CI #7897 SUCCESS / dev@443f4906；D3-A 独立 Mac `sanq-install-manual.sh submit-manual`、耐久 attempt 与独立只读证据核对已在本地实现、未运行 CI 或现场。原只读入口保持不变。参见 [D3-A §0F](Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。G3 实验机缺完整业务 Runtime/真实 plan ID，非生产完整环境建设及 D3-B/C 权限、快照与端到端验收须另行授权。以下较早各段保留历史时点，不代表真实安装、G5 或生产权限已通过。
 >
 > 本文记录**已经得到的事实、尚缺少的生产前证据和明确不可放宽的门禁**，不等同生产首次安装许可。与 [G4 已验原生 SSH/TTY](Runtime-G4-Mac-SSH-TTY-acceptance-20261205.md) 及 [安装合同](../architecture/Runtime最小执行器工具交付与安装合同.md) 一起使用。
 

@@ -275,7 +275,7 @@ class LiveChannel:
 
 
 @contextlib.contextmanager
-def open_live(target, source_sha, retention_id, review, *, manual=False):
+def open_live(target, source_sha, retention_id, review, *, manual=False, before_launch=None):
     """Restricted internal launch point, not wired into any public CLI."""
     _need(sys.platform == "darwin" and os.geteuid() != 0
           and type(review) is frames.Review and review.phase == 0
@@ -284,6 +284,7 @@ def open_live(target, source_sha, retention_id, review, *, manual=False):
           and review.retention == retention_id
           and review.target["sshTarget"] == target["host"]
           and review.target["sshHostKeySha256"] == target["fingerprint"])
+    _need(before_launch is None or (manual and callable(before_launch)))
     if manual:
         _need(not review.manual_live_attempted)
         review.manual_live_attempted = True  # Consume before any ambiguous launch result.
@@ -292,6 +293,8 @@ def open_live(target, source_sha, retention_id, review, *, manual=False):
     env = transport._environment(target["home"])
     with transport._agent_identity(target, env) as identity_path:
         args = live_ssh_argv(target, operation, identity_path)
+        if before_launch is not None:
+            before_launch()  # After agent selection; no refreshed launch deadline.
         process = subprocess.Popen(args, stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                    stderr=subprocess.PIPE, env=env, cwd=target["home"],
                                    close_fds=True, start_new_session=True)

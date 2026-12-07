@@ -1,6 +1,14 @@
 # Runtime 最小执行器工具交付与安装合同
 
-## 2026-12-05 — FI-MAC-1B9D2 本地实施（待审阅）
+## 2026-12-07 — FI-MAC-1B9D3-A 本地实现（待审阅）
+
+D3-A 已按授权本地实现独立 Mac `sanq-install-manual.sh submit-manual`，固定隔离模块清单/共享 transport、START 后固定 home retention slot create-only 耐久保存、SSH agent 后/launch 前复核、同轮 exit + 独立 v2 root evidence 只读核对。旧只读与日常更新入口、VM 安装器、双锁/事务空间/等待限制不变；无新 VM helper 或第三方依赖。新公开入口是活动操作能力，不是现场授权；未运行 CI 或实际 SSH/AWS/VM/生产，D3-B/C 独立待验。详见 [D3-A 实现](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-05 — FI-MAC-1B9D3 公共入口及现场准入预审（历史设计记录）
+
+D2 PR #3096 / CI #7897 SUCCESS / dev@443f4906；尚无真机验收。D3-A 推荐独立 Mac `sanq-install-manual.sh` / `submit-manual`、固定隔离 sibling 模块加载、固定私有 create-only attempt 原件及非权威结果核对，保留旧只读入口与认证路径；均待公开权限合同授权。D3-B/C 精确 sudoers/IAM、真实快照时间、Mac 与完整非生产 Runtime/G5 E2E 仍需另批现场授权。原 VM Manifest、双锁、1800 秒/帧预算、生产 NO-GO 不变。详见 [D3 审计](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-05 — FI-MAC-1B9D2 本地实施（历史本地记录，PR #3096 已合并）
 
 D2 源码已按用户明确授权本地实施。独立精确 manual submit/run/cleanup，复用原 unit/事务空间/双锁/安装 owner；原件 v2 mode 绑定、历史与 stop-post 同代校验，旧 v1 与原认证 grant 不扩大。Mac 私有 peer、同一帧截止与写前原件复核已接线；公开 submit 禁用，候选 sudoers 未安装。未执行 CI/Live/AWS/生产。参见 [D2 实施](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 

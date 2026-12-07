@@ -1,6 +1,14 @@
 # Current 12-context dependency graph
 
-## 2026-12-05 — FI-MAC-1B9D2 本地实施（待审阅）
+## 2026-12-07 — FI-MAC-1B9D3-A 本地实现（待审阅）
+
+同一 Runtime/Ops owner 内新增 Mac-only adapter、固定 loader/模块实例及 attempt guard，复用 D2 peer/transport 和原只读 evidence。没有新增 VM owner/交付件、跨业务上下文依赖或平行事务；既有依赖图/基线不变。本地实现待 CI，非现场准入。
+
+## 2026-12-05 — FI-MAC-1B9D3 公共入口及现场准入预审（历史设计记录）
+
+D2 PR #3096 CI #7897 全绿并合并 dev@443f4906。D3 拟在同一 Runtime/Ops owner 内增量公开 Mac adapter、固定 sibling loader、私有本地 attempt 日志；不新增 VM owner/helper、第三方依赖或跨上下文边。当前仅文档预审，依赖图未变化；权限合同待授权。
+
+## 2026-12-05 — FI-MAC-1B9D2 本地实施（历史本地记录，PR #3096 已合并）
 
 D2 在 Runtime/Ops 原 owner 内本地新增独立精确操作及 mode 原件，Mac 私有 peer 复用 transport/evidence/manual_operator/offhost；未引入新 VM 交付件、平行事务或跨业务上下文依赖。旧认证与 namespace/双锁保留；未运行 CI 或现场操作。
 
