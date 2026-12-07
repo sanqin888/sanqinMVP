@@ -592,7 +592,7 @@ def _release_observation(identity: str, *, controller=None, run=collector.comman
             state = finalizer._state(controller)
             require_sha(state["current"])
             require_sha(state["previous"])
-            plan._utc(state["updatedAt"])
+            plan._release_state_utc(state["updatedAt"])
             _need(state["phase"] in ("active", "pending", "rolled-back")
                   and isinstance(state["reason"], str), "release state values differ")
             selected = {"phase": state["phase"], "current": state["current"],

@@ -1,6 +1,32 @@
 # Runtime 最小执行器工具交付与安装合同
 
-## 2026-12-07 — FI-MAC-1B9D3-B2-R1 真实 AWS 字段受限兼容（本地待审）
+## 2026-12-07 — FI-MAC-1B9D3-B1-R1 历史状态受限兼容（CI待验）
+
+B1-R1 同 owner 精确读取历史 active state（当前/前一全SHA、原UTC时间、原 reason 固定），原件不变；只安装配置与 rollback review 接受；状态读取 +00:00/Z，与实际 writer 一致，其他时间合同不变；新 finalize/status 完成仍 canonical。CI待验，未安装。五bootstrap/九helper/三永久模板/17集合及250/300 guard不变。详见 [B1-R1](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-07 — FI-MAC-1B9D3-B1-S2 生产现场回执（本地审阅）
+
+B1-S2 应用状态回执 current 与 .env 匹配，但历史 reason=readiness-verified-after-startup-race 被严格安装/rollback review 拒绝。待历史取证及用户批准的窄方案，不修改原状态或 guard。
+
+B1-S2 真实 Runtime source a84b7200、17/17摘要/长度/权限报告匹配，正式旧归档 seal 可用但未验原字节；外部备份4件匹配、近7日成功，非恢复证明。新事务空间未建，生产 broad NOPASSWD:ALL 阻断，应用状态窄核查待补。
+
+## 2026-12-07 — FI-MAC-1B9D3-B1-S2 生产只读取证（现场待补）
+
+B1-S2 MCP 只读资源/应用和迁移记录已取证；实际 Manifest/17成员、外部备份、权限/锁仍待现场核查；不以 GitHub 404 认定现场缺失。未改安装合同或源码。
+
+## 2026-12-07 — FI-MAC-1B9D3-B1-S1 正式发布基线审计（本地待审）
+
+B1-S1 已核两个旧 main 发布双 seal 和 artifact 未过期；现役应用 ff5be8d5 非实际 Runtime source 证明。main d3a896f3 与 dev b02e43c8 分叉（157/1），dev push CI #7902 SUCCESS，准确新 main S 尚无；保持用户晋级权，真实旧/新17字节与 lineage 审阅、250/300 guard 不变。详见 [B1-S1](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-07 — FI-MAC-1B9D3-B2-S1 现场容量级计时回执（本地审阅）
+
+G3 Lab 操作者 Root 人工创建计时349s、独立 sanq-operator 只读回执匹配、Mac 三份原件摘要核查 OK/95s；分段合计444s/1800s，容量级计时 CLOSED，保持原等待合同。未证明完整生产流程、人工审核在95s内、最小权限或恢复；B1/生产 NO-GO。
+
+## 2026-12-07 — FI-MAC-1B9D3-B2-S1 快照计时准入（本地审阅）
+
+PR #3098 / CI #7901 SUCCESS / dev@b02e43c8；R1 源码兼容阶段关闭。B2-S1 仅审 Lab 精确 ARN/独立创建身份/MFA/UTC 限时授权、一次快照计时与撤销方案，保留原 sanq-operator 只读及 1800 秒合同。待身份、窗口、费用授权，未实施 IAM 或 AWS 操作；生产 NO-GO。详见 [B2-S1](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-07 — FI-MAC-1B9D3-B2-R1 真实 AWS 字段受限兼容（历史记录，PR #3098 已合并）
 
 用户批准受限真实 AWS disk 形态兼容。四模块五处校验统一语义：缺 isAttached 时仅接受明确 attached/同实例 attachedTo，显式错误和矛盾拒绝；原 boolean 路径保留。Mac 同 owner 复用 observer predicate，VM 镜像纯 predicate 保持五 bootstrap、九 helper 与原权限/时间/原件合同；11 个新增离线测试方法，未跑 CI。真实旧快照附加字段与 UTC offset 无需改 snapshot 合同；不作为新快照证据。详见 [B2-R1](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 

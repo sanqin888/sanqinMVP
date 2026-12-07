@@ -1,6 +1,32 @@
 # Current 12-context dependency graph
 
-## 2026-12-07 — FI-MAC-1B9D3-B2-R1 真实 AWS 字段受限兼容（本地待审）
+## 2026-12-07 — FI-MAC-1B9D3-B1-R1 历史状态受限兼容（CI待验）
+
+B1-R1 复用已有 installer→release_contract、deployment_plan→release_contract、release_task→deployment_plan 依赖；无新导入边、owner、SCC/业务债务、依赖包或安装集合变化。登记单一历史 state 读兼容 runtime.legacy-startup-race-state.v1；CI待验，未重跑scanner。
+
+## 2026-12-07 — FI-MAC-1B9D3-B1-S2 生产现场回执（本地审阅）
+
+B1-S2 新发现历史完成 reason 不匹配；记录阻断，未修改状态合同或依赖。
+
+B1-S2 现场真实 Runtime/备份观察完成，17/17与4外部件匹配，生产 broad sudo 仍阻断；不改变 owner/依赖/权限/guard。
+
+## 2026-12-07 — FI-MAC-1B9D3-B1-S2 生产只读取证（现场待补）
+
+B1-S2 仅生产只读观测及现场取证准备，不改 owner、依赖、门禁或安装集合。
+
+## 2026-12-07 — FI-MAC-1B9D3-B1-S1 正式发布基线审计（本地待审）
+
+B1-S1 只读发布审计；main/dev 分叉、历史 archive seal 与现役应用观察不构成真实 Runtime 来源，未修改任何 owner、依赖、权限、guard 或固定安装集合。
+
+## 2026-12-07 — FI-MAC-1B9D3-B2-S1 现场容量级计时回执（本地审阅）
+
+G3 Lab 一次 Root 人工快照计时349s、独立只读回执匹配、Mac 摘要核查95s（分段合计444s），容量级计时 CLOSED；未改 IAM/运行依赖或门禁，最小权限创建未测试，生产全链仍未验。
+
+## 2026-12-07 — FI-MAC-1B9D3-B2-S1 快照计时准入（本地审阅）
+
+PR #3098 CI #7901 SUCCESS / dev@b02e43c8；B2-S1 仅文档候选，依赖图、五 bootstrap、九 helper、原权限及协议均不变。无新运行角色/服务/自动化凭据交付。
+
+## 2026-12-07 — FI-MAC-1B9D3-B2-R1 真实 AWS 字段受限兼容（历史记录，PR #3098 已合并）
 
 B2-R1 同 Runtime/Ops 内四现有模块修复，Mac metadata/evidence 复用既有 observer 纯 predicate，固定隔离加载次序不变；VM 内镜像 predicate 避免跨 root/Mac 边界，五 bootstrap/九 helper 与依赖基线不变。无新增第三方依赖、跨业务边或权限。CI 未运行。
 

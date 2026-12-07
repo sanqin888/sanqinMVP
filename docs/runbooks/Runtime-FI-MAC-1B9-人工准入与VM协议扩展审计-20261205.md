@@ -1,6 +1,6 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态：D3A_SOURCE_CI_VERIFIED / D3B0_MAC_LOCAL_PREFLIGHT_PASS / G5_POST_INSTALL_PRE_OPERATION_APPROVED / B2_R1_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / B1_B2_READINESS_OPEN / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** PR #3097 CI #7899 已合并；D3-B0 Mac 真机本地预检有操作者成功回执，B1/B2 权限、真实快照与 G5 尚未验收。当前状态以 0G 为准。
+> **当前状态：D3A_SOURCE_CI_VERIFIED / D3B0_MAC_LOCAL_PREFLIGHT_PASS / G5_POST_INSTALL_PRE_OPERATION_APPROVED / B2_R1_SOURCE_CI_VERIFIED / B2_S1_CAPACITY_TIMING_CLOSED / INDEPENDENT_READBACK_OBSERVED_PASS / MAC_TRANSFER_CHECKSUM_OBSERVED_PASS / LEAST_PRIVILEGE_CREATE_NOT_TESTED / B1_S1_RELEASE_BASELINE_AUDITED / FINAL_MAIN_SOURCE_NOT_SEALED / B1_S2_HOST_RUNTIME_OBSERVED_PASS / BROAD_SUDO_BLOCKED / HISTORICAL_ARCHIVE_AVAILABLE_NOT_VERIFIED / B1_R1_SOURCE_AUTHORED_CI_PENDING / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** PR #3097 CI #7899 已合并；D3-B0 Mac 真机本地预检有操作者成功回执，B1/B2 权限、真实快照与 G5 尚未验收。当前状态以 0G 为准。
 
 ## 0G. FI-MAC-1B9D3-B — 现场准入准备（2026-12-07，本地审阅）
 
@@ -61,6 +61,96 @@ AWS 官方 [Lightsail service authorization](https://docs.aws.amazon.com/service
 - 仅当 isAttached 键缺席、isSystemDisk 为原生 true、attachmentState 精确 attached、attachedTo 精确匹配已核实例名、可选 resourceType/location 不冲突时支持所见 AWS 形态；原 isAttached=true 且无 deprecated 字段的正常路径仍支持。显式 false/null/数值/字符串不能走 fallback；显式矛盾 state、错误附着者/region/zone、额外盘拒绝。既有 boolean 路径兼容旧 attachedTo 空字符串（无相反身份声明），新缺字段路径不允许空字符串。原有其他字段、大小、路径、实例/ARN、单盘、原件与摘要、来源/审批和时序验证保留。
 - 新增脱敏真实 disk shape fixture（保留 createdAt/180 IOPS/path/attachmentState，替换身份），新跨端测试文件 8 方法；既有 v2 人工批准/索引 ACK、VM 本地系统盘覆盖、历史 replacement target 各新增一方法，共 11 个测试方法。新测试包含原字节 SHA、无 isAttached 注入、旧 boolean 与新 shape 混合比较、冲突/缺失/额外盘、实际快照附加字段及 UTC offset、旧快照拒绝、真实云端 partition label 与独立 Linux 父盘绑定、源实例排除及 v2 双端原件绑定。所有 fixture 为离线模型，非 AWS 实际认证。
 - 不修改 snapshot 校验规则、协议版本、旧认证、状态权威、原双锁、事务空间、1800 秒等待、Manifest/九 helper/五 bootstrap 清单、IAM/sudoers 或生产。原 root/storage/历史重审复用既有 VM target validator；Mac/VM 仍不宣称 AWS 来源认证、执行许可或恢复。未进行真实 SSH/AWS/安装、未运行 CI。待用户审阅、推送 PR 到 dev，GitHub Actions 全绿后才记录源码 CI VERIFIED；后续继续 B2 精确 Lab 创建授权及计时，重新以真实未投影 get-instance 原件审阅。禁止自行晋级 main。
+
+### B2-S1 — Lab 快照限时授权与实际计时实施准备（2026-12-07）
+
+**B2_R1_SOURCE_CI_VERIFIED / B2_S1_FIELD_PLAN_LOCAL_REVIEW / NO_IAM_CHANGE / SNAPSHOT_NOT_CREATED / PRODUCTION_NO-GO。** [PR #3098](https://github.com/sanqin888/sanqinMVP/pull/3098) head `f06f0a480f0f71e7de050226e8c7e8f553071ff6`， [CI #7901](https://github.com/sanqin888/sanqinMVP/actions/runs/47860558287) SUCCESS，合并 dev `b02e43c80077ed993d2ef48781851bb388fd03bd`。Mac 3.14.10、Release 全量、3.10、Runtime Layout、C1 3.12.15 全部适用检查通过，11 项新增回归纳入现有离线 CI；非生产现场验收。此前 R1 LOCAL/CI_NOT_RUN 为历史状态。
+
+1. **权限候选**：只对真实 G3 Lab（ARN UUID 前缀 5775cb43，完整 ARN 由操作者回执独立填入，不写入仓库）授予 `lightsail:CreateInstanceSnapshot`；不允许生产 ARN（前缀 7d876fc7），不用 Resource=*、lightsail:*、IAM 管理权或 Delete/Stop/CreateInstances 等动作。优先使用已存在非 root MFA 管理身份的独立受限角色会话（或已审阅的独立创建身份），有效权限仅限该创建操作；角色信任限定准确已批准管理身份、MFA 条件，不加长期 access key。sanq-operator 原只读 witness 会话不变，不授予其创建或 AssumeRole 权限。若只能使用现有宽权管理身份，不能称该身份已经受此 Allow 约束；须先决定独立身份及约束方式，不默认 Root。
+2. 候选 identity policy 模板（仅审阅，尚未应用；实际 UTC 起止需批准后填写，建议不超过一小时）：
+
+```json
+{
+  "Version": "2012-10-17",
+  "Statement": [
+    {
+      "Sid": "CreateOneLabTimingSnapshotWindow",
+      "Effect": "Allow",
+      "Action": "lightsail:CreateInstanceSnapshot",
+      "Resource": "<operator-confirmed exact G3 Lab Instance ARN>",
+      "Condition": {
+        "StringEquals": {"aws:RequestedRegion": "ca-central-1"},
+        "Bool": {"aws:MultiFactorAuthPresent": "true"},
+        "DateGreaterThanEquals": {"aws:CurrentTime": "<approved UTC start>"},
+        "DateLessThan": {"aws:CurrentTime": "<approved UTC end>"}
+      }
+    }
+  ]
+}
+```
+
+此前提出的 CreateInstanceSnapshot 资源及条件组合仅为候选；实际官方 action/resource/condition/dependent action 与会话 MFA context 尚未取得独立可核实依据，未应用，不得作为正式授权策略。待独立核对 [Lightsail 权限](https://docs.aws.amazon.com/service-authorization/latest/reference/list_lightsail.html)、[IAM 条件](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html)。Sid 不具备次数限制语义，IAM Allow 不自动否定其他策略；必须审有效权限、信任、边界、SCP/其他 Allow 及实际会话 MFA 条件（STS get-caller-identity 不显示 MFA）。缺少 MFA context 则拒绝，不能改 IfExists 或去掉条件。创建角色不授只读证据权，另用原 sanq-operator 查询。无实际 IAM 连接或写权限工具。
+3. **准入后才计时**：独立见证者保存未投影 STS/GetInstance JSON，核 exact Lab ARN、running、单盘 60 GB、无额外磁盘，核已有快照列表及本轮唯一实验名称不存在；保存创建者 STS/批准时间、权限摘要及创建前 UTC 时间与 elapsed 起点。建议实验名称 SanQ-G3-TIMING-20261207（如已存在则停止另审新名称），不得使用 sanq-runtime-<challenge>。创建会话仅人工发起一次 `AWS_MAX_ATTEMPTS=1 aws lightsail create-instance-snapshot --region ca-central-1 --instance-name SanQ-G3-LAB-20261205 --instance-snapshot-name SanQ-G3-TIMING-20261207 --output json --no-cli-pager`，保留原始响应/RC/UTC；不自动重发。拒绝/超时/未知则只读查准确名称与操作，不推定未执行。使用原见证会话定期查询同名 snapshot，记录首次 available 的真实 UTC/elapsed、原件字节和 digest；不将 create API 返回当作 available。超过 1800 秒记计时超限、保留资源，后续只读观察另记，不重建/删除。另记录 CloudShell 原件转 Mac 私有目录与人工审核耗时，禁止将计时快照提交给安装器。Lab 不是生产等负载或真实停写/安装全链路；即使容量级样本 <1800 秒也不证明实际总预算成立。窗口结束或拒绝/未知撤销临时权限并核撤销回执；保留旧快照和本轮计时快照，未批准删除。不操作 Sanq-AWS。
+4. **阻断**：需用户确认准确独立非 root MFA 创建管理身份、一次 G3 实验快照创建/保留费用及 UTC 窗口，随后才能生成实际策略并由用户在 AWS 控制台应用。本批仅文档候选，未应用 IAM、未调用 AWS、未创建/删除资源、不改源码、等待或 gate；B1 可信 main/正式 retention/sudoers 及生产 NO-GO 不变。
+
+### B2-S1 现场容量级计时回执（2026-12-07，操作者报告）
+
+**B2_S1_LAB_SNAPSHOT_TIMING_PASS / INDEPENDENT_READBACK_PENDING / LEAST_PRIVILEGE_CREATE_NOT_TESTED / PRODUCTION_NO-GO。** 用户说明仅有 Root 与 sanq-operator 两账户，明确采用一次 G3 Lab Root 人工创建计时，不新增 IAM 身份或变更现有权限。此前独立受限 IAM 候选保留为未来另审方案，本次不宣称最小权限/MFA 条件执行、自动过期或撤权验收；Root STS 回执只证明操作者报告的身份，不独立证明 MFA。此例外只涉及实验快照容量级计时，不扩展至生产首装/生产快照。
+
+- 操作者提供 Root STS、GetInstance 投影（G3 Lab ARN UUID 前缀 5775cb43、running）、同名 NotFoundException；执行一次 AWS_MAX_ATTEMPTS=1 create-instance-snapshot，实验名称 SanQ-G3-TIMING-20261207，RC=0；两个 Started operation 分别关联 InstanceSnapshot 和 Instance，非两个创建请求。操作 ID 前缀 fe8537d0 / 49c9b122。开始 2026-12-07T16:52:15Z，AWS createdAt 16:52:16.304Z，命令返回 16:52:16Z，报告 available 16:58:04Z（elapsed=349s）。未取得所有轮询行，不能断言 AWS 实际转态时刻；这是从开始到报告 available 的观测耗时。
+- 349/1800=19.4%，理论余量 1451 秒（24m11s）；容量级时间样本 PASS，不改变 1800 秒合同，不等同生产停写/真实 challenge/人工见证与离机 ACK 完整预算、恢复证明或受限 IAM 权限验收。保留所有快照。
+- 待退出 Root 后使用 sanq-operator 独立只读会话：保存未投影 STS、GetInstance、GetInstanceSnapshot JSON 原件，确认准确本轮实验快照 ARN、来源 ARN/name、60 GB、available、手动创建、无附加盘、时间及区域；记录转移至 Mac 私有目录及实际审核耗时（未测不得填 PASS）。当前仅收到聊天内创建及状态回执，未取得三份原文件/摘要；不伪造材料，不把实验名称用于安装 challenge。完成后再审 B1 可信 main、材料与现场权限；不自行晋级 main 或实施 sudoers/IAM/生产。
+
+**独立只读回执（部分，2026-12-07）**：操作者重新以 sanq-operator IAM 用户返回 STS 与未投影 GetInstance 展示内容。Account/Arn、Lab 名称/ARN、resourceType=Instance、ca-central-1a、running、唯一 60 GB 系统盘、path=/dev/sda1、attachmentState=attached、attachedTo 精确匹配且缺 isAttached，均与 R1 修复接受形态一致；SSH 防火墙仍仅 lightsail-connect，无需改网络。聊天粘贴首部存在额外左花括号，不能视为已验证的原始 JSON 文件。尚未收到本轮 SanQ-G3-TIMING-20261207 的独立 GetInstanceSnapshot 回执或三份原件摘要，独立 readback 与 Mac 转移计时仍 OPEN；不重做快照创建、不复制账号或 IP 等完整身份材料入仓库。
+
+**独立只读快照回执（完成，2026-12-07）**：操作者经 sanq-operator 会话返回本轮完整 GetInstanceSnapshot 展示内容，名称 SanQ-G3-TIMING-20261207、快照 ARN UUID 前缀 cca649c3、来源实例 ARN 前缀 5775cb43 与 G3 Lab 名称精确一致、createdAt=2026-12-07T16:52:16.304000+00:00 与创建响应匹配、available、60 GB、InstanceSnapshot、ca-central-1/all、isFromAutoSnapshot=false、fromAttachedDisks=[]、tags=[]。独立身份/实例/快照人工结构核验 PASS；非程序级 AWS 认证，未获得未经修改的原始文件或验证其摘要。当前状态 **B2_S1_LAB_SNAPSHOT_TIMING_PASS / INDEPENDENT_READBACK_OBSERVED_PASS / MAC_ORIGINAL_TRANSFER_PENDING / LEAST_PRIVILEGE_CREATE_NOT_TESTED / PRODUCTION_NO-GO**。仅剩计时样本的三份原件私有保存、CloudShell 下载到 Mac、摘要核验与人工字段检查计时；建议一次独立只读采集并打包，不重复创建快照、不提交 install challenge、不上传完整 AWS 身份或网络材料至 Git。该计时与已完成的 349s 相加仅供容量级预算估计，非完整生产安装预算验证。
+
+### B2-S1 最终容量级计时回执（2026-12-07，操作者报告）
+
+**B2_S1_CAPACITY_TIMING_CLOSED / INDEPENDENT_READBACK_OBSERVED_PASS / MAC_TRANSFER_CHECKSUM_OBSERVED_PASS / LEAST_PRIVILEGE_CREATE_NOT_TESTED / PRODUCTION_NO-GO。** 操作者在 Mac 原 Terminal 记录 START=17:10:02Z，私有目录 umask 077/mktemp，下载的 sanq-g3-timing.tar.gz 解包后执行 /usr/bin/shasum -a 256 -c SHA256SUMS，三份 sts.json、instance.json、snapshot.json 均 OK；报告 TRANSFER_REVIEW_ELAPSED=95s，END=17:11:36Z。采用操作者实际报告的 elapsed（秒级命令取样与打印时间相差一秒，不改写），不复制用户本地绝对路径、完整原件或身份信息入 Git。此次回执证明操作者报告的下载/解包/摘要一致性；未独立读取 Mac 原件、实际 digest、文件模式或本轮人工逐字段审核动作及 F_FULLFSYNC。此前独立人工字段核查已完成，但不将其假定在 95s 内执行。
+
+- 349s 快照观测 + 95s 原件转移核查 = 444s（7m24s），相对 1800s 占 24.7%，理论剩余 1356s（22m36s）；为分开采样的合计，不是一次真实停写到 ACK 的端到端实测。保持原超时合同；不证明生产负载、全链预算、AWS 来源认证、恢复或最小权限。
+- 关闭本次容量级计时与只读回执/传输核查任务，不重复创建 G3 快照。最小权限创建与生产快照授权继续独立未验收，不以实验 Root 操作替代。保留所有快照和私有证据。下一阶段集中 D3-B1：核定 main 发布封存、现役 Runtime 原件、准确 retention、独立 root bootstrap/sudoers 材料及 G5 前置营业控制。真实生产操作需另批；本次仅文档更新。
+
+### D3-B1-S1 — main 发布基线、封存材料及晋级前审计（2026-12-07，本地待审）
+
+**B1_S1_RELEASE_BASELINE_AUDITED / FINAL_MAIN_SOURCE_NOT_SEALED / INSTALLED_RUNTIME_SOURCE_UNKNOWN / PRODUCTION_NO-GO。** 沿用未提交的 B2-S1 文档分支，fetch 未观察到 dev 漂移；PR #3098 已合并，dev b02e43c80077ed993d2ef48781851bb388fd03bd 的 push CI #7902（47869876469）SUCCESS。已完整阅读 AGENTS.md 1–680、publish-images.yml、相关 owner/安装/发布合同与源码。仅只读审计，不晋级 main、不写生产、不改运行源码。
+
+- 生产 MCP Docker 观测四容器 healthy；应用镜像 ff5be8d5f3fefe2b30861fe59c1b859e110ce3b8，GitHub main d3a896f32f1db71e49433f9e87bef534e27589bb。不能由应用镜像或 GitHub HEAD 推定现役 /opt/sanq/runtime/runtime-release.json 的 sourceSha。main 尚缺新人工首次安装 CLI。准确新 main S 必须由用户控制晋级，包含 R1 等最新审阅源码并完成该 SHA 的 main push CI、paired release、Runtime archive seal。
+- 两个历史正式发布的 commit statuses 均为 success，配对与 archive status 指向同一 publish run；已核 Actions 对应 seal 步骤成功与 artifacts 列表（非 archive 原字节核验）。现役应用 ff5be8d5：CI #7127 / publish #10（38014808965），Runtime artifact 11655820070、proof 11655599872，expires_at=2027-01-08T01:51:52Z；内层原 tar.gz SHA256=fa59e696f10ed1cbe304040aa9b6ba67ea82120b4396a3e27797961aaa977b31。main d3a896f3：CI #7584 / publish #13（40209326632），Runtime artifact 12605182910、proof 12604509599，expires_at=2027-01-23T15:56:49Z；内层原 tar.gz SHA256=4430b5ede2b16d8988ffaf2fb779011615ff4a7628aeab61af681ea3ccb31f15。均 expired=false。Actions ZIP digest 与内层 Runtime tar.gz 的独立 commit status 不同，不能混用。建议操作者在过期前分别下载并私有保留原 Runtime 与 release proof；未下载/未验原字节。真正现役 Runtime 若另有来源，应依据现场 Manifest 查其确切历史 seal/归档，不用这两个归档猜测替代。
+- GitHub compare(main...dev) status=diverged，ahead=157/behind=1，merge base 6d855c9fe5b45985a10d3f6c660395a60d3c2a73，返回221文件；main 独有提交 d3a896f3 涉及 C1 Jammy negative workflow、源码、fixtures、测试及文档。须保留该历史且审合并后的准确树，不强推/覆盖或自动恢复暂停研究。比较列表仅见受保护17集合中的 deploy_release.py/release_contract.py 改动；这不是实际旧/新17原件审阅。现役应用 SHA...dev ahead=363/behind=0，返回300文件；应用 SHA...main ahead=207/behind=0，亦返回300文件，均可能截断。尝试逐一读取17成员双端 blob 时工具达到单次调用数量上限，未取得完整比较；不据部分列表放行。正式 installer review_transition 依据两份原归档全17字节比较，仅允许两个既定成员变化，其他变化停审；release._verify_lineage 验精确祖先，不使用250/300预算。deploy_release.verify_runtime_release 的250/300是 Runtime source 与目标应用不同 SHA 的普通兼容 guard，非首次工具安装的提交数限制；verify_exact_candidate 另验 exact main/CI/publish/lineage，不能混淆。
+- 已读取版本比较列出的四份现有迁移 SQL：20261013172827_add_checkout_benefits_release_checkpoint（nullable列+索引）、20261015163244_add_pos_terminal_operation_fence（新 enum/table/index）、20261015202242_add_terminal_sandbox_manual_recovery（新表/index）、20261018011820_add_payment_exception_management（四新表/index）；这些已阅 SQL 为 additive-only，未见 DROP/重写历史数据。比较截断、实际数据库迁移历史及完整 schema parity 未核，不能确认全部待应用 SQL 或宣称发布就绪。新 main 发布与实际生产应用更新分离，首次安装保留现役应用/DB；任何后续迁移另按真实计划审阅与授权。未执行 SQL。
+- 下一步 B1-S2 先由生产独立可信通道获取实际 Manifest source/hash、17成员权限/摘要及现役备份/锁状态（不输出秘密），确认所需历史归档；同时可由用户保存两个已知历史 artifact，优先 2027-01-08 到期者。最终 S 未经用户晋级和 main seal，无法生成可信 kit/retention 或准确 sudoers。后续仍需独立业务控制、真实生产首装授权及 AWS 创建身份决议。无生产执行。
+
+### D3-B1-S2 — 生产现役 Runtime 只读取证（2026-12-07，现场回执待补）
+
+**B1_S2_MCP_READONLY_OBSERVED / HOST_ORIGINALS_PENDING / PRODUCTION_NO-GO。** MCP 17:34:31Z 观察生产 uptime 111d17h40、load 0.32/0.30/0.28、内存可用944MiB、swap used507MiB、root FS 58G/25G/34G available/42%、Docker 与 MCP tunnel active、四业务容器 healthy，应用镜像仍 ff5be8d5。仅资源观察，不能替代实际安装空间/备份/恢复 gate。MCP read_file runtime-release.json 实际返回 GitHub 404；其源为 GitHub 而非生产文件系统，不能认定现场 Manifest 缺失。无任意生产终端/文件权限，须操作者通过独立可信现有连接读取。
+
+- MCP 专用只读 DB role 执行单 SELECT：public._prisma_migrations 中 migration_name >= '20261001000000' 的10条记录（未截断），均 finished_at 非空、rolled_back_at 空；最新 20261007022228_accounting_posted_correction_authority 于2026-10-08T02:24:20.759369Z完成。B1-S1四份20261013–18迁移均未出现在此查询结果中；不证明全历史/schema parity 或全部待迁移，首次安装不执行迁移。
+- 已核固定 SOURCE_FILES 17、Manifest v1/branch/main/activation=false、字节/权限合同；外部 backup-db.sh(ubuntu:主组0750)、protected-nginx helper(root:root0755)、sanq-backup sudoers(root:root0440)、sanq-backup.service 必须分别与现役归档源一致。只读检查实际 Manifest SHA/17成员摘要及 root ownership、激活 marker、release-state phase/current/previous、.env 元数据（不输出环境值）、固定目录/门禁/retention/锁存在性及 lslocks 观察、backup timer/service 最近结果与本地备份文件元数据；不创建或取得锁、不运行备份、不启动 Runtime helper、不触发 systemd、不输出私钥/令牌/备份内容。文件类型或权限异常仅报告，不自动修复。现场核验不等于正式安装器持锁重审；后续以真实 sourceSha 取得历史封存材料。
+- 当前已完成 MCP 范围内的只读采集，尚缺操作者现场 Manifest/文件/备份/权限回执。保留 B1-S1 新 main 尚未封存、B2 最小权限未测试及生产首装 NO-GO。未修改运行源码、IAM、sudoers 或生产状态。
+
+### B1-S2 生产现场回执与真实历史来源（2026-12-07）
+
+**B1_S2_HOST_RUNTIME_OBSERVED_PASS / HISTORICAL_ARCHIVE_AVAILABLE_NOT_VERIFIED / BROAD_SUDO_BLOCKED / APP_STATE_CONTENT_PENDING / PRODUCTION_NO-GO。** 操作者 17:40:33Z 在 sanq-web/ubuntu 提供五组只读回执；Ubuntu22.04.5、系统 Python3.10.12、systemd249.11-0ubuntu3.23、Docker29.2.1、Compose v5.0.2。版本为观察，未执行真实安装器。
+
+- 真实现役 Runtime sourceSha a84b72007e6b4e82c981101e56c897355757c0ff，独立于现役应用 ff5be8d5、main d3a896f3、dev b02e43c8。Manifest 原件报告 SHA256 6f4fe7d6fcd9b819c79d153da297a950f15fd075e6553a530e87206191f40cf9、3289 bytes、root:root0644、单链接；v1、main、productionActivationAuthorized=false、CI37801373887、publish37801753900。对聊天中 Manifest JSON（仅为解析粘贴格式去除 NBSP）与17组实际文件报告程序化逐项核 size+SHA256，17/17一致、均root:root0644单链接。未取得真实文件原字节或执行正式FD/祖先路径持锁检查，不将粘贴 JSON 重建成原件。
+- GitHub exact a84b7200 CI #7085 / publish #9 全成功，两个 commit status 同指 publish run37801753900；配对镜像 digest 与 Manifest 完全一致，内层 tar.gz seal sha256:8bd4d6c3d6ad1a942841c8cd7c81d47067c70f553bc4f445120ed60fe3323c84。Runtime artifact11561507619、proof11560264571均未过期，expires_at=2027-01-06T15:33:33Z；应优先保留该真正历史源的原归档及 proof，尚未下载/验证。Actions ZIP digest 不是内层 seal。a84...dev ahead378/behind0、300文件返回截断；不扩大 guard，不以应用镜像代替真实旧源。
+- /opt、/opt/sanq、runtime root:root0755；.env ubuntu:ubuntu0600、release-state root:root0600、C4 marker root:root0644且准确 SANQ_BACKUP_LAYOUT_C4_V1。install-bootstrap、deploy-state及其四目录/marker/双锁均报告 ENOENT；lslocks 未显示匹配行（未打印RC），不证明所有活动均空闲。属于首次安装前缺失观察，不自行 mkdir/清锁。release-state 内容和唯一 SANQ_IMAGE_SHA 对照未输出，需独立窄读取核 active/rolled-back、对应 reason/current/previous/UTC；禁止输出其他环境变量。
+- sanq-backup.timer active/enabled，最近触发12-07 08:30:34Z，下次12-08 08:30Z；service success/ExecMainStatus0、08:31:37Z结束、inactive（oneshot正常）；12-01至12-07连续七天成功日志。最新本地 DB gzip 4287269 bytes，另有当天 config及nginx归档，backup dir ubuntu0700、uploads ubuntu0755。外部 backup-db.sh ubuntu0750、protected-nginx root0755、sanq-backup sudoers root0440、backup.service root0644均单链接，报告 SHA与对应 Manifest 四成员完全一致。仅证明操作者报告备份执行/外部字节，未解包或检查远端实际对象/恢复，不宣称 restoreProven。
+- **生产权限阻断**：visudo -c 全部已列文件 parsed OK，ubuntu 密码状态 P，但 sudo -l -U ubuntu 明确 (ALL:ALL) ALL 与 (ALL) NOPASSWD:ALL，另有固定 backup helper 免密规则。语法成功不等于最小权限；不能假定密码可登录或广权来源已确定（90-cloud-init-users 存在，不凭名称确定）。必须另行批准受限生产 sudo 切换：独立可恢复 root 通道、原规则与回退、定位实际 broad grant 来源、核密码 sudo、保留 backup 精确规则，冷缓存确认任意免密拒绝；不在本次只读任务修改。实验 Root 快照计时不授权生产 Root 快照。B1-S2 现役文件/备份观察完成，应用配置窄回执、实际历史 archive 与权限/正式安装准备仍 OPEN；未执行生产写操作。
+
+### B1-S2 应用状态回执及新增阻断（2026-12-07）
+
+**APP_STATE_OBSERVED / LEGACY_COMPLETION_REASON_BLOCKED / PRODUCTION_NO-GO。** 操作者回执 state schemaVersion=1、phase=active、current=ff5be8d5f3fefe2b30861fe59c1b859e110ce3b8、previous=a84b72007e6b4e82c981101e56c897355757c0ff、updatedAt=2026-10-10T02:13:24.806537+00:00，SANQ_IMAGE_SHA 同 current，亦匹配现役三应用容器标签。但 reason=readiness-verified-after-startup-race，而 install_minimal_executor.py:1339–1340 active 仅接受 readiness-verified；deployment_plan.py:351–352 rollback review 同样严格。全仓 exact legacy reason 搜索无结果，不能推断其历史写入来源/授权。保留原状态，不手改 reason、不扩大 accepted reason 集合或绕过 gate；另审2026-10-10实际历史恢复证据、所有消费点，提出精确兼容或受控状态归一方案，需用户明确授权后再改源码/合同。真实来源 a84...dev ahead378、300 files返回达到上限，普通旧 Runtime 250/300兼容 guard 不适合直接更新到新主线；不能直接切镜像/绕过迁移。main晋级仅由用户控制；建议先完成该兼容审阅/必要CI修复、B1-S2文档交付后再一次性 main 发布封存。发布不等于生产部署；保持现役应用，首次安装与后置G5通过后再按正式发布计划处理数据库迁移、应用更新。无源码或生产操作。
+
+### D3-B1-R1 — 历史 Release State 精确兼容（2026-12-07）
+
+**B1_R1_SOURCE_AUTHORED / CI_PENDING / NOT_INSTALLED / PRODUCTION_NO-GO。** 用户明确要求开始 R1 并连同前批未提交文档提交远端。核 [C5 启动竞态历史审计](../architecture/c5-startup-readiness-race-2026-10-09.md) 第9–13行：a84b7200 → ff5be8d5 首次 checkout-independent 发布后 HTTP reset，原控制器保留 PENDING；随后四容器 healthy、readiness/public smoke 通过，用户单独批准原子 PENDING→ACTIVE 人工对账且保留 previous，非无人值守发布或 rollback 演练成功。结合本日 root-owned state 回执与镜像/Manifest/环境观察，证实对应历史记录；未取得10月当时独立原始命令日志，不扩大结论。
+
+- 只读兼容属于同 Runtime/Ops owner 的持久状态 expand-contract 读取扩展，唯一旧 state 权威及原字段不变。在已存在五 bootstrap/17成员之一 release_contract.py 增纯 resolved_state_reason_matches，精确接受 active + readiness-verified-after-startup-race + current ff5be8d5全SHA + previous a84b7200全SHA + 原 updatedAt 2026-10-10T02:13:24.806537+00:00；schema/key/当前应用/原件绑定/时效由原调用点继续验证。其他 release 的历史 reason、pending/rolled-back 误用、未知 reason 均拒绝。原正常 active/rolled-back reason 不变。仅安装配置读取与 rollback review 复用；新任务 finalize/status 完成 reason 仍严格 canonical，旧人工对账不能证明新任务成功。保留状态原始字节/摘要，不改生产文件或重写历史。
+- 同次发现现有 deploy_release.now_utc() 写 +00:00，但 rollback review/status 使用只接受 Z 的 plan._utc。仅 release-state updatedAt 读取新增 _release_state_utc，复用严格 _utc 处理 Z/准确 +00:00，其他偏移/畸形拒绝；原计划/作业/维护/challenge 时间合同不变，rollback state 时间不得晚于计划。既有 installer 已支持两种 UTC 表示，不改其时间校验。普通 status 不接受历史 reason 为新完成。
+- 新增9项测试方法：新 test_legacy_release_state.py 六项（精确 tuple、字段变种、env/rollback方向/摘要/时效、UTC窄解析、重复键、canonical reason）；安装真实临时文件观察/原件不变、完整 rollback review 原件与权限不授、status 真实 writer offset 与 legacy reason 非新完成各一项。静态审阅，未在 MCP 执行测试，以 CI 为准。四个既有运行模块内改动，17+Manifest/五bootstrap/九helper/三drop-in、250/300 guard、双锁/等待预算及现有写入方式不变。新兼容登记 runtime.legacy-startup-race-state.v1；首次安装/真实新发布后检查 canonical state 和现役/恢复材料历史读取需求，另行授权退出，不为删除兼容改旧快照或原件。B2-S1计时已关闭、历史源 a84归档仍需验原件、广泛 sudo 阻断、正式 main 尚未封存及 G5/生产授权保持。
 
 ### B3 — 用户明确选择方案 B（2026-12-07）
 
