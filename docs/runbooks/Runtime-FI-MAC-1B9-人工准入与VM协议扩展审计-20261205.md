@@ -1,8 +1,47 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态：D2_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / PUBLIC_SUBMIT_DISABLED / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** D2 已获本地源码与离线测试授权；未实际启动 Live、安装 sudoers、调用 AWS 或进行生产操作。较早各段设计记录按历史保留，当前状态以 0D 为准。
+> **当前状态：D3A_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / MANUAL_PUBLIC_ENTRY_AUTHORED / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** D2 PR #3096 CI #7897 已合并；D3-A 已获源码授权并本地实施，未授权现场执行。较早各段按历史保留，当前状态以 0F 为准。
 
-## 0D. FI-MAC-1B9D2 — 已授权的本地源码交付（待审阅、未执行 CI）
+## 0F. FI-MAC-1B9D3-A — 独立公共入口本地实现（2026-12-07，待审阅）
+
+基线：PR #3096 / CI #7897 SUCCESS / dev `443f49060b1dd4880cd92a9c3d94840e63ddda99`。用户明确批准 D3-A 公开 Mac 入口、固定隔离模块加载、启动前耐久尝试记录、结果核对及离线测试。仅本地源码；现场权限、IAM、真实 SSH/AWS/生产均不获准。
+
+**D3A_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / MANUAL_PUBLIC_ENTRY_AUTHORED / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。**
+
+- 新增 `ops/release/sanq-install-manual.sh`、`sanq_install_manual_cli.py`，仅公开 `submit-manual --source-sha ... --retention-id ... --offhost-directory ... --window-start-utc ... --window-end-utc ...`。这是活动安装入口，不是演练命令或权限授权。使用既有 CPython 3.14 framework 和 `-I -S -B -X pycache_prefix=/dev/null`；活动入口要求非 root Darwin CPython 3.14。只读 `sanq-install.sh` 与日常 `sanq-deploy-manual.sh` 未改，不支持旧入口 submit/任意命令/自动批准。仅 `--help` 可在无现场授权时用于未来不连接预检；当前未执行。
+- 公开 adapter 固定 sibling 清单及加载顺序（含原 observer 自己加载的 transport 作为唯一共享实例），拒绝已预载同名模块、异常 sibling 路径，验证 Review/EvidenceReview/transport 模块引用一致；不修改 sys.path，不采用 cwd/PYTHONPATH 或第三方依赖。隔离不是可信源码签名；现场仍核干净、受审阅的 checkout。
+- 新增 `sanq_install_attempt.py`，同一操作者 home 固定 `~/.sanq-install-attempts/<retention-id>.json`，不随 source、窗口或离机目录变化而重开 slot。START 确认后、任何 SSH child 之前才创建，0700 目录、0600 单链接 create-only、文件/目录/父目录 fsync、Darwin F_FULLFSYNC、精确字节/身份读回；绑定 source/retention/target digest/实例 ARN/hostkey/离机目录/UTC 窗口/本地记录时间。拒绝覆盖、链接、与 profile/attempt 目录重叠、离机目录替换；未知/部分文件保留，无删除/重置 API。既有 slot 阻断新的进程。即使 SSH 从未实际启动，已经写入的 slot 也不自动释放。若在写 slot 前已失败则没有远端 launch；本地失败不证明历史任务不存在。删除、不同账户/Mac、文件系统回滚、同权限恶意进程均不在保证内；VM 仍是唯一事务权威。
+- D2 peer 要求同一 Attempt，在 START 后消耗，原 live.open_live 增量 private before_launch 回调仅用于人工路径；在 SSH agent 选定之后、Popen 之前再核原 target 字节、profile、attempt 文件及目录身份和原 preflight/UTC 截止，不刷新预算。旧认证 open_live 原调用保持不变。没有变更 VM 安装器、双锁、事务空间、1800 秒/64 KiB/32 KiB。
+- 只有同一轮完整 SSH exit-zero 观察、phase 3/ACK digest/安装身份匹配后，才独立执行既有固定 `installation-evidence-query`，要求 v2 人工 admissionMode、source/retention/installationId 和原严格非权威字段符合，前后复核本地 attempt/目标。查询授权与提交独立；没有 evidence grant、原件查询失败/冲突、信号等均输出 BLOCKED_OR_UNKNOWN_NO_RESUBMIT。成功输出 SSH_EXIT_AND_PRIVILEGED_ORIGINALS_MATCHED（RC0 仅表示两种观察匹配），不证明历史 clean exit、安装成功或恢复；VM 原查询不提供全部跨端 digest/独立恢复证明，不夸大核验范围。没有自动重交、自动恢复或执行失败后的远端修改；失败后人工核同一 source/retention 的 status/evidence。
+- 新增 `test_sanq_deploy_install_manual_cli.py` 23 个测试方法：真实隔离 Python subprocess help/模块实例/cwd/PYTHONPATH、非法参数/非 Mac、耐久与复用/链接/fsync/篡改、START 拒绝、launch 前目标/过期/agent 顺序、只读 v2 回执/未知/信号；活动路径全部模型化，未执行实际测试。MCP-workspace 只做静态审阅，CI 待授权推送。
+- D3-B/C 的真实 Mac/Darwin 耐久及 TTY、精确 sudoers/IAM、60 GiB 时间、隔离完整 Runtime/G5 与恢复验收依旧 OPEN。任何现场安装需另行明确授权。
+
+## 0E. FI-MAC-1B9D3 — 公共入口与现场准入审计（历史设计记录）
+
+基线：[PR #3096](https://github.com/sanqin888/sanqinMVP/pull/3096) HEAD `9a44682f63561bd2d2499ec914f9d2f17eec4c20`，[CI #7897](https://github.com/sanqin888/sanqinMVP/actions/runs/47599417114) SUCCESS，squash merge `dev@443f49060b1dd4880cd92a9c3d94840e63ddda99`。Mac 3.14.10 Linux fixtures、完整 Release、3.10、Runtime Layout、C1 3.12.15 和必需汇总均通过。D2 SOURCE/CI VERIFIED，不是实际 Mac/VM/AWS 或生产验收。
+
+### D3-A：公共 Mac 入口（新权限合同，待明确源码授权）
+
+1. 现有 `sanq-install.sh` 固定 Python 3.14 framework、`-I -S -B -X pycache_prefix=/dev/null`；`sanq_install.py:_operation/main` 仍只读 status/check-target/evidence。D2 私有 `run_manual_session` 已有 START/READY/WITNESS/APPROVE/REJECT、固定目标、SSH 单会话与三帧，但是真正会推进 root 安装。推荐新增独立 Mac launcher `sanq-install-manual.sh` + 小型 public adapter，唯一变更命令 `submit-manual`，保留既有只读 launcher 和旧认证路径不变。参数限精确 source SHA、retention ID、私有离机目录、canonical UTC 维护窗口起止；不接受任意 host/SSH 命令、通用 mode flag、原始 reply/ACK、自动批准、自动恢复或重试。备选：扩展原 sanq-install.sh；入口更少，但改变已经明确的只读合同；继续私有无 CLI 则不能完成可操作的正式客户端。推荐独立 launcher，沿用同一 Runtime/Ops owner，无新增 VM helper/服务。
+2. 实查 `sanq_install_manual_live_peer.py:15–20`、live/evidence/offhost/admission 等使用普通 sibling import，当前 Linux unittest discovery 会添加搜索路径，不能证明真实 `-I -S` 可加载。现有 sanq_install.py 与 sanq_deploy_manual.py 各用固定 `spec_from_file_location` 读 transport，可能造成两个 ClientError/ClientInterrupted 类身份。D3-A 要用明确固定 sibling 清单/加载顺序、统一模块实例（含共享 transport、Review、EvidenceReview），不开放任意 sys.path/PYTHONPATH，不使用 cwd 或第三方包；处理懒 import 与循环引用；核对模块 __file__、隔离 flags，错误或信号都 fail closed。Mac checkout 仍必须由操作者核对可信来源/干净 HEAD，固定加载不等于独立源码签名。
+3. 保持原受保护三文件 `~/.sanq-deploy` profile、固定 `~/sanq-install-target.json` 与 SSH hostkey；独立离机目录不能塞入 profile。建议补充本机固定私有 attempt 日志（例如独立 `~/.sanq-install-attempts`，0700、固定 retention 文件名、0600 create-only/fsync/readback），在 START 后、SSH Popen 前记录 source/retention/target digest/窗口/离机目录绑定，失败留存，未知结果不自动复用。D2 manual_live_attempted 只是同一 Review 的内存保护，新进程会重建 Review；本地 attempt 日志是保守防误重提，不是 VM 任务权威、不可删除重置或绕过原双锁/事务门禁；不同 Mac/账户或磁盘回滚不在保证内。该额外本地持久合同也须批准。启动前最后检查窗口/target（SSH agent 获取可能耗时），不能以 START 时有效代替 launch 时有效。窗口、TTY、目录、权限不符时不启动。
+4. 输出区分未启动、已经尝试/UNKNOWN、SSH exit 观察与独立 root evidence 结构核验；仅同一身份的 status/evidence 固定只读查询（另行授权精确 evidence grant），不把 transport RC0、预清 completion 或 manager 已回收推导为历史 clean exit、安装成功或恢复证明。D2 evidence query 仍返回 installationComplete=false/managerHistoricalCleanExitProven=false；不得为 UI 简洁改成 true。对结果缺失/冲突、信号、超时或不完整帧，保留原件并提示人工查同一任务，绝不自动再提交。
+5. 测试以现有 CI 3.14.10、默认/3.10、Runtime/C1 为准；新增真实隔离 Python subprocess 的 help/非执行入口/恶意 cwd 与 PYTHONPATH、固定模块身份、参数拒绝、窗口过期、失败前后 attempt 原件、信号和未知状态 fixture；所有活动路径 mock/local pipe，不实际 SSH/AWS/systemd，不安装 sudoers。旧 read-only launcher 的禁 submit 测试继续保留。无新外部依赖；不改 VM 交付 Manifest/九 helper/双锁/1800 秒/64 KiB/32 KiB。
+
+### D3-B：独立现场权限与快照（待另行现场授权）
+
+- G3 A+D 实验已有 cloud-init 26.1 两次重初始化 sudoers SHA 稳定、密码 sudo、冷缓存免密拒绝；同 CA 指令重复风险有限接受，跨实例新候选 SHA 单项 WAIVED 非 PASS。生产 G3/G4/G5 NO-GO 未解除。新候选的真实 root/SSH/备份、来源特定 sshd、独立 hostkey pin、回退材料仍需按现场门禁核实。
+- 独立精确 sudoers 候选仅绑定固定 root bootstrap/source/retention 的 `installation-manual-submit`，另一个独立 evidence-query 只读规则；不要授予 run/cleanup、通配 root、免密全量或改写 cloud-init 平台规则。先独立管理通道/救援与原件回退就绪，再审整份 sudo 策略与候选、目标准确授权及负向匹配、撤销后拒绝，保留密码 sudo 和浏览器 SSH。精确 sudoers 规则持续有效至撤销，并不是自动过期的一次性 token；维护结束/未知状态也需明确撤权且不停止未证实的 manager 任务。这里只审方案，不安装规则或更改生产。
+- 已有 `sanq-operator` MFA/STS/Lightsail 只读操作者回执；快照创建权限未批准。先独立审有界创建权限、目标账号/区域/实例、时间窗及撤权，不导出凭据、不用旧快照代替新 challenge。非生产同类容量及负载的计时应包含 CloudShell 手动操作、available、原件转移/审核和 SSH 回复，记录 VM 实际 send/receive 与 Mac 保守剩余预算。60 GiB 真实时长未知；超限停止，若不可满足另行审设计，不能默改 1800 秒。快照 available 不证明数据一致性或可恢复。
+
+### D3-C：非生产端到端与 G5 收口（待独立实验授权）
+
+- G3 实验机及两份快照仅有 sudo/平台用途，没有完整业务 Runtime/真实 plan ID。禁止复制假 helper/伪造 plan 来通过 G5；先只读核实隔离环境、源码/目标 archive、数据库/compose/systemd/备份与真实业务依赖，使用非生产配置/测试数据并隔离支付/外卖/邮件等真实外部副作用。推荐另行批准建设完整可丢弃非生产环境，或在确认现有 G3 实验资产用途完结、备份及影响后另批复用。不能以生产首次安装当作原定生产前验收。若要改 G5 顺序，须单独报告影响并明确风险接受。
+- 验收次序：真实 Mac 隔离 launcher/help 与非写预检；固定 SSH/TTY、密码 sudo 与精确 grant 正负例；受控首装三帧、实际离机六类原件与索引、故障冻结/断连观察；同一任务原始证据核对、服务/应用实际状态和正式 `sanq-deploy-manual.sh status` 对真实 plan ID 的端到端；独立恢复演练及权限撤销。生产首装/G3 sudo 切换/正常 Runtime 发布各自需明确授权，不由 CI 或试验通过自动启动。
+
+本批只记录审计及推荐方案。D3-A 是新的公开权限/本地防重合同，D3-B/C 涉及现场操作；均待独立明确授权。当前 **D2_SOURCE_CI_VERIFIED / D3_DESIGN_LOCAL_REVIEW / PUBLIC_SUBMIT_DISABLED / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO**。
+
+## 0D. FI-MAC-1B9D2 — 已授权的本地源码交付（历史记录，PR #3096 已合并）
 
 基线：PR #3095 / CI #7895 SUCCESS / dev `f736d335f63a307fa6582e3f4a7dac9086243a7e`。用户明确授权 D2 独立 VM 人工操作身份、manager/原件绑定、历史/失败处置、Mac 私有 Live 和统一预算；只允许本地源码及离线测试。
 
