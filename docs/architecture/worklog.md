@@ -1,10 +1,16 @@
 # SanQ 项目持续工作日志
 
-## 2026-12-07 — FI-MAC-1B9D3-B1-R1 历史状态受限兼容（CI待验）
+## 2026-12-07 — FI-MAC-1B9D3-B1 发布回执及 B1-S3 材料清单（本地审阅）
 
-**B1_R1_SOURCE_AUTHORED / CI_PENDING / NOT_INSTALLED / PRODUCTION_NO-GO。** 用户授权 R1+前批文档远端交付；历史 C5 记录确认人工 PENDING→ACTIVE 对账，精确历史 state tuple 仅安装/回滚审阅读兼容，另修现役 writer +00:00 在 state 专用读者的UTC表示，未放宽新任务完成语义。4模块、9个新增测试方法、登记兼容退出条件；无生产改动。MCP 未运行测试；待 CI。详见 [B1-R1](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+**B1_R1_SOURCE_CI_VERIFIED / MAIN_PUSH_CI_IN_PROGRESS / FINAL_MAIN_SOURCE_NOT_SEALED / B1_S3_PREPARATION_ONLY / PRODUCTION_NO-GO。** 用户已合并 #3099；main 同步进 dev@5c944cc5（CI #7906/#7907 成功），再由用户合并 #3100 至 main@38d09fa2（19:29:37Z）；初次无 Actions run 或双 seal，原因未确认；远端交付前复查原 SHA 的 push CI #7908（47902390417）已运行，尚未封存。用户截图显示 ci 启用、全局 Actions 允许、dev 无新增差异。仅本地补齐实际发布证据及 S3 旧/新归档、五 bootstrap、32成员 kit、17成员差异、retention/权限及 G5 准备清单；经授权正常 dev PR 交付；无需为重触发再晋级 main，原 #7908 仍按全量 CI 核验；不改工作流/触发权限/生产。详见 [B1-R1 发布回执与 S3](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 
-## 2026-12-07 — FI-MAC-1B9D3-B1-S2 生产现场回执（本地审阅）
+## 2026-12-07 — FI-MAC-1B9D3-B1-R1 历史状态受限兼容（已合并 dev）
+
+[PR #3099](https://github.com/sanqin888/sanqinMVP/pull/3099) head `318367ffcebf565551a3b7e76f345abec4528837` 经 [CI #7903](https://github.com/sanqin888/sanqinMVP/actions/runs/47884987718) SUCCESS（6成功/4按范围跳过；Mac 3.14.10、Release、3.10、Runtime Layout、C1 3.12.15均成功），无 CI 修复，用户合并 dev `3604ac05719174177432afd8e9dc00f0fb9153ec`（push CI #7904 SUCCESS）。
+
+**B1_R1_SOURCE_CI_VERIFIED / MERGED_DEV / NOT_INSTALLED / PRODUCTION_NO-GO。** 用户授权 R1+前批文档远端交付；历史 C5 记录确认人工 PENDING→ACTIVE 对账，精确历史 state tuple 仅安装/回滚审阅读兼容，另修现役 writer +00:00 在 state 专用读者的UTC表示，未放宽新任务完成语义。4模块、9个新增测试方法、登记兼容退出条件；无生产改动。MCP 未运行测试；远端 CI 已成功，不是现场安装证明。详见 [B1-R1](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-07 — FI-MAC-1B9D3-B1-S2 生产现场回执（历史记录，R1 源码已合并）
 
 B1-S2 补充：现场 active/current 与 .env 一致，reason=readiness-verified-after-startup-race 不被新安装器及 rollback review 接受，历史来源待证，新增 LEGACY_COMPLETION_REASON_BLOCKED；不改现场记录或源码。先审精确兼容再一次性 main seal，禁止直接部署。
 
@@ -22,7 +28,7 @@ B1-S2 补充：现场 active/current 与 .env 一致，reason=readiness-verified
 
 **B2_S1_CAPACITY_TIMING_CLOSED / INDEPENDENT_READBACK_OBSERVED_PASS / MAC_TRANSFER_CHECKSUM_OBSERVED_PASS / LEAST_PRIVILEGE_CREATE_NOT_TESTED / PRODUCTION_NO-GO。** G3 Lab 一次 Root 人工创建 349s；sanq-operator 独立只读身份/实例/快照回执匹配；Mac 17:10:02Z 至 17:11:36Z 操作者报告 elapsed=95s、三份 SHA256 校验 OK。分段合计444s，理论余量1356s；不证明真实生产全链时间、人工字段审核在95s内、来源认证或恢复。未改 IAM；保留快照，下一阶段 D3-B1。详见 D3-B2-S1 最终回执。
 
-## 2026-12-07 — FI-MAC-1B9D3-B2-S1 快照计时准入（本地审阅）
+## 2026-12-07 — FI-MAC-1B9D3-B2-S1 快照计时准入（历史候选，计时已关闭）
 
 **B2_R1_SOURCE_CI_VERIFIED / B2_S1_FIELD_PLAN_LOCAL_REVIEW / PRODUCTION_NO-GO。** PR #3098 head f06f0a48、CI #7901 全绿，合并 dev@b02e43c8；新分支 docs/runtime-d3b2-s1-snapshot-timing-20261207。完成 G3 Lab 独立限时 IAM 候选及计时/未知结果/撤销流程，需准确创建身份、UTC 窗口与费用授权。保留 sanq-operator 只读，未改源码、未调用 AWS/改 IAM/创建快照或生产操作。
 
