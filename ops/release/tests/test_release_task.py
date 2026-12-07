@@ -355,6 +355,17 @@ class JointStatusTests(unittest.TestCase):
         self.assertEqual(self.writers.call_count, 2)
         self.assertEqual(self.run.call_args.args[0], ["docker", "compose", "config"])
 
+    def test_state_writer_utc_offset_is_observable_but_legacy_reason_is_not_new_completion(self):
+        self.state["updatedAt"] = self.state["updatedAt"].replace("Z", "+00:00")
+        self.assertEqual(self.observe()["outcome"], "TARGET_RUNNING_OBSERVED")
+        self.writers.reset_mock()
+        self.state["reason"] = "readiness-verified-after-startup-race"
+        result = self.observe()
+        self.assertEqual(result["outcome"], "RELEASE_INCOMPLETE")
+        self.assertFalse(result["operationSuccessProven"])
+        self.assertFalse(result["canExecute"])
+        self.writers.assert_not_called()
+
     def test_active_with_committed_or_incident_marker_remains_unresolved(self):
         for phase in ("HANDOFF_COMMITTED", "INCIDENT", "FINALIZING"):
             self.marker.return_value = {"planId": self.identity, "phase": phase}

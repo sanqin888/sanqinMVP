@@ -129,6 +129,22 @@ class RollbackReviewTests(unittest.TestCase):
         self.assertFalse(summary["incidentRecoveryAuthorized"])
         self.assertFalse(summary["canExecute"])
 
+    def test_historical_active_state_review_preserves_raw_bytes_without_authority(self):
+        from test_legacy_release_state import HISTORICAL
+        self.state = dict(HISTORICAL)
+        self.values["current"]["applicationSha"] = self.state["current"]
+        self.values["candidate"]["sourceSha"] = self.state["previous"]
+        for name, image in self.values["candidate"]["images"].items():
+            image["ref"] = "ghcr.io/sanqin888/" + name + ":" + self.state["previous"]
+        original = self.state_bytes()
+        raw, identity = self.make()
+        value = plan.validate_rollback_review(raw, identity)
+        self.assertEqual(value["releaseStateRaw"].encode(), original)
+        summary = plan.rollback_review_summary(raw, identity)
+        self.assertFalse(summary["canExecute"])
+        self.assertFalse(summary["databaseCompatibilityProven"])
+        self.assertFalse(summary["incidentRecoveryAuthorized"])
+
     def test_forward_plan_and_sql_review_cannot_accept_rollback_kind(self):
         raw, identity = self.make()
         with self.assertRaises(release.ReleaseContractError):

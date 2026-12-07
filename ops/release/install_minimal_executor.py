@@ -1336,7 +1336,7 @@ def _installation_configuration_value(files):
           and state["phase"] in ("active", "rolled-back")
           and state["current"] == application, "installation release state is unresolved or inconsistent")
     release.require_sha(state["previous"])
-    _need(state["reason"] == ("readiness-verified" if state["phase"] == "active" else "rollback-verified"),
+    _need(release.resolved_state_reason_matches(state),
           "installation release state completion reason differs")
     stamp = state["updatedAt"]
     _need(isinstance(stamp, str) and re.fullmatch(

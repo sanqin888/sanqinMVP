@@ -48,6 +48,28 @@ def require_sha(value: str) -> str:
     return value
 
 
+def resolved_state_reason_matches(state: dict[str, Any]) -> bool:
+    """Recognize a resolved input, never attest completion of a new task.
+
+    The one historical reconciliation is documented in
+    docs/architecture/c5-startup-readiness-race-2026-10-09.md and its exact
+    state fields were observed on 2026-12-07. Do not generalize its reason
+    to other releases or change the original persisted bytes.
+    """
+    if state["phase"] == "rolled-back":
+        return state["reason"] == "rollback-verified"
+    if state["phase"] != "active":
+        return False
+    if state["reason"] == "readiness-verified":
+        return True
+    return (
+        state["reason"] == "readiness-verified-after-startup-race"
+        and state["current"] == "ff5be8d5f3fefe2b30861fe59c1b859e110ce3b8"
+        and state["previous"] == "a84b72007e6b4e82c981101e56c897355757c0ff"
+        and state["updatedAt"] == "2026-10-10T02:13:24.806537+00:00"
+    )
+
+
 def require_positive_int(value: Any, name: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         raise ReleaseContractError(f"{name} must be a positive integer")

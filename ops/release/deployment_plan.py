@@ -16,6 +16,7 @@ from typing import Any
 
 from release_contract import (
     REPOSITORY, RUN_URL_PATTERN, ReleaseContractError, checked_digest, require_sha,
+    resolved_state_reason_matches,
 )
 
 RUNTIME_FILES = ("docker-compose.yml", "ops/verify-runtime-readiness.sh")
@@ -59,6 +60,13 @@ def _utc(value: Any) -> dt.datetime:
     except ValueError as exc:
         raise ReleaseContractError("invalid UTC timestamp") from exc
     return parsed
+
+
+def _release_state_utc(value: Any) -> dt.datetime:
+    """Read the existing state writer's UTC offset without changing raw state."""
+    if isinstance(value, str) and value.endswith("+00:00"):
+        value = value[:-6] + "Z"
+    return _utc(value)
 
 
 def _canonical(value: Any) -> bytes:
@@ -348,7 +356,7 @@ def _rollback_state(raw: bytes, current: dict, candidate: dict, created_at: str)
     _fields(state, {"schemaVersion", "phase", "current", "previous", "reason", "updatedAt"}, "release state")
     _require(type(state["schemaVersion"]) is int and state["schemaVersion"] == 1
              and state["phase"] in ("active", "rolled-back"), "rollback requires a resolved release state")
-    _require(state["reason"] == ("readiness-verified" if state["phase"] == "active" else "rollback-verified"),
+    _require(resolved_state_reason_matches(state),
              "release state completion reason differs")
     require_sha(state["current"])
     require_sha(state["previous"])
@@ -357,7 +365,7 @@ def _rollback_state(raw: bytes, current: dict, candidate: dict, created_at: str)
              and state["current"] != state["previous"], "rollback target must be the exact recorded previous")
     _require(hashlib.sha256(raw).hexdigest() == current["releaseStateSha256"],
              "rollback state bytes differ from current observation")
-    _require(_utc(state["updatedAt"]) <= _utc(created_at), "rollback state is future dated")
+    _require(_release_state_utc(state["updatedAt"]) <= _utc(created_at), "rollback state is future dated")
     return state
 
 

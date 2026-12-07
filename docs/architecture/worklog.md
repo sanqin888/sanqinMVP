@@ -1,6 +1,32 @@
 # SanQ 项目持续工作日志
 
-## 2026-12-07 — FI-MAC-1B9D3-B2-R1 真实 AWS 字段受限兼容（本地待审）
+## 2026-12-07 — FI-MAC-1B9D3-B1-R1 历史状态受限兼容（CI待验）
+
+**B1_R1_SOURCE_AUTHORED / CI_PENDING / NOT_INSTALLED / PRODUCTION_NO-GO。** 用户授权 R1+前批文档远端交付；历史 C5 记录确认人工 PENDING→ACTIVE 对账，精确历史 state tuple 仅安装/回滚审阅读兼容，另修现役 writer +00:00 在 state 专用读者的UTC表示，未放宽新任务完成语义。4模块、9个新增测试方法、登记兼容退出条件；无生产改动。MCP 未运行测试；待 CI。详见 [B1-R1](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-07 — FI-MAC-1B9D3-B1-S2 生产现场回执（本地审阅）
+
+B1-S2 补充：现场 active/current 与 .env 一致，reason=readiness-verified-after-startup-race 不被新安装器及 rollback review 接受，历史来源待证，新增 LEGACY_COMPLETION_REASON_BLOCKED；不改现场记录或源码。先审精确兼容再一次性 main seal，禁止直接部署。
+
+**B1_S2_HOST_RUNTIME_OBSERVED_PASS / BROAD_SUDO_BLOCKED / APP_STATE_CONTENT_PENDING / HISTORICAL_ARCHIVE_AVAILABLE_NOT_VERIFIED / PRODUCTION_NO-GO。** 17:40Z现场确认实际Runtime a84b7200，17/17 size/SHA/权限报告匹配，GitHub CI#7085/publish#9 双seal及归档未过期；7日备份成功、4个外部文件匹配。新状态空间尚不存在；现有 broad NOPASSWD:ALL 阻断，需另批生产权限切换。应用状态内容未查，旧归档未下载核字节；无运行源码/生产写操作。
+
+## 2026-12-07 — FI-MAC-1B9D3-B1-S2 生产只读取证（现场待补）
+
+**B1_S2_MCP_READONLY_OBSERVED / HOST_ORIGINALS_PENDING / PRODUCTION_NO-GO。** 17:34Z 生产资源/四容器健康；MCP Manifest 读取走 GitHub 404，非现场缺失。只读 Prisma 20261001以来10条均完成，最新20261007022228，四项10-13–18迁移未见；完整迁移历史未核。实际 Runtime/备份/权限/锁由独立现场终端只读补证，不改运行源码或生产。
+
+## 2026-12-07 — FI-MAC-1B9D3-B1-S1 正式发布基线审计（本地待审）
+
+**B1_S1_RELEASE_BASELINE_AUDITED / FINAL_MAIN_SOURCE_NOT_SEALED / INSTALLED_RUNTIME_SOURCE_UNKNOWN / PRODUCTION_NO-GO。** 同 B2-S1 文档分支 dev@b02e43c8（push CI #7902 SUCCESS）；两个旧 main 发布双 seal/归档列表存在且未过期，未取得原字节；main/dev 157/1 分叉；现役 app...dev 363 commits/300文件截断，四份已识别 SQL 静态增量审阅，实际迁移历史未核；逐成员 blob 比较工具调用上限阻断，不能推断真实17差异。下一步 B1-S2 取现役 Manifest/备份/权限，用户独立晋级后再 exact main 封存审阅。仅文档，无源码/生产写操作。详见 [B1-S1](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-07 — FI-MAC-1B9D3-B2-S1 现场容量级计时回执（本地审阅）
+
+**B2_S1_CAPACITY_TIMING_CLOSED / INDEPENDENT_READBACK_OBSERVED_PASS / MAC_TRANSFER_CHECKSUM_OBSERVED_PASS / LEAST_PRIVILEGE_CREATE_NOT_TESTED / PRODUCTION_NO-GO。** G3 Lab 一次 Root 人工创建 349s；sanq-operator 独立只读身份/实例/快照回执匹配；Mac 17:10:02Z 至 17:11:36Z 操作者报告 elapsed=95s、三份 SHA256 校验 OK。分段合计444s，理论余量1356s；不证明真实生产全链时间、人工字段审核在95s内、来源认证或恢复。未改 IAM；保留快照，下一阶段 D3-B1。详见 D3-B2-S1 最终回执。
+
+## 2026-12-07 — FI-MAC-1B9D3-B2-S1 快照计时准入（本地审阅）
+
+**B2_R1_SOURCE_CI_VERIFIED / B2_S1_FIELD_PLAN_LOCAL_REVIEW / PRODUCTION_NO-GO。** PR #3098 head f06f0a48、CI #7901 全绿，合并 dev@b02e43c8；新分支 docs/runtime-d3b2-s1-snapshot-timing-20261207。完成 G3 Lab 独立限时 IAM 候选及计时/未知结果/撤销流程，需准确创建身份、UTC 窗口与费用授权。保留 sanq-operator 只读，未改源码、未调用 AWS/改 IAM/创建快照或生产操作。
+
+## 2026-12-07 — FI-MAC-1B9D3-B2-R1 真实 AWS 字段受限兼容（历史记录，PR #3098 已合并）
 
 **B2_R1_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / PRODUCTION_NO-GO。** dev@04cff183，沿用 D3-B 本地分支；用户明确批准真实 AWS disk shape 窄兼容。四模块五处检查：原 true boolean 与缺键但明确 attached/精确实例分支，矛盾拒绝，不改原件摘要/VM gate/协议；11 个新增离线测试方法（含 v2 与 replacement/storage）。真实 SUDO-READY 旧快照字段匹配现合同，非本轮证据；未跑 CI/未提交/未现场执行。详见 [B2-R1](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 

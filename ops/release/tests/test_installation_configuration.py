@@ -70,6 +70,21 @@ class InstallationConfigurationTests(unittest.TestCase):
         self.assertTrue(result["requiresHostRecheck"])
         self.assertFalse(list((self.materials.state / "maintenance").iterdir()))
 
+    def test_historical_active_receipt_preserves_exact_state_bytes_in_host_observation(self):
+        from test_legacy_release_state import HISTORICAL
+        self.env.write_bytes(("SANQ_IMAGE_SHA=" + HISTORICAL["current"] + "\n").encode())
+        self.save_state(**HISTORICAL)
+        original = self.state.read_bytes()
+        result = self.observe()
+        self.assertEqual(result["applicationSha"], HISTORICAL["current"])
+        self.assertEqual(result["previousApplicationSha"], HISTORICAL["previous"])
+        self.assertEqual(result["configurationFiles"][".sanq-release-state.json"]["sha256"],
+                         installer._hash(original))
+        self.assertEqual(self.state.read_bytes(), original)
+        self.assertFalse(result["canExecute"])
+        self.assertFalse(result["readyToInstall"])
+        self.assertFalse(result["operationSuccessProven"])
+
     def test_crlf_quotes_and_dollars_remain_exact_without_compose_reescaping(self):
         raw = b"# original\r\nSANQ_IMAGE_SHA=" + APP.encode() + b"\r\nPRIVATE_VALUE='a$b$$c'\r\n"
         self.env.write_bytes(raw)
