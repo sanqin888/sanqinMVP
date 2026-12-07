@@ -1,5 +1,13 @@
 # GHCR 发布与 Runtime 状态
 
+## 2026-12-07：main 晋级后 CI 迟到出现，正式封存待验
+
+**MAIN_PUSH_CI_IN_PROGRESS / FINAL_MAIN_SOURCE_NOT_SEALED / PRODUCTION_NO-GO。** R1 PR #3099 CI #7903 SUCCESS；dev@5c944cc5 push CI #7906 和晋级 PR CI #7907 SUCCESS。用户合并 [PR #3100](https://github.com/sanqin888/sanqinMVP/pull/3100) 后 main@`38d09fa2f072a1cf4087e6bc312f05a9bcdfb422` 初次无可观察的 push CI run、publish run 或发布 commit status，用户截图显示 CI 已启用、Actions 全局允许、main 包含 dev 全部提交。原因尚未确认，不能认定镜像 build 失败或平台已丢事件。
+
+现行 `.github/workflows/ci.yml` 的 main push 与 `tools/ci/change_scope.py` 的 main promotion 全量验证仍有效；`publish-images.yml` 要求成功、同仓、main、push 的 ci workflow_run，不能把 PR/dev CI 替换成正式来源证据。用户批准文档远端交付时复查原 SHA 已出现 [main push CI #7908](https://github.com/sanqin888/sanqinMVP/actions/runs/47902390417) 且正在运行；文档按授权走正常 dev PR/CI，不再为重触发而晋级 main。原 SHA 的全量 CI、publish 和双 seal 仍须实际核验。若失败按实际日志进一步排查，不放宽 CI/seal，不直接手动推 GHCR 或改生产。
+
+生产应用仍为 ff5be8d5；现役 Runtime 为现场观察 a84b7200。旧 Publish #9 归档需在到期前保存原件并核验内层 seal；新可安装 S 须等准确 main SHA 全量 push CI、配对镜像和 Runtime archive seal，再按 [B1-S3](Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md) 准备五 bootstrap/惰性 kit/原件差异/后续权限。发布不等于部署，未授权任何生产安装、数据迁移或镜像更新。
+
 ## Mac固定Python3.14启动与本地预检（本地待审）
 
 **MAC_PYTHON314_LAUNCHER_LOCAL / CI_PENDING / MAC_PREFLIGHT_NOT_RUN / NOT_INSTALLED。**
