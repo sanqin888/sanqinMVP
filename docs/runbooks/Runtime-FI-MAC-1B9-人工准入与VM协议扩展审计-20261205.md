@@ -1,8 +1,78 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态：D3A_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / MANUAL_PUBLIC_ENTRY_AUTHORED / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** D2 PR #3096 CI #7897 已合并；D3-A 已获源码授权并本地实施，未授权现场执行。较早各段按历史保留，当前状态以 0F 为准。
+> **当前状态：D3A_SOURCE_CI_VERIFIED / D3B0_MAC_LOCAL_PREFLIGHT_PASS / G5_POST_INSTALL_PRE_OPERATION_APPROVED / B2_R1_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / B1_B2_READINESS_OPEN / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** PR #3097 CI #7899 已合并；D3-B0 Mac 真机本地预检有操作者成功回执，B1/B2 权限、真实快照与 G5 尚未验收。当前状态以 0G 为准。
 
-## 0F. FI-MAC-1B9D3-A — 独立公共入口本地实现（2026-12-07，待审阅）
+## 0G. FI-MAC-1B9D3-B — 现场准入准备（2026-12-07，本地审阅）
+
+D3-A [PR #3097](https://github.com/sanqin888/sanqinMVP/pull/3097) HEAD `e6c7567ef61df80f265b248cd682091c9029f39f`，[CI #7899](https://github.com/sanqin888/sanqinMVP/actions/runs/47837025263) SUCCESS，合并 dev `04cff183eee1d4036e95e8bef051724eb75f4d71`。23 个新增测试方法已进入现有 Linux offline CI，Mac 3.14.10、Release、3.10、Runtime Layout、C1 3.12.15 适用检查均成功。此 SHA 是 dev 源码基线，**不是已封存的可安装 main source SHA**。未进行源码修改或现场写操作。
+
+### B0 — 先在 Mac 无连接预检
+
+**B0_MAC_LOCAL_PREFLIGHT_PASS（操作者回执，2026-12-07 America/Toronto）。** 用户已于 12-05 提交旧 Mac Python 3.14.10、OpenSSH 8.1p1、local-check 和旧人工入口 help 的成功回执；无需重做 11-22 基础 SSH/TTY 历史试验。本日操作者实际执行以下本地观察（不运行 submit-manual，不改 profile，不调用 AWS）：
+
+```sh
+git status --short
+git rev-parse HEAD
+/Library/Frameworks/Python.framework/Versions/3.14/bin/python3.14 --version
+/bin/sh ops/release/sanq-deploy.sh local-check
+/bin/sh ops/release/sanq-install.sh --help
+/bin/sh ops/release/sanq-install-manual.sh --help
+/bin/sh ops/release/sanq-deploy-manual.sh --help
+```
+
+本日 `git status --short` 无输出，HEAD `04cff183eee1d4036e95e8bef051724eb75f4d71`，固定 framework 解释器输出 Python 3.14.10；local-check 返回 `LOCAL_PREFLIGHT_OBSERVED`，x86_64，`directoryFdObserved/isolatedFlagsObserved/nonblockingPipeObserved/releaseClientVersionSupported/sshOptionsParsed=true`，`canExecute/readyToInstall/remoteOperationPerformed/sshConnectionTested=false`。三份 help 均正常输出：只读入口仅 status/check-target/evidence；新增人工首次安装入口仅 submit-manual，明确 ACTIVE、非 dry run；人工日常更新入口保留 status/rollback 等原操作。所有命令返回 shell 提示符、无可见错误；操作者未单独打印各 RC，不捏造 RC=0 回执。真实 Darwin 固定模块加载得到直接 help 输出，非 SSH/特权/持久文件实演。新 shell launcher 为普通 0644 脚本，明确用 /bin/sh，不要求 chmod 或升级系统解释器。help 加载全部固定 sibling 但不连接 SSH、不读私钥、不消耗 attempt slot。真实目标/retention 尚未选定，暂不构造 target.json 或以假的 ID 作真实 check-target；待准确材料确认后使用原只读 check-target。真实 Darwin F_FULLFSYNC/TTY 路径仍未验。
+
+### B1 — 材料与受限 sudo 权限
+
+- 首先明确实验/生产目标、当前 source、目标经过 main CI/镜像/Runtime archive 封存的精确 source、kit/retention、root bootstrap 与原双锁状态。dev SHA 不充当 main 来源；不自行晋级 main、不复制假 helper 或伪造 plan。参考安装合同及既有 pack/verify/plan/retain 入口，所有 root retain/写动作须另批。
+- 当前 G3 实验机的密码 sudo/两轮重初始化 PASS 是历史回执；现有 G3 Lab 无完整 Runtime，且当前 Mac key/firewall/profile 不具备直连条件。不得覆盖 Mac 生产 pin 或为重复 G4 开全网 TCP22。真实需要新目标时另批独立 hostkey、精确来源 /32、专用公钥和撤回。
+- 两条独立候选由现有 `sanq_install_sudoers.py` 分别以 `--purpose manual-submit` 和 `--purpose evidence`、同一准确 source/retention 渲染。无新代码/通配/正则，不授予 run/cleanup、legacy submit、任意 python 或 shell；两文件分别审查和撤销，建议专用无点文件名 zz-sanq-fi-manual-submit / zz-sanq-fi-evidence，root:root 0440，不改原 cloud-init/backup。只在准确目标、独立 root 救援会话、回退原件、有效密码 sudo、无 broad NOPASSWD、完整 bootstrap 验真后才能单独批准安装。
+- 现场用 visudo 核候选与完整生效规则、sudo -l 的命令匹配（不是执行实际 submit）检查准确命令与错 SHA/retention/verb/附加参数拒绝；需排除密码规则/缓存导致误读，冷缓存确认普通免密 id 被拒绝，密码 sudo 可用。另验备份原精确权限不漂移。授权不自动过期、不证明只执行一次，VM namespace/双锁与 Mac attempt 保持。故障/窗口结束按独立 root 通道撤掉写 grant，不杀未知 unit；若需继续只读事故调查，evidence grant 独立限时批准并撤销。撤销后复核完整规则和原备份权限。不得为验证授权而执行写命令。
+
+### B2 — AWS 快照权限与计时
+
+AWS 官方 [Lightsail service authorization](https://docs.aws.amazon.com/service-authorization/latest/reference/list_lightsail.html)、[resource policy examples](https://docs.aws.amazon.com/lightsail/latest/userguide/security_iam_resource-based-policy-examples.html)、[global IAM conditions](https://docs.aws.amazon.com/IAM/latest/UserGuide/reference_policies_condition-keys.html) 支持 CreateInstanceSnapshot 绑定具体 Instance ARN（不是实例名或新快照 ARN）。建议维持 sanq-operator MFA 只读见证者，另一单独批准的创建身份只授 lightsail:CreateInstanceSnapshot、指定真实实验实例 ARN、ca-central-1、精确 UTC 起止，MFA 条件要求 true，缺失即拒绝；检查所有生效策略/显式 Deny、CloudShell 实际 MFA context 和服务依赖，不用宽泛允许或 IfExists 放宽。该 action 没有可核的快照名称条件/一次性次数限制，不能宣称 IAM 强制 challenge 名或只创建一次；名称由本轮 VM 协议/人工见证约束，短窗与撤权控制剩余风险。无新增删除、建机、停机、导出或网络权限。本批未得到准确 ARN、创建身份、维护窗口，未生成可直接应用的策略、未调用 AWS。
+
+建议先复用已有 G3 Lab 60 GB 系统盘做一次独立容量级快照计时（另批费用、资源、创建和保留；不触及 Sanq-AWS 或已有快照）。仅证明该样本，不代表生产负载或完整协议；不需要为了此项另建完整 Runtime。记录真实实例 ARN/容量/负载、create request UTC/操作 ID、首次 available UTC、实际等待、创建与只读者身份、三份未经修改的 AWS JSON（sts get-caller-identity、lightsail get-instance、get-instance-snapshot）及在 Mac 私有目录转移/审核耗时。纯计时名称须明确实验用途，不冒充 VM challenge，不向实际安装发送证据。生产或完整联调必须在 VM 真正停写后等本轮新 sanq-runtime-<challenge>，不得用计时快照替代。现有 VM 1800 秒，Mac 保守预算从上一帧写入前起算还包含 VM 前置停写/准备；因此 available <1800 秒本身不足以验收。必须计全流程、留下安全余量、超限 fail closed，不延长计时或复用旧快照。AWS available 非恢复证明。
+
+### B1/B2 实际准入审计 — 2026-12-07（生产只读、未写）
+
+- 生产 MCP 15:37 UTC 只读观测：Docker active、四业务容器 api/web/db/ubereats-worker healthy；API/worker/Web 镜像 SHA `ff5be8d5f3fefe2b30861fe59c1b859e110ce3b8`，GitHub main HEAD `d3a896f32f1db71e49433f9e87bef534e27589bb`，D3-A dev 基线 `04cff183eee1d4036e95e8bef051724eb75f4d71`。main CI #7584 / publish-images #13 与现役镜像对应 CI #7127 / publish-images #10 均 SUCCESS；不证明归档原件已取得、现役 Runtime Manifest source 等于应用镜像 SHA 或备份可恢复。main 上读取新 manual CLI 路径返回 404；目前不能选最新 dev 为可安装 main SHA。MCP 生产 Git 状态来自 GitHub main 而非本地工作树；root 文件、有效 sudoers、真实 backup/Manifest/retention/锁尚未取证。
+- 先让操作者分别以只读见证身份获取 G3 Lab 与生产的精确实例 ARN、系统盘及状态；不能拿实验 instance ID 或名称填 ARN。生产 root 独立浏览器通道仅做现行 sudo -V、visudo -c、sudo -l -U ubuntu、passwd -S ubuntu、原 Runtime manifest/安装 bootstrap/retention 目录存在性及属性观察，不输出私钥、环境、数据库或备份内容。不得修改 G3、IAM、SSH 或部署。不因本轮只读权限足够而推断 root 安装就绪。
+- 源码审查：bootstrap 必须独立从精确已发布 S 提供固定五文件（install_minimal_executor.py、release_contract.py、build_bundle.py、versioned_release_contract.py、runtime_trust.py），root Linux 系统 Python -I -S -B；_bound_bootstrap_sources 核唯一 S 目录、精确 inventory/FD/原字节等，不能把整个 checkout/kit 解压充当 bootstrap。pack/verify/plan 先惰性审阅，root retain 单独批准并输出真实 retention。只能在新 main 经用户自行控制晋级、精确 CI/publish/seal/归档确认、与现役原 17 差异审阅后生成两条临时候选；本轮不提供假 SHA/retention。
+- B2 官方权限复核：CreateInstanceSnapshot 的必需资源类型为 Instance，支持请求/资源标签条件但无专门 snapshot-name 条件；精确 IAM ARN、UTC 区间、RequestedRegion、Bool MFA=true，另外核实际 CloudShell 临时凭据上下文；不采用 BoolIfExists。创建身份与见证身份分开。当前 G3 Lab ARN/状态、创建身份及批准 UTC 区间未收到，先只读获取，待准确范围明确后单独创建一次计时快照（需保留费用决策）；不改现有生产/G3 权限或执行 AWS。本轮不将旧快照视为新计时结果。
+
+### B2-R1 — 真实 AWS 只读取证与系统盘字段兼容阻断（2026-12-07）
+
+操作者通过 sanq-operator IAM 用户的 CloudShell 回执（STS Account/Arn 匹配历史账户；不据 STS 单独证明 MFA）：G3 Lab 与 Sanq-AWS 均 running、ca-central-1a、各一块 60 GB 系统盘、180 IOPS、云端 path=/dev/sda1、attachedTo 精确为各实例名、attachmentState="attached"；两实例 ARN 已独立提供且不同（Lab UUID 前缀 5775cb43、生产 UUID 前缀 7d876fc7；完整 ARN/账户信息不复制入 Git）。这证实容量/实例身份结构，非盘/备份一致性或恢复证明。
+
+**B2_REAL_AWS_METADATA_CONTRACT_BLOCKED**：本次 `--query instance.{...,disks:hardware.disks}` 仅投影外层字段、并未改造 disk；两块实际系统盘对象均缺 `isAttached`。现有 `sanq_install.py:_target_value`、`sanq_install_aws_metadata.py:compare_metadata`（两处）、`install_minimal_executor.py:_installation_snapshot_target` 强制 `isAttached is True`，会拒绝真实材料。AWS [Disk API](https://docs.aws.amazon.com/lightsail/2016-11-28/api-reference/API_Disk.html) 将 isAttached 标记非必需，attachmentState 为 deprecated；不能把缺字段伪造成 true 或直接放行所有缺字段。先保存未投影 get-instance 原件、只回传必要盘字段；另用现有只读 G3 SUDO-READY 快照回执核其实际字段，避免仅凭 fixture 推定兼容。进一步核查当前 VM root/device/覆盖原件合同及所有调用者（含 replacement target），禁止把云端 /dev/sda1 直接视为 Linux 父盘设备。
+
+建议另批 **FI-MAC-1B9D3-B2-R1** 受限系统盘 AWS 兼容修复：保持原 isAttached=true 路径、仅对 isAttached 键确实缺席、唯一 isSystemDisk=true、attachmentState 精确 attached、attachedTo 精确匹配已核 ARN 对应实例名且其余字段/盘覆盖不矛盾的实测形态定义窄分支；任何显式 false/null/非布尔、未知/矛盾状态、错误附着者、额外盘均拒绝。同步审 Mac target/metadata/VM target 及历史恢复调用者，使用脱敏真实 shape 正负例、原件字节与摘要不改写、旧协议/权限/等待/双锁不变。不是 AWS 来源认证；VM 本地系统盘独立验证保留。若查出其他真实字段缺口，先报告，不泛化放宽。此为证据接受边界变化，待明确源码授权，未改代码；不得以合成原件或放宽规则绕过。
+
+快照计时的资源范围已明确仅 G3 Lab ARN，仍缺单独创建身份、实际 UTC 时间窗/一次创建费用批准与有效 MFA 条件验证；候选仅 CreateInstanceSnapshot + 精确 Lab ARN + RequestedRegion/MFA/UTC 区间，不触及生产；既有 sanq-operator 保持只读，实际 IAM 安装/快照创建待另行批准。可在上述兼容修复准备期间独立完成容量计时授权，不用计时快照作安装 challenge 证据。
+
+### B2-R1 实施回执（本地待审）
+
+2026-12-07 操作者提供原 get-instance-snapshot 完整回执：G3 SUDO-READY 为 available、60 GB、手动快照、fromAttachedDisks=[]、同一 Lab fromInstanceArn/name、ca-central-1/all、resourceType=InstanceSnapshot；含 supportCode/tags/fromBlueprintId/fromBundleId 及带 +00:00 的 createdAt。现有 snapshot 内容/时间/严格 projection 合同支持这些字段；旧快照不属于当前 challenge，不能复用，也没有产生新的计时或恢复证明。用户明确授权 D3-B2-R1 受限兼容及实际数据形态回归。
+
+**B2_R1_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** 基线 dev@04cff183；保留本分支 D3-B 现场准备及 B0 实机回执。全 ops 源码搜索额外发现第四模块 sanq_install_evidence.py（EvidenceReview 构造）也强制 isAttached；四模块共五处检查已纳入同一修复。Mac 复用既有 sanq_install.py 内纯结构 predicate，metadata/evidence 直接复用；D3-A 固定加载顺序已先加载 observer，无新增 sibling/依赖。VM 在既有 install_minimal_executor.py 内镜像同一 predicate，不跨 Mac/root bootstrap 边界、不增加第六 bootstrap 文件。跨端入口实测形态/负例回归防语义漂移。
+
+- 仅当 isAttached 键缺席、isSystemDisk 为原生 true、attachmentState 精确 attached、attachedTo 精确匹配已核实例名、可选 resourceType/location 不冲突时支持所见 AWS 形态；原 isAttached=true 且无 deprecated 字段的正常路径仍支持。显式 false/null/数值/字符串不能走 fallback；显式矛盾 state、错误附着者/region/zone、额外盘拒绝。既有 boolean 路径兼容旧 attachedTo 空字符串（无相反身份声明），新缺字段路径不允许空字符串。原有其他字段、大小、路径、实例/ARN、单盘、原件与摘要、来源/审批和时序验证保留。
+- 新增脱敏真实 disk shape fixture（保留 createdAt/180 IOPS/path/attachmentState，替换身份），新跨端测试文件 8 方法；既有 v2 人工批准/索引 ACK、VM 本地系统盘覆盖、历史 replacement target 各新增一方法，共 11 个测试方法。新测试包含原字节 SHA、无 isAttached 注入、旧 boolean 与新 shape 混合比较、冲突/缺失/额外盘、实际快照附加字段及 UTC offset、旧快照拒绝、真实云端 partition label 与独立 Linux 父盘绑定、源实例排除及 v2 双端原件绑定。所有 fixture 为离线模型，非 AWS 实际认证。
+- 不修改 snapshot 校验规则、协议版本、旧认证、状态权威、原双锁、事务空间、1800 秒等待、Manifest/九 helper/五 bootstrap 清单、IAM/sudoers 或生产。原 root/storage/历史重审复用既有 VM target validator；Mac/VM 仍不宣称 AWS 来源认证、执行许可或恢复。未进行真实 SSH/AWS/安装、未运行 CI。待用户审阅、推送 PR 到 dev，GitHub Actions 全绿后才记录源码 CI VERIFIED；后续继续 B2 精确 Lab 创建授权及计时，重新以真实未投影 get-instance 原件审阅。禁止自行晋级 main。
+
+### B3 — 用户明确选择方案 B（2026-12-07）
+
+**USER_APPROVED_G5_POST_INSTALL_PRE_OPERATION / D4_FULL_ISOLATED_VALIDATION_DEFERRED / PRODUCTION_NO-GO。** 用户明确“采用方案B，继续 D3-B1/B2”。批准将依赖实际已安装 Runtime 的 G5 正式 plan/status 验证放在生产首次安装后、营业恢复/正常发布前的同一维护窗口；不再要求前置建设完整非生产 Runtime。10-31 完整隔离故障/VM 与数据库恢复实演后置决议保持，未执行不记 PASS。此决定不批准 main 晋级、生产 sudo 切换、root bootstrap/retain、IAM 变更、真实提交或恢复。
+
+**重要实际边界**：现有 _complete_installation 明确 _verify_application=True / _restore_policies=True / _complete_installation=True，成功路径先启动原应用、恢复 restart policy，最后清 marker；不能声称 G5 尚未完成时原安装 marker 自动阻断营业。方案 B 需在维护窗口另行明确核实既有外部营业/流量及外部写入控制的能力（包括 POS/Web/worker/provider 回调等，不能把仅关门等同技术停写），准备同一窗口 G5 真实 plan（prepare --save 是留存写操作，另批目标与权限；不得用假 plan 或为验证执行 apply），以及失败后的受审事故处置和停止恢复营业条件。若无可验证的独立业务准入控制，停止报告缺口，不自行增加新门禁/改 installer。无自动重交、自动清 marker、自动恢复或擅自重启；G5 失败也不假定 VM 原冻结仍在。先完成 B1/B2 再审实际执行窗口。
+
+### B3 历史方案比较（保留原审阅记录）
+
+重新阅读 2026-10-31 用户决议（Runtime最小执行器Mac入口.md、GHCR发布与Runtime状态.md）：生产首用验证、完整隔离故障与 VM/DB 恢复后置；12-05 G5 文档则明确正式已安装 Runtime 客户端 E2E 是生产前门禁，需要完整真实 plan ID，空 G3 Lab 无法提供。**两者不能机械合并成“全部隔离测试已获前置授权”或“G5 已获后置授权”**。保留 10-31 后置项目，不重开完整 D4；单独请用户决定 G5 正式 status 验证顺序。A 保留 G5 前置：只建设完成正式 status 所需的最小真实非生产 Runtime（非全 D4），必须另批成本、隔离、可信材料与真实 plan。B 沿生产首用方向：明确批准将 G5 中依赖已安装 Runtime 的真实 plan/status 部分放在同一维护窗口安装后、营业恢复/正常发布前执行，首装前仍完成 Mac/真实 SSH/身份/备份/权限/材料与快照门禁，风险为第一次完整客户端联调在生产发生；失败保持冻结/原事故处置，不得因时间压力恢复营业。B 是对 12-05 门禁顺序的明确变更，不自行采纳。本轮只完成文档准备；建议先 B0 本地预检，再确认 B1/B2 非生产权限和 G5 决策。生产首次安装仍 NO-GO。
+
+## 0F. FI-MAC-1B9D3-A — 独立公共入口本地实现（历史记录，PR #3097 已合并）
 
 基线：PR #3096 / CI #7897 SUCCESS / dev `443f49060b1dd4880cd92a9c3d94840e63ddda99`。用户明确批准 D3-A 公开 Mac 入口、固定隔离模块加载、启动前耐久尝试记录、结果核对及离线测试。仅本地源码；现场权限、IAM、真实 SSH/AWS/生产均不获准。
 

@@ -1,6 +1,6 @@
 # Runtime G5 — 正式 Mac 客户端与首次安装验收准入（2026-12-05）
 
-> **最新状态：D3A_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / MANUAL_PUBLIC_ENTRY_AUTHORED / G5_FORMAL_STATUS_E2E_BLOCKED / PRODUCTION_SUDO_CUTOVER_NO-GO。** D2 PR #3096 / CI #7897 SUCCESS / dev@443f4906；D3-A 独立 Mac `sanq-install-manual.sh submit-manual`、耐久 attempt 与独立只读证据核对已在本地实现、未运行 CI 或现场。原只读入口保持不变。参见 [D3-A §0F](Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。G3 实验机缺完整业务 Runtime/真实 plan ID，非生产完整环境建设及 D3-B/C 权限、快照与端到端验收须另行授权。以下较早各段保留历史时点，不代表真实安装、G5 或生产权限已通过。
+> **最新状态：D3A_SOURCE_CI_VERIFIED / D3B_FIELD_PLAN_LOCAL_REVIEW / G5_FORMAL_STATUS_E2E_BLOCKED / PRODUCTION_SUDO_CUTOVER_NO-GO。** PR #3097 / CI #7899 SUCCESS / dev@04cff183；独立人工首次安装 CLI 已通过源码 CI；2026-12-07 Mac 真机固定解释器/隔离加载与 help 已获操作者成功回执（B0 PASS），未真实安装或 SSH。2026-12-07 用户明确批准方案 B，正式 G5 plan/status 移至生产首次安装后、恢复营业/正常发布前同一维护窗口；此前置顺序历史记录不再为强制先建完整非生产环境的依据。现有 installer 会启动原应用、恢复策略、清 marker，故必须先核实独立营业/外部写入控制及真实 plan 准备（不为验收执行 apply），不能假定原冻结持续。首装前源/身份/权限/备份/快照/恢复准备与独立现场授权不变，完整 D4 隔离/恢复实演仍 DEFERRED。参见 [D3-B §0G](Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。以下历史记录不代表现场已验收。
 >
 > 本文记录**已经得到的事实、尚缺少的生产前证据和明确不可放宽的门禁**，不等同生产首次安装许可。与 [G4 已验原生 SSH/TTY](Runtime-G4-Mac-SSH-TTY-acceptance-20261205.md) 及 [安装合同](../architecture/Runtime最小执行器工具交付与安装合同.md) 一起使用。
 
