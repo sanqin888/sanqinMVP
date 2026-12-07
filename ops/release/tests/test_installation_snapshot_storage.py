@@ -172,6 +172,20 @@ class InstallationSnapshotStorageTests(unittest.TestCase):
             with patch.dict(disk, change), self.assertRaises(ReleaseContractError):
                 installer._installation_snapshot_target(self.raw())
 
+    def test_observed_cloud_partition_label_does_not_replace_local_parent_disk_binding(self):
+        disk = self.target["instance"]["hardware"]["disks"][0]
+        disk.pop("isAttached")
+        disk.update(attachmentState="attached", attachedTo=self.target["instanceName"],
+                    path="/dev/sda1")
+        result = self.snapshot()
+        self.assertEqual(result["target"]["cloudSystemDiskPath"], "/dev/sda1")
+        self.assertEqual(result["blockStorage"]["disk"]["name"], "/dev/nvme0n1")
+        self.assertTrue(result["localSystemDiskCoverageObserved"])
+        self.assertFalse(result["canExecute"])
+        self.target["linuxSystemDisk"] = "/dev/sda1"
+        with self.assertRaises(ReleaseContractError):
+            self.snapshot()
+
     def test_mount_reader_uses_only_fixed_proc_input_and_enforces_byte_and_time_limits(self):
         path = self.root / "mountinfo-model"
         path.write_bytes(self.mounts)

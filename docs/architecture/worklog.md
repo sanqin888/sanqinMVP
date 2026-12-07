@@ -1,6 +1,14 @@
 # SanQ 项目持续工作日志
 
-## 2026-12-07 — FI-MAC-1B9D3-A 本地实现（待审阅）
+## 2026-12-07 — FI-MAC-1B9D3-B2-R1 真实 AWS 字段受限兼容（本地待审）
+
+**B2_R1_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / PRODUCTION_NO-GO。** dev@04cff183，沿用 D3-B 本地分支；用户明确批准真实 AWS disk shape 窄兼容。四模块五处检查：原 true boolean 与缺键但明确 attached/精确实例分支，矛盾拒绝，不改原件摘要/VM gate/协议；11 个新增离线测试方法（含 v2 与 replacement/storage）。真实 SUDO-READY 旧快照字段匹配现合同，非本轮证据；未跑 CI/未提交/未现场执行。详见 [B2-R1](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-07 — FI-MAC-1B9D3-B 现场准入准备（待审阅）
+
+**D3A_SOURCE_CI_VERIFIED / D3B_FIELD_PLAN_LOCAL_REVIEW / PRODUCTION_NO-GO。** PR #3097 CI #7899 全绿，合并 dev@04cff183；新分支 docs/runtime-fi-mac-1b9d3b-field-admission-20261207。现场准入计划、精确 sudoers/IAM、G3 Lab 计时方案已审；B0_MAC_LOCAL_PREFLIGHT_PASS（2026-12-07 操作者回执，干净 HEAD@04cff183、Python 3.14.10、local-check 及三入口 help 正常；未单独打印 RC、未连接远端）；用户已明确批准方案 B：G5 真实 plan/status 安装后、恢复营业前，保留 D4 后置；审现有 installer 自动启动/恢复策略/清 marker，独立营业准入控制仍待实证。B1 生产 MCP 只读四容器 healthy，main d3a896f3、现役镜像 ff5be8d5、dev 04cff183 分离，两旧发布 CI/publish 成功但新 main/归档/真实 retention 未就绪；B2 AWS 官方权限复核，已获两实例同容量/单系统盘 ARN 与 sanq-operator STS 回执；实测盘对象缺 isAttached 而含 attachmentState=attached/精确 attachedTo，现有 Mac/VM 三处校验拒绝，B2-R1 待明确兼容授权；创建身份/限时权限及计时仍待批准。仅文档，未改源码、未执行 AWS/SSH/权限/生产。详见 [D3-B §0G](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-07 — FI-MAC-1B9D3-A 本地实现（历史记录，PR #3097 已合并）
 
 **D3A_LOCAL_SOURCE_AUTHORED / CI_NOT_RUN / MANUAL_PUBLIC_ENTRY_AUTHORED / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** 基线 PR #3096 / CI #7897 / dev@443f4906，沿用 `docs/runtime-fi-mac-1b9d3-admission-review-20261205`。用户明确批准 D3-A 源码。新增独立 CLI/launcher、固定隔离导入、START 后 home retention 防重原件、SSH agent 后启动门禁、同轮 exit 后只读 v2 原件核对；23 个离线测试方法。未 commit/push、未实际运行 CI/SSH/AWS/安装或修改 sudoers/IAM/生产。D3-B/C 现场独立待授权。参见 [D3-A 实现](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 

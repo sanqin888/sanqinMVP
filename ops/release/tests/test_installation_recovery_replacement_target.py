@@ -160,6 +160,18 @@ class RecoveryReplacementTargetTests(unittest.TestCase):
             with self.subTest(disks=len(disks)), self.assertRaises(ReleaseContractError):
                 self.review()
 
+    def test_observed_aws_disk_shape_on_replacement_retains_source_exclusion(self):
+        disk = self.target["instance"]["hardware"]["disks"][0]
+        disk.pop("isAttached")
+        disk.update(attachmentState="attached", attachedTo=self.target["instanceName"],
+                    path="/dev/sda1")
+        result = self.review()
+        self.assertEqual(result["replacementTarget"]["instanceArn"], self.target["instanceArn"])
+        self.assertFalse(result["restoreProven"])
+        disk["attachedTo"] = self.source["instanceName"]
+        with self.assertRaises(ReleaseContractError):
+            self.review()
+
     def test_new_device_name_and_availability_zone_do_not_require_source_physical_identity(self):
         self.target["linuxSystemDisk"] = "/dev/nvme1n1"
         self.target["instance"]["location"]["availabilityZone"] = "ca-central-1b"

@@ -113,6 +113,31 @@ def _target_bytes(target):
         os.close(root)
 
 
+def _system_disk_attachment_matches(disk, instance_name, region, zone):
+    """Compare AWS attachment claims without normalizing original evidence.
+
+    Legacy boolean observations remain supported. Only the observed Lightsail
+    shape with an absent boolean and explicit matching attachment is compatible.
+    This is structural comparison, never proof of AWS origin or local storage.
+    """
+    if type(disk) is not dict or disk.get("isSystemDisk") is not True:
+        return False
+    if "isAttached" in disk:
+        if disk["isAttached"] is not True:
+            return False
+        if "attachedTo" in disk and disk["attachedTo"] not in ("", instance_name):
+            return False
+        if "attachmentState" in disk and disk["attachmentState"] != "attached":
+            return False
+    elif (disk.get("attachmentState") != "attached"
+          or disk.get("attachedTo") != instance_name):
+        return False
+    return (("resourceType" not in disk or disk["resourceType"] == "Disk")
+            and ("location" not in disk or type(disk["location"]) is dict
+                 and disk["location"].get("regionName") == region
+                 and disk["location"].get("availabilityZone") == zone))
+
+
 def _target_value(raw, target):
     """Structural subset mirrors the installed VM's original target contract.
 
@@ -164,17 +189,12 @@ def _target_value(raw, target):
         and len(instance["hardware"]["disks"]) == 1,
         "operator instance identity or disk inventory differs")
     disk = instance["hardware"]["disks"][0]
-    transport._need(type(disk) is dict and disk.get("isSystemDisk") is True
-        and disk.get("isAttached") is True and type(disk.get("sizeInGb")) is int
+    transport._need(_system_disk_attachment_matches(disk, value["instanceName"],
+        value["region"], instance["location"]["availabilityZone"])
+        and type(disk.get("sizeInGb")) is int
         and 0 < disk["sizeInGb"] <= 65536
         and type(disk.get("path")) is str
-        and re.fullmatch(r"/dev/[A-Za-z0-9_.-]{1,100}", disk["path"]) is not None
-        and ("attachedTo" not in disk or disk["attachedTo"] in ("", value["instanceName"]))
-        and ("resourceType" not in disk or disk["resourceType"] == "Disk")
-        and ("location" not in disk or type(disk["location"]) is dict
-             and disk["location"].get("regionName") == value["region"]
-             and disk["location"].get("availabilityZone")
-                 == instance["location"]["availabilityZone"]),
+        and re.fullmatch(r"/dev/[A-Za-z0-9_.-]{1,100}", disk["path"]) is not None,
         "operator system disk attachment differs")
     return {"schemaVersion": 1, "kind": "sanq-install-target-preflight",
             "outcome": "TARGET_STRUCTURE_MATCHED_FIXED_PROFILE",

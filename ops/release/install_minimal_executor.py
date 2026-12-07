@@ -4455,6 +4455,33 @@ def _installation_storage_args(identifier):
     return [*args[:-2], "sanq-install-storage", INSTALL_STORAGE_SQL]
 
 
+# Keep the structural attachment predicate in parity with sanq_install.py.
+# The root bootstrap must not import any Mac client or add a sixth source.
+def _system_disk_attachment_matches(disk, instance_name, region, zone):
+    """Compare AWS attachment claims without normalizing original evidence.
+
+    Legacy boolean observations remain supported. Only the observed Lightsail
+    shape with an absent boolean and explicit matching attachment is compatible.
+    This is structural comparison, never proof of AWS origin or local storage.
+    """
+    if type(disk) is not dict or disk.get("isSystemDisk") is not True:
+        return False
+    if "isAttached" in disk:
+        if disk["isAttached"] is not True:
+            return False
+        if "attachedTo" in disk and disk["attachedTo"] not in ("", instance_name):
+            return False
+        if "attachmentState" in disk and disk["attachmentState"] != "attached":
+            return False
+    elif (disk.get("attachmentState") != "attached"
+          or disk.get("attachedTo") != instance_name):
+        return False
+    return (("resourceType" not in disk or disk["resourceType"] == "Disk")
+            and ("location" not in disk or type(disk["location"]) is dict
+                 and disk["location"].get("regionName") == region
+                 and disk["location"].get("availabilityZone") == zone))
+
+
 def _installation_snapshot_target(raw):
     """Operator-reviewed pre-stop input, never an AWS signature or an execution permit."""
     _need(type(raw) is bytes and 0 < len(raw) <= 65536, "invalid pre-snapshot target size")
@@ -4495,16 +4522,11 @@ def _installation_snapshot_target(raw):
           and type(instance["hardware"].get("disks")) is list and len(instance["hardware"]["disks"]) == 1,
           "operator instance or single-system-disk inventory differs")
     disk = instance["hardware"]["disks"][0]
-    _need(type(disk) is dict and disk.get("isSystemDisk") is True and disk.get("isAttached") is True
+    _need(_system_disk_attachment_matches(disk, value["instanceName"],
+          value["region"], instance["location"]["availabilityZone"])
           and type(disk.get("sizeInGb")) is int and 0 < disk["sizeInGb"] <= 65536
           and type(disk.get("path")) is str and re.fullmatch(r"/dev/[A-Za-z0-9_.-]{1,100}", disk["path"]),
-          "operator system disk identity differs")
-    _need(("attachedTo" not in disk or disk["attachedTo"] in ("", value["instanceName"]))
-          and ("resourceType" not in disk or disk["resourceType"] == "Disk")
-          and ("location" not in disk or type(disk["location"]) is dict
-               and disk["location"].get("regionName") == value["region"]
-               and disk["location"].get("availabilityZone") == instance["location"]["availabilityZone"]),
-          "operator disk attachment or location contradicts the instance")
+          "operator system disk identity or attachment differs")
     return {key: value[key] for key in fields - {"instance"}} | {
         "targetInputSha256": _hash(raw), "availabilityZone": instance["location"]["availabilityZone"],
         "cloudSystemDiskPath": disk["path"], "cloudSystemDiskSizeInGb": disk["sizeInGb"],

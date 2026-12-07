@@ -1,6 +1,14 @@
 # Runtime 最小执行器工具交付与安装合同
 
-## 2026-12-07 — FI-MAC-1B9D3-A 本地实现（待审阅）
+## 2026-12-07 — FI-MAC-1B9D3-B2-R1 真实 AWS 字段受限兼容（本地待审）
+
+用户批准受限真实 AWS disk 形态兼容。四模块五处校验统一语义：缺 isAttached 时仅接受明确 attached/同实例 attachedTo，显式错误和矛盾拒绝；原 boolean 路径保留。Mac 同 owner 复用 observer predicate，VM 镜像纯 predicate 保持五 bootstrap、九 helper 与原权限/时间/原件合同；11 个新增离线测试方法，未跑 CI。真实旧快照附加字段与 UTC offset 无需改 snapshot 合同；不作为新快照证据。详见 [B2-R1](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-07 — FI-MAC-1B9D3-B 现场准入准备（待审阅）
+
+D3-A PR #3097 / CI #7899 SUCCESS / dev@04cff183。D3-B 已完成本地现场准入计划，B0 Mac 无连接预检已获 2026-12-07 真机操作者成功回执（dev@04cff183，Python 3.14.10，新增入口 help 成功）；待验：精确 main 发布材料、独立 sudoers 候选及撤销、独立受限 AWS 创建身份与 60 GB Lab 计时、真实全链时限；现有 1800 秒及 VM 合同不变。2026-12-07 用户明确批准方案 B：G5 真实 plan/status 后置至生产首次安装后、恢复营业/正常发布前，完整隔离/恢复实演仍 DEFERRED。现有 installer 成功路径会启动原应用、恢复策略及清 marker，独立营业/外部写入控制须先核实，不假定原冻结持续。B1 只读观察 main d3a896f3、应用镜像 ff5be8d5、dev 04cff183 不同，待精确新 main 封存与 root 材料；B2 已获 Lab/生产 ARN 与单盘 60 GB 回执；实际 isAttached 缺席导致 Mac/VM 严格校验阻断，待 B2-R1 受限兼容合同授权，创建身份与限时权限仍待批准。详见 [D3-B §0G](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。无现场操作，生产 NO-GO。
+
+## 2026-12-07 — FI-MAC-1B9D3-A 本地实现（历史记录，PR #3097 已合并）
 
 D3-A 已按授权本地实现独立 Mac `sanq-install-manual.sh submit-manual`，固定隔离模块清单/共享 transport、START 后固定 home retention slot create-only 耐久保存、SSH agent 后/launch 前复核、同轮 exit + 独立 v2 root evidence 只读核对。旧只读与日常更新入口、VM 安装器、双锁/事务空间/等待限制不变；无新 VM helper 或第三方依赖。新公开入口是活动操作能力，不是现场授权；未运行 CI 或实际 SSH/AWS/VM/生产，D3-B/C 独立待验。详见 [D3-A 实现](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 

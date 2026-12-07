@@ -33,6 +33,14 @@ def target():
                                                 "sizeInGb": 60, "path": "/dev/xvda"}]}}}
 
 
+def observed_disk(instance_name, size=60):
+    """Sanitized 2026-12-07 Lightsail system disk shape, not an AWS receipt."""
+    return {"createdAt": "2026-12-05T16:16:07.913000+00:00",
+            "sizeInGb": size, "isSystemDisk": True, "iops": 180,
+            "path": "/dev/sda1", "attachedTo": instance_name,
+            "attachmentState": "attached"}
+
+
 def first():
     return {"schemaVersion": 1, "kind": "sanq-minimal-install-target-request",
             "sourceSha": SRC, "retentionId": RET, "maxWaitSeconds": 30,

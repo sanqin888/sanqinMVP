@@ -13,6 +13,7 @@ import json
 import re
 
 import sanq_install_frames as frames
+from sanq_install import _system_disk_attachment_matches
 
 
 class AwsMetadataRejected(frames.FrameRejected):
@@ -77,8 +78,8 @@ def compare_metadata(review, sts_raw, instance_raw, snapshot_raw, *, observed_at
           and len(target["instance"]["hardware"]["disks"]) == 1
           and type(target["instance"]["hardware"]["disks"][0]) is dict)
     reference = target["instance"]["hardware"]["disks"][0]
-    _need(reference.get("isSystemDisk") is True
-          and reference.get("isAttached") is True
+    _need(_system_disk_attachment_matches(reference, target["instanceName"],
+          target["region"], target["instance"]["location"].get("availabilityZone"))
           and type(reference.get("sizeInGb")) is int
           and reference["sizeInGb"] > 0
           and type(reference.get("path")) is str)
@@ -101,8 +102,8 @@ def compare_metadata(review, sts_raw, instance_raw, snapshot_raw, *, observed_at
           and type(instance["hardware"].get("disks")) is list
           and len(instance["hardware"]["disks"]) == 1)
     disk = instance["hardware"]["disks"][0]
-    _need(type(disk) is dict and disk.get("isSystemDisk") is True
-          and disk.get("isAttached") is True
+    _need(_system_disk_attachment_matches(disk, target["instanceName"],
+          target["region"], instance["location"].get("availabilityZone"))
           and type(disk.get("sizeInGb")) is int
           and disk["sizeInGb"] == reference["sizeInGb"]
           and disk.get("path") == reference["path"])

@@ -9,6 +9,7 @@ import hashlib
 import re
 
 import sanq_install_frames as frames
+from sanq_install import _system_disk_attachment_matches
 
 
 def _need(condition):
@@ -47,8 +48,8 @@ class EvidenceReview:
               and type(instance["hardware"].get("disks")) is list
               and len(instance["hardware"]["disks"]) == 1)
         disk = instance["hardware"]["disks"][0]
-        _need(type(disk) is dict and disk.get("isSystemDisk") is True
-              and disk.get("isAttached") is True
+        _need(_system_disk_attachment_matches(disk, review.target["instanceName"],
+              review.target["region"], instance["location"]["availabilityZone"])
               and type(disk.get("sizeInGb")) is int
               and 0 < disk["sizeInGb"] <= 65536)
         self.round = review

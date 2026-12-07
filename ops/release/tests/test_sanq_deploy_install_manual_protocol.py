@@ -109,6 +109,47 @@ class ManualProtocolTests(unittest.TestCase):
         self.assertEqual((Path(self.local.directory) / ("snapshot-index-" + ff.INSTALL + ".json")).read_bytes(),
                          frames._canonical(transfer["index"]))
 
+    def test_real_aws_shape_manual_approval_and_index_preserve_original_digests(self):
+        target = ff.target()
+        target["instance"]["hardware"]["disks"] = [ff.observed_disk(target["instanceName"])]
+        raw_target = frames._canonical(target)
+        self.review = frames.Review(ff.SRC, ff.RET, raw_target, manual_protocol=True)
+        self.review.inspect(frames._canonical(ff.first()))
+        self.request = ff.second(self.review.target_sha)
+        self.review.inspect(frames._canonical(self.request))
+        self.storage["target"]["targetInputSha256"] = self.review.target_sha
+        self.local.review = self.review
+        self.local.fixture.review = self.review
+        self.local.fixture.instance = {"instance": copy.deepcopy(target["instance"])}
+        self.local.fixture.snapshot["instanceSnapshot"].update(
+            supportCode="fixture/ami-example", tags=[{"key": "Project", "value": "SanQ"}],
+            fromBlueprintId="ubuntu_22_04", fromBundleId="small_3_0",
+            createdAt="2026-10-31T15:02:02.844000+00:00")
+        # Build the packet from the exact original AWS bytes. Wire snapshot
+        # contains only the established projection, not the extra AWS fields.
+        self.local.raw = frames._canonical(self.local.fixture.packet())
+        result = self.local.retain()
+        self.assertTrue(result["localDecisionDurable"])
+        wire = ef.reply(self.review)
+        wire["evidence"]["instanceSnapshot"]["createdAt"] = (
+            self.local.fixture.snapshot["instanceSnapshot"]["createdAt"])
+        raw = manual_reply(wire, self.local.raw, self.local.leaf.read_bytes())
+        result = self.vm_check(raw)
+        self.assertFalse(result["canExecute"])
+        claim = self.mac_check(raw)
+        transfer = self.transfer(raw)
+        encoded = frames._canonical(transfer)
+        self.review.inspect(encoded)
+        ack = offhost.retain_index(self.review, claim, encoded, self.local.directory,
+                                   operator_confirmed_off_host=True)
+        self.assertFalse(vm._snapshot_index_ack_value(ack, encoded)["canExecute"])
+        decision = frames._frame(self.local.leaf.read_bytes(), 16 * 1024)
+        for key, original in zip(("stsPayloadSha256", "instancePayloadSha256", "snapshotPayloadSha256"),
+                                 self.local.fixture.raw_aws()):
+            self.assertEqual(decision[key], sha(original))
+        self.assertEqual(self.review.target_sha, sha(raw_target))
+        self.assertNotIn("isAttached", self.review.target["instance"]["hardware"]["disks"][0])
+
     def test_default_vm_and_mac_old_mode_reject_manual_content(self):
         raw = self.approve()
         with self.assertRaises(ReleaseContractError):

@@ -1,6 +1,14 @@
 # Current 12-context dependency graph
 
-## 2026-12-07 — FI-MAC-1B9D3-A 本地实现（待审阅）
+## 2026-12-07 — FI-MAC-1B9D3-B2-R1 真实 AWS 字段受限兼容（本地待审）
+
+B2-R1 同 Runtime/Ops 内四现有模块修复，Mac metadata/evidence 复用既有 observer 纯 predicate，固定隔离加载次序不变；VM 内镜像 predicate 避免跨 root/Mac 边界，五 bootstrap/九 helper 与依赖基线不变。无新增第三方依赖、跨业务边或权限。CI 未运行。
+
+## 2026-12-07 — FI-MAC-1B9D3-B 现场准入准备（待审阅）
+
+PR #3097 / CI #7899 SUCCESS / dev@04cff183；D3-B 仅本地文档与现场计划审阅，未改变源码、依赖、所有权、VM 安装合同或门禁。用户已批准方案 B（G5 正式 plan/status 安装后、恢复营业前）；仅变更验收顺序，未变更运行合同、依赖或 owner。独立业务准入控制须现场确认。B2 真实 AWS 系统盘字段与现有校验冲突，窄兼容待独立授权；未改运行源码或依赖。
+
+## 2026-12-07 — FI-MAC-1B9D3-A 本地实现（历史记录，PR #3097 已合并）
 
 同一 Runtime/Ops owner 内新增 Mac-only adapter、固定 loader/模块实例及 attempt guard，复用 D2 peer/transport 和原只读 evidence。没有新增 VM owner/交付件、跨业务上下文依赖或平行事务；既有依赖图/基线不变。本地实现待 CI，非现场准入。
 
