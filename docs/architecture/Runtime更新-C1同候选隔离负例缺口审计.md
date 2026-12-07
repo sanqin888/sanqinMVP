@@ -1,5 +1,8 @@
 # Runtime更新 — C1同候选隔离负例缺口审计
 
+**2026-10-25 最新验收归档：READ_ONLY_BOOTSTRAP_PASS_SCOPED / ISOLATED_NEGATIVE_PASS_SCOPED / C1_OPEN。** 修复PR #2954经CI #7585成功合并dev `ecf8fc31`；[手动run40210744043](https://github.com/sanqin888/sanqinMVP/actions/runs/40210744043)在该准确head成功完成23项：2基线、2外层未启动拒绝、19 CLI RC2拒绝。原ZIP摘要及69成员/23结果/raw输出已离机核对并归档，`complete=true / flowInvoked=false / productionAuthorized=false`。见[验收记录](evidence/c1-jammy-negative-acceptance-2026-10-25.md)及其原始文本JSON。源码711197d2、三输入及CPython3.12.15对象未变；旧LOCAL/NOT_RUN/失败条目保留历史时点，以本续记为准。P10-E九文件只读切片完成限定验收；P10-F/R2/R3/R4真实效果组合与最终C1裁定仍OPEN，无新增生产操作。本批仅文档归档，未提交远端。
+
+
 **2026-10-25 隔离负例工具实施（本地）：IMPLEMENTED_LOCAL / TESTS_NOT_RUN / LAB_NOT_RUN / C1_OPEN。**审计PR #2951已由CI #7577（docs-only）合并ff95601f。本批新增仅托管Jammy/dev手动可运行的外部lab工具、固定输入fixture、23个真实CLI/外层验收case及5个离线边界测试，复用构建run40192632845的准确Python产物，源码/双输入仍绑定711197d2。一次性runner可写其自己的root/prefix，禁止生产运行；不改9候选源码、17 Bundle、业务或数据库，无owner/依赖图/架构基线变化。AST/YAML/shell/独立输入摘要静态核对通过，未运行项目测试或lab、未推送。
 
 **2026-10-25（America/Toronto）｜AUDIT_COMPLETE_LOCAL / LAB_NOT_RUN / C1_OPEN。**
@@ -80,3 +83,12 @@ workflow仅contents:read/actions:read，checkout不持久化token；按准确run
 fixture仅包含此前准确三份JSON的重放，不包含.env原文或业务数据；旧生产观察只是输入中一个保留摘要，不声称lab存在相同容器或持续维护。真实UID/根路径/进程观察未patch。现有细粒度FD/race/中断203测试复用；新增5个测试检查fixture独立pins、report不授予权限/不接受缺项和有界非链接读取。
 
 结果仅写/root/sanq-c1-negative-results，workflow总是尝试导出至artifact保留14天；失败不会产生完整通过。测试记录不自行授予生产或C1关闭权限。当前最高状态是本地实现及静态检查，23 case和5个新测试均NOT_RUN。后续先PR常规CI→dev合并，再手动隔离运行并核对所有raw stdout/stderr/exit及summary；本轮未执行任何新root/生产操作。
+
+
+## 7. 首次隔离运行失败与环境准备修复（2026-10-25）
+
+工具PR #2952已合并dev b9523cd3，最终CI #7579十项成功（Runtime871/Release45/精确解释器203）。首次手动run [40209172466](https://github.com/sanqin888/sanqinMVP/actions/runs/40209172466)在dev@6d855c9f执行，Python原材料下载及ZIP摘要、关键依赖包版本步骤通过；helper已越过内部tar/review/7库摘要检查，在解释器父目录检查抛出unsafe interpreter parent。旧错误未携带具体path/uid/gid/mode，不能从日志声称某个具体owner值；23 case均尚未开始，无summary/artifact，不能计为负例通过。
+
+本批为A类内部原子缺陷修复，仅外部lab helper及记录：在hosted/manual/dev/root/空目标guard与材料核验之后，用O_DIRECTORY|O_NOFOLLOW打开一次性runner的/opt，经同一FD非递归设置root:root/0755，再保留原祖先安全检查；已有/opt/sanq及python父目录异常仍拒绝，不自动修复。记录/opt前后元数据，后续祖先报错包含准确路径/owner/mode。RESULTS创建后立即保留PREPARING/0 cases记录，使case前失败也有可导出的诊断；它不是验收summary或通过凭据。不递归chown/chmod，不接触生产或现有候选路径。
+
+9候选源码、3输入pin、准确Python材料及23个断言不变；无依赖/迁移/公共边界变化。分支fix/c1-negative-runner-opt-20261025，本地静态审阅完成；未执行项目测试/修复后隔离run，未推送。最高状态FIX_IMPLEMENTED_LOCAL / LAB_FAILED_BEFORE_CASES / C1_OPEN。交付CI及dev合并后重新从dev手动启动工作流，无需重复Python构建或AWS安装。

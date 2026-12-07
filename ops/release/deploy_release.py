@@ -144,6 +144,29 @@ def write_state(phase: str, current: str, previous: str, *, reason: str) -> None
     }, indent=2) + "\n")
 
 
+
+def write_creation_pending(current: str, target: str) -> None:
+    """Internal new-path adapter: durable sole release-state intent before create."""
+    require_mutation_privilege()
+    current, target = require_sha(current), require_sha(target)
+    if current == target:
+        raise DeploymentBlocked("candidate is unchanged")
+    state = read_state()
+    if (state is None or state["phase"] not in ("active", "rolled-back")
+        or state["current"] != current or read_current_sha() != current):
+        raise DeploymentBlocked("release baseline differs before creation")
+    write_state("pending", current=target, previous=current, reason="candidate-create-start")
+    fd = os.open(ROOT, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW)
+    try:
+        os.fsync(fd)
+    finally:
+        os.close(fd)
+    observed = read_state()
+    if (observed is None or observed["phase"] != "pending" or observed["current"] != target
+        or observed["previous"] != current or observed["reason"] != "candidate-create-start"):
+        raise DeploymentBlocked("creation pending durability requires review")
+
+
 def run(
     args: list[str], *, target_sha: str | None = None,
     capture: bool = False, cwd: Path | None = None
@@ -314,17 +337,19 @@ def require_mutation_privilege() -> None:
         raise DeploymentBlocked("release mutation requires an explicitly authorized root operator")
 
 
-def check_running_images(current: str) -> None:
+def check_running_images(current: str, *, observe=None) -> None:
+    run_command = run if observe is None else observe.run
+    compose_command = compose if observe is None else observe.compose
     expected = {
         "api": f"ghcr.io/sanqin888/sanq-api:{current}",
         "ubereats-worker": f"ghcr.io/sanqin888/sanq-api:{current}",
         "web": f"ghcr.io/sanqin888/sanq-web:{current}",
     }
     for service, image in expected.items():
-        container_id = compose(current, "ps", "-q", service, capture=True)
+        container_id = compose_command(current, "ps", "-q", service, capture=True)
         if not container_id or len(container_id.splitlines()) != 1:
             raise DeploymentBlocked(f"exactly one running {service} container is required")
-        actual = run(
+        actual = run_command(
             ["docker", "inspect", "--format", "{{.Config.Image}}", container_id],
             capture=True,
         )
@@ -334,23 +359,25 @@ def check_running_images(current: str) -> None:
             )
 
 
-def check_live_storage(sha: str) -> None:
+def check_live_storage(sha: str, *, observe=None) -> None:
     """Verify actual container mounts, not just Compose source text.
 
     This is read-only. Never create a DB volume or silently accept a new one
     when the Compose working directory changes.
     """
-    run(["docker", "volume", "inspect", EXPECTED_DB_VOLUME], capture=True)
+    run_command = run if observe is None else observe.run
+    compose_command = compose if observe is None else observe.compose
+    run_command(["docker", "volume", "inspect", EXPECTED_DB_VOLUME], capture=True)
     expected = {
         "db": ("volume", "/var/lib/postgresql/data", EXPECTED_DB_VOLUME),
         "api": ("bind", "/app/uploads", str(UPLOADS_DIR)),
         "ubereats-worker": ("bind", "/app/uploads", str(UPLOADS_DIR)),
     }
     for service, (mount_type, destination, identity) in expected.items():
-        container = compose(sha, "ps", "-q", service, capture=True)
+        container = compose_command(sha, "ps", "-q", service, capture=True)
         if not container or len(container.splitlines()) != 1:
             raise DeploymentBlocked(f"cannot prove running {service} mount")
-        mounts = json.loads(run(
+        mounts = json.loads(run_command(
             ["docker", "inspect", "--format", "{{json .Mounts}}", container],
             capture=True,
         ))

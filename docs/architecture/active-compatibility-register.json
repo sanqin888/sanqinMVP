@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
   "baselineCommit": "1b18fb00",
-  "updatedAt": "2026-10-09",
+  "updatedAt": "2026-12-07",
   "requiredFields": [
     "compat_id",
     "old_owner",
@@ -14,6 +14,26 @@
     "deadline"
   ],
   "active": [
+    {
+      "compat_id": "runtime.legacy-startup-race-state.v1",
+      "status": "active_read_compatibility_pending_install",
+      "old_owner": "Runtime/Ops sole root-owned release state, operator-approved 2026-10-10 startup-race reconciliation",
+      "new_owner": "Same Runtime/Ops state authority; exact historical input accepted by existing installer and rollback review",
+      "dual_write_or_read": [
+        "Read only the exact active historical reason, current/previous full SHA and original UTC timestamp. No alternate state writer, normalization of persisted bytes, or completion authority for a new task.",
+        "Release-state timestamp consumers accept the existing writer's exact UTC +00:00 or Z form; plan/job/maintenance timestamps remain unchanged."
+      ],
+      "parity_metric": "Exact historical tuple passes both existing readers with unchanged original digest and all other environment/source/rollback bindings. Wrong identity, phase, timestamp, reason, digest, duplicate keys and unresolved states remain blocked; new-task completion keeps canonical reason.",
+      "rollback": "If compatibility is defective, stop installation or rollback preparation and retain original state; no manual reason rewrite, guard bypass or automatic replay.",
+      "exit_criteria": "Production first-install and a separately authorized normal release write the canonical new state, observe exact state/healthy application, and review retained historical snapshots/recovery material and supported consumers for remaining need; do not remove while supported recovery still requires historical input.",
+      "remove_pr": "Separately authorized contraction after historical compatibility exit evidence.",
+      "deadline": "After verified normal release and historical recovery support review; no forced removal.",
+      "evidence": [
+        "docs/architecture/c5-startup-readiness-race-2026-10-09.md",
+        "docs/runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md",
+        "ops/release/tests/test_legacy_release_state.py"
+      ]
+    },
     {
       "compat_id": "payments.sandbox-r2-recovery-to-pem.v1",
       "status": "active_sandbox_transitional",

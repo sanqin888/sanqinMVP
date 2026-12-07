@@ -1,5 +1,25 @@
 # Runtime 更新 — C1 最小可信执行基线对齐与候选准备
 
+> **2026-10-26 当前安排：PAUSED_NOT_CANCELLED / C1_OPEN。**C1 来源、输入固定、受保护加载研究及自建 CPython 3.12.15/完整依赖证明先暂停，全部源码、输入、交付与限域证据保留，不取消、不删除、不改为 CLOSED/PASS。按[最小更新执行器与暂停恢复计划](Runtime最小更新执行器与暂停恢复计划.md)，先使 MacBook/SSH 可以正常更新生产代码，之后重核最新源码/平台和已有证据再继续 C1；现有解释器不卸载，既有 CI 不禁用。本文后续历史“下一步”和正式候选闭包不作为当前最小执行器前置，原 guard/授权边界仍有效。
+
+**2026-10-25 F4-A本地实施：IMPLEMENTED_LOCAL / TESTS_NOT_RUN / INERT_PREPARATION_ONLY / C1_OPEN。** F4文档PR #2959经CI #7595（docs-only）合并daaf98cf；按用户授权新增固定root私有父目录、dir_fd/O_EXCL静态目标create-only准备库及20项聚焦测试，保存17+原Manifest/原Archive、文件与全部目录fsync/FD读回及失败残片。只生成被动内容证据，不能resume/消费事务或安装，动态配置不复制；namespace/当前安装/维护/Flow与执行权限false。见[F4-A实现](Runtime更新-C1-P10-F4A-FD安全非活跃准备.md)。本批未调用源码或创建真实目录，R2/九源/v1/17 Bundle不变，无依赖图/owner/基线/迁移变化；仅静态审阅，20项测试未运行，未推送。
+
+
+**2026-10-25 P10-F4边界审计（本地）：BOUNDARY_AUDIT_COMPLETE_LOCAL / IMPLEMENTATION_NOT_STARTED / C1_OPEN。** F3 PR #2958最终CI #7593成功（Runtime900/Release45/准确3.12.15回归232），已合并64245335。下一步已核对既有prepare的路径写入/目录fsync缺口与R2 CAS职责，形成[事务准入及非活跃准备边界](Runtime更新-C1-P10-F4事务准入与非活跃准备边界.md)：建议先FD安全create-only准备，静态目标材料与冻结后的动态状态分开；ledger后续结合R2身份，不冒充维护CAS或新增第二套epoch。拟议固定目录未创建，未实施新写入或schema；无源码/依赖图/owner/基线/17 Bundle/依赖/迁移/生产变化。本批未运行项目测试/新CI，未推送。
+
+
+**2026-10-25 P10-F3本地实施：IMPLEMENTED_LOCAL / TESTS_NOT_RUN / FIXED_PATH_REVIEW_ONLY / C1_OPEN。** F2 PR #2957已由最终CI #7591成功（Runtime890/Release45/精确3.12.15回归222）合并63d44cb4，无需修复。本批新增固定/opt/sanq/runtime只读wrapper，复用既有祖先FD规则，持有路径scope内调用F2并退出复核；只新增点时绑定元数据，Host/namespace/维护/事务/Flow/权限仍未认证或false/BLOCKED。10项新测试已编写未运行，见[F3实现](Runtime更新-C1-P10-F3固定Runtime路径只读锚点.md)。无R2实现、原九源/v1/17 Bundle、依赖/数据库/生产变化；静态审阅，未推送。
+
+
+**2026-10-25 P10-F2本地实施：IMPLEMENTED_LOCAL / TESTS_NOT_RUN / READONLY_REVIEW_ONLY / C1_OPEN。** P10-F1 PR #2956最终head4004fdb6经CI #7589（docs-only）合并9e0f4e87。本批新增外置只读review库及19项聚焦测试，复用目标newest发布校验，借入目录FD核对实际17+Manifest/三保留文件，按当前准确Git SHA源码+发布元数据认证旧摘要身份，不要求旧Archive bytes；保持所有安装/维护/事务权限false。FD不自证固定生产路径、容器/挂载未实测，故不作为正式VERIFY_SOURCE completion。见[F2实现与证据限制](Runtime更新-C1-P10-F2来源与安装只读准入.md)。原九源/输入/17 Bundle及R2实现不变，无依赖或数据库迁移；AST/差异静态审阅，未执行项目测试/真实现场核查，未推送。
+
+
+**2026-10-25 P10-F1 装配就绪审计（本地）：READINESS_AUDIT_COMPLETE_LOCAL / P10-F_OPEN / C1_OPEN。** 验收归档PR #2955/CI #7587十项成功已合并dev `7c368ca5`。本批核对11阶段+abort真实接线：bootstrap固定9源/只读、loader仅加载三个核心模块；新增adapter须另固集合和导入边界，保持同组StepCompletion类型。prepare默认newest发布策略与固定历史目标存在适用差异，不能静默换目标或放宽校验；核心Lock也不代表持久化准入。已整理[R2交接面及R3/R4开放项与切片](Runtime更新-C1-P10-F完整候选装配就绪审计.md)，R2由另一对话负责。下一块限定来源/当前安装只读准入，尚未编写新代码或接入效果；准确CPython3.12.15及原九源/输入、17 Bundle不变。无依赖图/owner/基线/兼容/数据库变化，无新运行或生产证据；未提交远端。
+
+
+**2026-10-25 最新验收归档：READ_ONLY_BOOTSTRAP_PASS_SCOPED / ISOLATED_NEGATIVE_PASS_SCOPED / C1_OPEN。** 修复PR #2954经CI #7585成功合并dev `ecf8fc31`；[手动run40210744043](https://github.com/sanqin888/sanqinMVP/actions/runs/40210744043)在该准确head成功完成23项：2基线、2外层未启动拒绝、19 CLI RC2拒绝。原ZIP摘要及69成员/23结果/raw输出已离机核对并归档，`complete=true / flowInvoked=false / productionAuthorized=false`。见[验收记录](evidence/c1-jammy-negative-acceptance-2026-10-25.md)及其原始文本JSON。源码711197d2、三输入及CPython3.12.15对象未变；旧LOCAL/NOT_RUN/失败条目保留历史时点，以本续记为准。P10-E九文件只读切片完成限定验收；P10-F/R2/R3/R4真实效果组合与最终C1裁定仍OPEN，无新增生产操作。本批仅文档归档，未提交远端。
+
+
 **2026-10-25 隔离负例工具实施（本地）：IMPLEMENTED_LOCAL / TESTS_NOT_RUN / LAB_NOT_RUN / C1_OPEN。**审计PR #2951已由CI #7577（docs-only）合并ff95601f。本批新增仅托管Jammy/dev手动可运行的外部lab工具、固定输入fixture、23个真实CLI/外层验收case及5个离线边界测试，复用构建run40192632845的准确Python产物，源码/双输入仍绑定711197d2。一次性runner可写其自己的root/prefix，禁止生产运行；不改9候选源码、17 Bundle、业务或数据库，无owner/依赖图/架构基线变化。AST/YAML/shell/独立输入摘要静态核对通过，未运行项目测试或lab、未推送。
 
 **2026-10-25 同候选负例缺口审计（本地）：**前批PR #2950完整7文件已由最终CI #7575（docs-only）合并3b0d6cf5。已静态核对准确711197d2的8测试文件/203方法，含32个bootstrap方法；fixture模拟进程、根和owner，不替代真实Jammy CLI负例。已复用现有覆盖并限定预启动信任/进程/输入/支持源码/成员/权限/链接对象的最小隔离验收家族，建议下一批实现一次性Jammy负例harness及手动工作流；未编写harness、未执行lab或生产负例。无依赖图/owner/基线、9源码、17 Bundle或数据库变化。详见 [隔离负例审计](Runtime更新-C1同候选隔离负例缺口审计.md)。AUDIT_COMPLETE_LOCAL / LAB_NOT_RUN / C1_OPEN。
@@ -64,8 +84,8 @@
 | 项 | 组件/输入及当前定位 | 候选准备的实际缺口 |
 | --- | --- | --- |
 | I01 正常流程核心 | `ops/runtime/normal_runtime_update.py`：`NormalUpdateFlow.run`，`UpdateCapabilities` 仅定义能力接口 | 保留同一核心，登记最终接线组件和阶段；不能另造仅认证时使用的假执行器 |
-| I02 启动入口 | PREP-03～09 已合并；只读bootstrap及32项测试已由最终CI #7553通过；PREP-10固定9文件源码清单/包，Git blob与最终已测head一致 | 操作器源码材料已固定；待初始bootstrap/批准pins的启动前可信来源、实际交付及同平台必要验证；完整执行与真实能力接线仍OPEN |
-| I03 真实平台 | Jammy22.04.5/x86_64 metadata已收到；3.12.15 final及版本专属解释器路径已写入本地源码 | **PROFILE_IMPLEMENTED_LOCAL / CI_NOT_RUN / PROVENANCE_AND_INSTALL_OPEN**；精确版本CI步骤已编写，新九源为未提交审阅材料；实际解释器产物/来源、受保护安装、批准输入及Jammy同候选验收仍OPEN |
+| I02 启动入口 | 准确711197d2九源、CPython3.12.15及三批准输入已固定/交付；AWS正例与隔离23项已验收 | **READ_ONLY_ACCEPTANCE_COMPLETE_SCOPED**；真实Flow/effects装配仍OPEN，证据见页首 |
+| I03 真实平台 | AWS Jammy22.04.5/x86_64；Python3.12.15准确prefix完成smoke/8368成员，7关键库字节匹配；隔离runner同解释器对象完成23项 | **PYTHON_INSTALLED_VERIFIED_SCOPED / ISOLATED_NEGATIVE_PASS_SCOPED**；平台范围和有限TCB按验收记录，不扩张全闭包 |
 | I04 关键运行依赖 | 核心使用标准库；旧静态线索含 libm/libz/libexpat/libc；若实际选用 CAS/TLS，还涉及 sqlite3/SSL 及其真实后端 | 按最终组件识别会影响安全/稳定的执行依赖及来源；已有准确成员可复用，新增或变更对象补来源，风险对象才专项追踪；本表不是完整依赖认证 |
 | I05 目标发布物 | `build_bundle.py` 的固定 17 成员 + 生成的 `runtime-release.json`；`runtime_trust.py` / release proof 规则已有 | 待选准确 main 发布 SHA、原 Archive digest/原字节、配对镜像 digest 和同 publish run proof；目标 Runtime、应用 SHA 与操作器源码版本分别登记 |
 | I06 非活跃准备 | `prepare_runtime_update.py` / `stage_bundle.py` 可审阅复用；前者仍 `readyToInstall=false` | 逐项确认进入正式入口的准备实现、私有路径/权限及失败结果；不能把准备成功当成 activation |
@@ -74,7 +94,7 @@
 | I09 快照能力 | `create_and_verify_snapshot` 目前是 Protocol，未有正常流程的真实 AWS adapter | R3 准备准确执行位置、最小权限与实现/输入清单；C1 审查执行来源，AWS 对象/恢复点真实性归 R3 |
 | I10 正式交接 | `handoff` 无正常流程的真实接线；`offline_root_private_installer.py` 仍是受限合成 fixture | R4 准备真实安装/交接候选和路径/权限/持久化方式，保留实验 guard，禁止直接把 lab 限制移除当实现 |
 | I11 复验与退出 | `verify_installed`、`restore_original_policies`、`verify_restored`、`release_business` 目前无真实能力实现 | 登记最终核验工具、原策略记录和最后业务放行边界；未知/中断保持维护，其效果验收随 R2/R4/R5 |
-| I12 安装位置与输入保护 | PREP-09 将固定 sourceRoot 与 `/root/sanq-runtime-operator/normal-update-approvals/<txid>` 三文件的 FD/祖先/权限/集合/退出复检接入只读 bootstrap；VB-04D1 的 Guard 路径另属 R2 | 没有创建真实目录/控制文件或安装任何组件；外部批准 pins/源码的可信交付和实际 owner/mode/祖先、关键效果输入仍待同候选验收，读回自洽不认证来源 |
+| I12 安装位置与输入保护 | AWS九源root0700/0400、三批准输入root0700/0400已交付并完成只读正例；隔离副本权限/链接/集合异常实际拒绝 | **READ_ONLY_INPUT_AND_PATH_PASS_SCOPED**；关键效果输入、持续冻结/保护及真实效果组件待完整候选 |
 
 **外置对象也必须登记。** 固定 17 Bundle 不含正常更新操作器、Boot Guard 或离机 CAS；不能把它们算作未获批准的第 18 成员，也不能因其在 Bundle 外便省略来源、安装权限和完整性。是否最终选用某离线模块，由真实候选装配决定；不要求把全部实验文件打进生产。
 
@@ -93,9 +113,9 @@
 | 工作 | 本批状态 | 完成条件/依赖 |
 | --- | --- | --- |
 | 基线对齐与已有证据盘点 | COMPLETE_LOCAL | R0 和 R1/S1/SYN 的现行适用范围统一；本包完成现有代码与证据复用登记 |
-| 正式候选准备 | READ_ONLY BOOTSTRAP SOURCE_CI_VERIFIED / SOURCE PACKAGE LOCAL / EFFECTS OPEN | PREP-03～09已交付；PREP-10九文件清单/包和验收顺序本地完成，实际可信交付与同平台验证仍待完成；完整效果接线随R2/R3/R4，不为未存在对象编造hash |
-| 候选平台与来源绑定 | PYTHON3.12.15 PROFILE_IMPLEMENTED_LOCAL / PROVENANCE OPEN | 绝对路径已配置；须固定实际构建产物、关键来源/依赖和启动前保护，并完成CI与Jammy必要验证；匹配的旧证据按准确对象复用 |
-| 同候选必要验证与 C1 裁定 | OPEN / NOT RUN | 正式候选可执行后，按精确授权进行受控验证和内部独立核对；不得转用无关演示、早期合成成功或不同平台局部结果 |
+| 正式候选准备 | READ_ONLY_ACCEPTANCE_COMPLETE_SCOPED / P10-F1_AUDITED_LOCAL / EFFECTS OPEN | 九源只读验收已归档；P10-F阶段/组件映射及就绪差异已审，真实能力装配和完整候选固定未完成，见P10-F1审计 |
+| 候选平台与来源绑定 | PYTHON_INSTALLED_VERIFIED_SCOPED | 已固定准确Python材料、关键7库、受保护路径/输入及同候选结果；新增效果对象仍需来源和安装保护 |
+| 同候选必要验证与 C1 裁定 | READ_ONLY_SCOPED_PASS / FINAL_C1_OPEN | 九文件入口限定验收完成，完整组合候选尚未形成，禁止推断生产放行或C1整体关闭 |
 
 源码准备与 R2 主线可并行，**不要求 R1/C1 先 CLOSED 才允许准备 R2/R3/R4 源码**；执行维护、快照、安装仍分别遵循其精确门禁。C1 最终关闭跟随正式执行候选完成，避免“C1 等执行器、执行器等 C1”的循环。
 

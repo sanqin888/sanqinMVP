@@ -48,6 +48,28 @@ def require_sha(value: str) -> str:
     return value
 
 
+def resolved_state_reason_matches(state: dict[str, Any]) -> bool:
+    """Recognize a resolved input, never attest completion of a new task.
+
+    The one historical reconciliation is documented in
+    docs/architecture/c5-startup-readiness-race-2026-10-09.md and its exact
+    state fields were observed on 2026-12-07. Do not generalize its reason
+    to other releases or change the original persisted bytes.
+    """
+    if state["phase"] == "rolled-back":
+        return state["reason"] == "rollback-verified"
+    if state["phase"] != "active":
+        return False
+    if state["reason"] == "readiness-verified":
+        return True
+    return (
+        state["reason"] == "readiness-verified-after-startup-race"
+        and state["current"] == "ff5be8d5f3fefe2b30861fe59c1b859e110ce3b8"
+        and state["previous"] == "a84b72007e6b4e82c981101e56c897355757c0ff"
+        and state["updatedAt"] == "2026-10-10T02:13:24.806537+00:00"
+    )
+
+
 def require_positive_int(value: Any, name: str) -> int:
     if isinstance(value, bool) or not isinstance(value, int) or value <= 0:
         raise ReleaseContractError(f"{name} must be a positive integer")
@@ -227,6 +249,86 @@ def sealed_release_for_sha(source_sha: str, fetch=github_json) -> dict[str, Any]
             for name, digest in zip(("sanq-api", "sanq-web"), match.groups())
         },
     }
+
+
+def _verify_lineage(base: str, head: str, fetch) -> None:
+    comparison = fetch(f"/repos/{REPOSITORY}/compare/{base}...{head}")
+    if (not isinstance(comparison, dict)
+        or comparison.get("status") not in ("ahead", "identical")
+        or type(comparison.get("behind_by")) is not int
+        or comparison["behind_by"] != 0
+        or not isinstance(comparison.get("base_commit"), dict)
+        or comparison["base_commit"].get("sha") != base
+        or not isinstance(comparison.get("merge_base_commit"), dict)
+        or comparison["merge_base_commit"].get("sha") != base):
+        raise ReleaseContractError("exact candidate is not on the required main lineage")
+    if head != "main" and comparison["status"] != (
+        "identical" if base == head else "ahead"
+    ):
+        raise ReleaseContractError("candidate is not a forward release")
+
+
+def verify_exact_candidate(current_sha: str, target_sha: str, fetch=github_json) -> dict[str, Any]:
+    """Read-only exact candidate checks; never discover or substitute latest.
+
+    The paired seal is the existing trusted-workflow boundary. Run metadata and
+    main ancestry are additional checks, not an independent artifact signature.
+    No compare files/commit-count budget is used to infer runtime compatibility.
+    """
+    current_sha, target_sha = require_sha(current_sha), require_sha(target_sha)
+    candidate = sealed_release_for_sha(target_sha, fetch)
+
+    _verify_lineage(target_sha, "main", fetch)
+    _verify_lineage(current_sha, target_sha, fetch)
+    publish_id = int(candidate["publicationUrl"].rsplit("/", 1)[1])
+    publication = fetch(f"/repos/{REPOSITORY}/actions/runs/{publish_id}")
+    if (not isinstance(publication, dict)
+        or type(publication.get("id")) is not int or publication["id"] != publish_id
+        or publication.get("path") != ".github/workflows/publish-images.yml"
+        or publication.get("event") != "workflow_run"
+        or publication.get("head_branch") != "main"
+        or publication.get("status") != "completed"
+        or publication.get("conclusion") != "success"
+        or not isinstance(publication.get("repository"), dict)
+        or publication["repository"].get("full_name") != REPOSITORY):
+        raise ReleaseContractError("exact publication run is not successful and trusted")
+    data = fetch(
+        f"/repos/{REPOSITORY}/actions/workflows/ci.yml/runs"
+        f"?event=push&head_sha={target_sha}&per_page=100"
+    )
+    if not isinstance(data, dict) or not isinstance(data.get("workflow_runs"), list):
+        raise ReleaseContractError("exact main CI evidence missing")
+    runs = [
+        run for run in data["workflow_runs"]
+        if isinstance(run, dict) and run.get("head_sha") == target_sha
+        and run.get("head_branch") == "main" and run.get("event") == "push"
+        and run.get("path") == ".github/workflows/ci.yml"
+    ]
+    if not runs:
+        raise ReleaseContractError("exact main CI run missing")
+    for run in runs:
+        require_positive_int(run.get("id"), "CI run ID")
+    if len({run["id"] for run in runs}) != len(runs):
+        raise ReleaseContractError("duplicate exact main CI run identity")
+    latest = max(runs, key=lambda run: run["id"])
+    if (latest.get("status") != "completed" or latest.get("conclusion") != "success"
+        or not isinstance(latest.get("repository"), dict)
+        or latest["repository"].get("full_name") != REPOSITORY):
+        raise ReleaseContractError("latest exact main CI is not successful")
+    return {**candidate, "ciRunId": latest["id"]}
+
+
+def verify_exact_rollback(current_sha: str, previous_sha: str, fetch=github_json) -> dict[str, Any]:
+    """Authenticate the exact historical target, not its database compatibility."""
+    current_sha, previous_sha = require_sha(current_sha), require_sha(previous_sha)
+    if current_sha == previous_sha:
+        raise ReleaseContractError("rollback target equals current release")
+    # Reuse all exact target seal/CI/publication checks. Current app health or
+    # a newer failed current CI run is not historical-target authentication.
+    candidate = verify_exact_candidate(previous_sha, previous_sha, fetch)
+    _verify_lineage(current_sha, "main", fetch)
+    _verify_lineage(previous_sha, current_sha, fetch)
+    return candidate
 
 
 def discover_release(fetch=github_json, *, max_commits: int = 20) -> dict[str, Any]:
