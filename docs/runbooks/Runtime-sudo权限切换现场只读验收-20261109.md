@@ -1,5 +1,9 @@
 # Runtime sudo 权限切换：现场只读验收包（2026-11-09）
 
+## 2026-12-08 · B1-S4-1/S4-2 生产候选已封存，未切换
+
+**PREPARATION_CLOSED / ACTIVATION_NOT_AUTHORIZED / PRODUCTION_NO-GO。** 生产 cloud-init 25.2 实际源码与完整块包含判断一致，实际 ubuntu 密码 su 与双 SSH 源策略、Mac pin 一致。当前 broad NOPASSWD 来源及本地默认配置已明确；操作者保存 11 原件/12候选于 root 私有 `/root/sanq-s4-2-cf8spyjt`，manifest SHA256 `21411987668bedbc6b14720e8eb4b5be0422ddc95145131d6bc494759d2a73cf`。候选保留官方标头/完整规则块，实际摘要 d839670689b90c5cfd36309339b1ba4067d25cff8592d983314a0daf712d5252，纠正下文“单行候选”历史表述与实际生产字节不符的问题；不使用旧包替代当前封存。方案 B 摘要 3617cb7d07f492bd88fea70238da79fc4c184fb62918df1c1dccee7d4bccf6de。完整 strict visudo、cloud-init 本地合并、11 原件与活动配置匹配均通过；无生效写入。维护窗口先重验原件和救援通道，按用户要求在权限/组件修改前创建并核新手动快照、另批实际切换；不重复实验重初始化，不改 SSH/备份/组，切换后自然备份单独验收。详见 [0H 完整现场回执及下一步](Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-11-22 · G3 后续静态根因与候选更新（本地待审）
 
 [G3 收口方案](Runtime-G3-cloud-init与Lightsail幂等性收口-20261122.md) 已定位 cloud-init 25.2 对**含注释的完整 sudo 规则块**进行包含判断；之前只含一条密码规则的候选会在重新初始化时新增第二条。以下 2026-11-14 的单行候选 SHA `d8396706…` 仅保留为历史证据，**不得直接当作新的幂等候选部署**。Lightsail user-data 的 `TrustedUserCAKeys` 追加属于另一所有者；未经明确风险接受或平台配置变更审批，G3 不能关闭。仅新建本地离线模型测试与说明文档，未进行新的 AWS/生产操作；正式切换仍 **NO-GO**。

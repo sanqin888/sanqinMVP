@@ -1,5 +1,9 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-08 — FI-MAC-1B9D3-B1-S3 / S4-1 / S4-2 准备关闭，等待维护窗口
+
+**B1_S1_MAIN_SEALED / B1_S3_CLOSED / B1_S4_1_READONLY_AUDIT_CLOSED_RECOVERY_GATE_DEFERRED / B1_S4_2_PREPARATION_CLOSED / WAITING_MAINTENANCE_WINDOW / BROAD_SUDO_BLOCKED / PRODUCTION_NO-GO。** 原 main CI #7908 (47902390417)、publish #14 (47909981685) SUCCESS；S=38d09fa2，操作者 Mac CA 修复后 pack/verify/plan 全通过，Kit SHA256 `870f2d486b0a2e2c9b33b6a3100d64d82deac52659a210124714c132e0a968c0`；生产实际 cloud-init 25.2、密码 su、双 SSH 来源策略及 pin 通过观察，11 原件/12候选、完整语法及配置合并通过，root 私有目录 `/root/sanq-s4-2-cf8spyjt` 的 manifest SHA256 `21411987668bedbc6b14720e8eb4b5be0422ddc95145131d6bc494759d2a73cf`。活动配置未变。用户要求非营业窗口内、生产权限/组件修改前手动新快照；快照详情/恢复路径及 S4-3/S4-4/S4-5、S5/D3-C 均未授权执行。新对话先读 [最新 0H 现场回执及维护窗口交接](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0h-2026-12-08--正式材料验收权限候选封存及维护窗口交接)，重建管理会话及 recheck，快照门禁通过后另批切换；正式首装快照与后置 G5 保持独立。仅文档，不改源码、不自行晋级 main 或进行生产/AWS 操作。
+
 ## 2026-12-07 — FI-MAC-1B9D3-B1 发布回执及 B1-S3 材料清单（本地审阅）
 
 **B1_R1_SOURCE_CI_VERIFIED / MAIN_PUSH_CI_IN_PROGRESS / FINAL_MAIN_SOURCE_NOT_SEALED / B1_S3_PREPARATION_ONLY / PRODUCTION_NO-GO。** 用户已合并 #3099；main 同步进 dev@5c944cc5（CI #7906/#7907 成功），再由用户合并 #3100 至 main@38d09fa2（19:29:37Z）；初次无 Actions run 或双 seal，原因未确认；远端交付前复查原 SHA 的 push CI #7908（47902390417）已运行，尚未封存。用户截图显示 ci 启用、全局 Actions 允许、dev 无新增差异。仅本地补齐实际发布证据及 S3 旧/新归档、五 bootstrap、32成员 kit、17成员差异、retention/权限及 G5 准备清单；经授权正常 dev PR 交付；无需为重触发再晋级 main，原 #7908 仍按全量 CI 核验；不改工作流/触发权限/生产。详见 [B1-R1 发布回执与 S3](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。

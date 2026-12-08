@@ -1,6 +1,47 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态：D3A_SOURCE_CI_VERIFIED / D3B0_MAC_LOCAL_PREFLIGHT_PASS / G5_POST_INSTALL_PRE_OPERATION_APPROVED / B2_R1_SOURCE_CI_VERIFIED / B2_S1_CAPACITY_TIMING_CLOSED / INDEPENDENT_READBACK_OBSERVED_PASS / MAC_TRANSFER_CHECKSUM_OBSERVED_PASS / LEAST_PRIVILEGE_CREATE_NOT_TESTED / B1_S1_RELEASE_BASELINE_AUDITED / FINAL_MAIN_SOURCE_NOT_SEALED / B1_S2_HOST_RUNTIME_OBSERVED_PASS / BROAD_SUDO_BLOCKED / HISTORICAL_ARCHIVE_AVAILABLE_NOT_VERIFIED / B1_R1_SOURCE_CI_VERIFIED / MAIN_PUSH_CI_IN_PROGRESS / B1_S3_PREPARATION_ONLY / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** PR #3097 CI #7899 已合并；D3-B0 Mac 真机本地预检有操作者成功回执，B1/B2 权限、真实快照与 G5 尚未验收。当前状态以 0G 为准。
+> **当前状态（2026-12-08）：B1_S1_MAIN_SEALED / B1_S2_HOST_OBSERVED / B1_R1_SOURCE_CI_VERIFIED / B1_S3_CLOSED / B1_S4_1_READONLY_AUDIT_CLOSED_RECOVERY_GATE_DEFERRED / B1_S4_2_PREPARATION_CLOSED / BROAD_SUDO_BLOCKED / WAITING_MAINTENANCE_WINDOW / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** 以下 0H 优先于 0G 历史时点。B0、B2-S1 容量计时保持原限定关闭；B2 最小权限创建、生产实际快照及 G5 仍 OPEN。
+
+## 0H. 2026-12-08 — 正式材料验收、权限候选封存及维护窗口交接
+
+### B1-S1/S3：正式 main 封存和 Mac 材料准备 CLOSED
+
+- 用户晋级的精确 S：`38d09fa2f072a1cf4087e6bc312f05a9bcdfb422`，main push [CI #7908](https://github.com/sanqin888/sanqinMVP/actions/runs/47902390417) SUCCESS，随后 [publish-images #14](https://github.com/sanqin888/sanqinMVP/actions/runs/47909981685) SUCCESS（2026-12-07 20:24Z）；迟到 CI 的原因未确认，不再重新晋级。Runtime seal SHA256 `83326d6fea5c7d12d0290da99124eedc71c2a90f48abc28c45e156f90a49610f`，配对镜像 seal API `sha256:d3bd89267a2c22547f623445d357498bc1123ab9ccd2968b5312b00b86fbd3ae` / Web `sha256:63ba699e4bb7d140b6a638857d30466e481792eb6ee35d0922ef4f08543bb9bc`。现役 Runtime source OLD `a84b72007e6b4e82c981101e56c897355757c0ff`，不等于现役应用 `ff5be8d5f3fefe2b30861fe59c1b859e110ce3b8`；OLD CI #7085 (37801373887)、publish #9 (37801753900)。
+- 操作者 Mac 私有目录 `~/sanq-fi-38d09fa2.RhenrL` 0700；Python 3.14.10；两份 Runtime ZIP、两份 proof ZIP、两份内层 tar.gz 最终六项 shasum OK（proof 初次顺序错误，交换前副本保留）；从准确 Git commit 独立导出的五 bootstrap 摘要全部 OK。原件及候选不要删除、重新打包或从 kit 反向提取充当可信 bootstrap。首次 PACK 通用 BLOCKED，经只读诊断定位 TLS issuer verification code 20；python.org CA 配置后 113 CA、CERT_REQUIRED、hostname verification true、GitHub HTTPS 200，正式 PACK/VERIFY/PLAN 成功。未关闭 TLS、未改源码；临时只读 PAT 不保存到文档或 VM，后续如过期需经批准使用同最小权限凭据。
+- 2026-12-08 13:30 EST 操作者回执：`pack=INERT_MATERIALS_WRITTEN`、`verify.sourceAuthenticated=true`、`plan=ARTIFACTS_REVIEWED`；original/latest CI 均 47902390417、publish 47909981685；17 runtime、9 helper、1 bootstrap、3 dropin（连 archive/record 共32 kit成员）。仅 `ops/release/deploy_release.py`、`ops/release/release_contract.py` 改变，requiresAdditionalPlatformReview=[]。installedBaselineObserved=false、requiresHostRecheck=true、readyToInstall=false、canExecute=false、authorizedToMutateProduction=false。
+- Mac Kit `sanq-install-kit-38d09fa2f072a1cf4087e6bc312f05a9bcdfb422.tar.gz`，226K、0600，PACK/VERIFY/PLAN/独立 shasum 同一 SHA256 `870f2d486b0a2e2c9b33b6a3100d64d82deac52659a210124714c132e0a968c0`。OLD tar.gz SHA256 `8bd4d6c3d6ad1a942841c8cd7c81d47067c70f553bc4f445120ed60fe3323c84`；OLD/target canonical manifest SHA256 分别 `4d71bf77bbe7452716f31d67c74a8742bf370875724ab79d7c7e5813a28ab67a`、`473f1cecbf690cd6db23c50f79aa43926c0d46f61d1106efdb56ba438e499a21`（canonical 非现场原文件 SHA）。本轮为操作者本地回执，不是 MCP 独立读取 Mac Kit 或生产已安装证明。
+
+五个独立 bootstrap 已核验的原始字节 SHA256（相对于 Mac `bootstrap/`，窗口重验用）：
+
+| 固定文件 | SHA256 |
+| --- | --- |
+| ops/release/install_minimal_executor.py | `0fd5a0cc27bf2ae96f3e35ae93d62dcd606d27d006ef9a94dc048b5c350d6d9e` |
+| ops/release/release_contract.py | `4e8c12a1a2d6ff998a74ad39a200b3263b8ad2d377397448b1416b8e629a424c` |
+| ops/runtime/build_bundle.py | `5fc9a6dacc4ee86ca4a7d87c58df8dffb333427d90d5050e95dd4d7d65767223` |
+| ops/runtime/versioned_release_contract.py | `988f2c4c1c158a25dadc53db1a0936f04b0e85bcaf1781c06141b9a68fea3637` |
+| ops/runtime/runtime_trust.py | `1ce6c7a04dc16b2bf284601ca632359f4dc2fe9765f378fbf594c40400435c30` |
+
+### B1-S4-1：生产现场审计完成，恢复门禁延后
+
+- MCP 2026-12-08 18:48Z：四容器 healthy、Docker/tunnel active、34GiB 可用磁盘；应用仍 ff5be8d5。操作者生产 `sanq-web` / instance ID `i-01a57a5d28c9574cf`，Ubuntu22.04.5、cloud-init 25.2-0ubuntu1~22.04.1、sudo 1.9.9-1ubuntu2.7、OpenSSH 8.9p1；cloud-init done/DataSourceEc2Local。实际 `Distro.write_sudo_rules` 与完整注释规则块包含判断一致；本地合并默认 ubuntu/lock_passwd=true/sudo=[ALL=(ALL) NOPASSWD:ALL]，方案 B 尚缺席。merged_cfg 查询无 system_info；改用实际 util.read_conf_with_confd 取本地配置，不声称 datasource/user-data 全面验证。
+- broad grant 唯一已观察来源为 `/etc/sudoers.d/90-cloud-init-users`；保留主 %sudo 管理员与现有 sanq-backup 精确例外。ubuntu P、实际 su 密码挑战返回1000；仍属 docker/lxd，不是低权用户。Mac 与浏览器 SSH 实际来源策略一致（公钥 yes、密码与 keyboard-interactive no、原 CA 路径）；sshd -t PASS，原 CA 指纹与 G3 一致。Mac 固定 known_hosts 与浏览器 root 取证 ED25519 指纹一致 `SHA256:nA41OgQZq4HDT2MOHjZ9maTa7KJHp7quge4mH2TftSI`。不修改 pin、SSH、CA、组、cloud-init 包或平台脚本。浏览器 root UID0 已观察；会话可关闭，窗口重建；不是断网后独立 root 控制面。
+- 12-08 08:30:53Z backup service Result=success/0，下一次 12-09 08:30Z。安装/retention/maintenance 目录仍缺席。快照列表有历史手动及每日自动快照；用户明确选择在非营业维护窗口、任何活动权限/组件写入之前创建新手动整机快照。快照详情/准确来源/available/系统盘/独立救援路径重核延期至窗口，不计 PASS；现役完整恢复未实演。该恢复点不同于正式首装冻结后的协议快照，不能替代后者。
+
+### B1-S4-2：惰性候选及原位回退包 CLOSED（已落盘、未激活）
+
+- 操作者明确开始材料准备；仅写入生产 root 私有目录 `/root/sanq-s4-2-cf8spyjt` (0700)。保存 11 原件（主 sudoers、90-cloud-init-users、README、sanq-backup、sshd_config、60-cloudimg-settings.conf、Lightsail CA 公钥、cloud.cfg、05_logging.cfg、90_dpkg.cfg、cloud.cfg.d/README），12 候选，恰好替换一份、增加一份。活动配置11/11 字节、大小、mode、uid/gid 与原件一致，未写生效目录。候选 90-cloud-init-users 保留原官方标头、空行和完整 `# User rules for ubuntu` 块，仅把 `ubuntu ALL=(ALL) NOPASSWD:ALL` 换为 `ubuntu ALL=(ALL:ALL) ALL`，root:root0440，SHA256 `d839670689b90c5cfd36309339b1ba4067d25cff8592d983314a0daf712d5252`；原件 `ce77628b58ced2e80b4edeea9d4654bd4609669fa77c49f39ac7582852c3dd96`。历史文档曾将 d839…称为单行候选，本次实际完整块字节与摘要复核通过，不使用历史描述代替现场证据。
+- 新增候选 `etc/cloud/cloud.cfg.d/99-sanq-sudo-password.cfg` root:root0644，沿用实机方案 B（#cloud-config、system_info.default_user: name=ubuntu、lock_passwd=false、sudo: ["ALL=(ALL:ALL) ALL"]），SHA256 `3617cb7d07f492bd88fea70238da79fc4c184fb62918df1c1dccee7d4bccf6de`；单文件 visudo 与完整私有 include 策略 strict parse PASS，活动 visudo PASS；cloud-init 本地合并仅预期字段变化，原配置不变。
+- 封存 `preparation-manifest.json` SHA256 `21411987668bedbc6b14720e8eb4b5be0422ddc95145131d6bc494759d2a73cf`；回执 ROLLBACK_MATERIALS_PREPARED / NO_ACTIVE_CONFIG_CHANGED / ACTIVATION_NOT_AUTHORIZED。此为本机材料完整性清单（不是独立离机副本/实际生产回退实演/执行授权）；保留目录，不重复准备。正式窗口前可关闭两会话。
+
+### 下一任务：维护窗口 B1-S4-3 / S4-4 / S4-5 → B1-S5 → D3-C
+
+1. **先预检、停在手动快照门禁。** 重新读最新 dev 合同和固定 S 源；用户确认非营业窗口、准确实例/Region/ARN/盘/现役应用及 Runtime、无不明任务或锁、备份状态及定时冲突；重建浏览器 root A 与独立 Mac ubuntu B（核 pin、密码、源策略），重验原件/候选/manifest 和 Kit/旧归档/五 bootstrap 摘要、固定路径/权限/清单、活动基线不漂移。核独立离线救援路径（历史 G3 磁盘只读演练不代表生产实演）。明确业务写入控制及失败时不自动恢复营业，不能只关闭门店 UI。用户在窗口单独授权后手动创建新生产整机快照，独立查 available、准确来源 ARN/系统盘/Region/时间；保存回执，未通过禁止任何活动权限/组件写入。该预切换恢复点不是协议快照。
+2. **S4-3 另批权限切换。** 持续保留 A root；按封存原件与完整规则块审阅同文件系统暂存、root 属主/mode、严格 visudo 与原子替换两目标；先提交持久配置再收缩活动 sudoers（两文件非单事务，失败由 A 回退两项），不修改其余配置，不运行 cloud-init clean/single、重启、强制备份。冷缓存普通 sudo -n id 拒绝、错误密码拒绝、正确密码返回0、新 Mac/浏览器 SSH、完整 sudoers 与 backup 规则不漂移；不得执行真实 backup helper 试错。下一自然备份单独验收，不提前 PASS。失败保留 A、恢复 90 原字节/metadata，撤回仅本轮安装且精确匹配的 B，复核原策略和双通道；A 丢失转独立救援，禁止自动整机回滚覆盖交易。
+3. **S4-4 另批 bootstrap/retain。** 按安装合同以独立五源码落地 root-owned /opt/sanq/install-bootstrap/S，精确 SHA 与权限复核，上传 Kit、OLD 原始 archive 至受控路径；使用 Linux 系统 Python -I -S -B 固定 bootstrap 正式 retain，按实际合同与现场重审获得真实 retention，绝不以假 ID 或 Mac plan 代替。不安装组件、不执行 submit、不得自行 main 晋级。
+4. **S4-5 另批精确 sudoers。** 仅准确 S/真实 retention，独立 manual-submit 和 evidence-query 候选、完整 visudo、冷缓存正负匹配（不执行真实 submit）、授权窗口与撤销。无 legacy submit/run/cleanup/任意 Python 或宽泛 NOPASSWD。故障/未知不得自动重交。
+5. **B1-S5 / D3-C 仍 NO-GO。** 先建立独立业务 ingress/支付/POS/Web/provider/worker 写入控制与维护窗口，审定生产 AWS 快照创建身份（B2 最小权限创建未测试，不继承 Lab Root 授权）、1800s 人工证据预算/真实原件/离机见证；独立审批实际首装，按既定冻结后实时快照及协议，不复用预切换快照。首次安装保持现役应用与 DB、不迁移；按已批准方案 B 后置 G5 真实 plan/status/show-plan/logs（prepare --save 单独审写入），失败时维持外部业务控制并调查，不 apply/rollback/正常发布、不自动恢复营业。完整 D4 隔离故障与 DB/VM 恢复实演 deferred 非 PASS；C1/自建 CPython/R2 暂停不变。
+
+本轮文档同步只记录已发生的操作者/MCP 回执及用户选择，未执行任何新的生产/AWS 操作，不改变安装合同、源码、CI、架构、迁移或正式授权。
 
 ## 0G. FI-MAC-1B9D3-B — 现场准入准备（2026-12-07，本地审阅）
 
