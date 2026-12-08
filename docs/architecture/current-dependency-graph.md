@@ -1,5 +1,9 @@
 # Current 12-context dependency graph
 
+## 2026-12-08 — Runtime B1-S3 / S4-2 现场验收文档同步
+
+仅更新正式 main 封存、Mac 惰性安装材料、生产 sudo/cloud-init 只读审计、私有候选/回退包与维护窗口交接。未修改任何源码、业务 owner、导入边、SCC、架构基线、17+Manifest/九 helper/五 bootstrap/三 dropin、CI 或兼容退出条件；未重新运行 scanner。现役生产广泛免密仍阻断，未 retain/安装/激活。详见 [最新 0H 现场回执及维护窗口交接](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0h-2026-12-08--正式材料验收权限候选封存及维护窗口交接)。
+
 ## 2026-12-07 — FI-MAC-1B9D3-B1 正式发布回执（本地审阅）
 
 仅补齐 R1 CI 与 main 晋级/CI 初次缺失后出现运行的证据、既有 S3 材料清单；未修改源码、发布流程、兼容退出条件或运行权限，依赖图/owner/12上下文/SCC/基线、固定安装集合不变。新 main seal 缺失为发布阻断，不是架构变更。未重新运行 scanner。
