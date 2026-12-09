@@ -20,9 +20,13 @@ INVOCATION = "e" * 32
 def manager_fields(*, loaded=False):
     return {key: "" for key in installer.INSTALL_TASK_KEYS} | {
         "LoadState": "loaded" if loaded else "not-found",
-        "Transient": "yes" if loaded else "",
+        "Transient": "yes" if loaded else "no",
         "Type": "oneshot" if loaded else "",
-        "ActiveState": "inactive" if loaded else "",
+        "ActiveState": "inactive",
+        "SubState": "dead",
+        "Result": "success",
+        "ExecMainCode": "0",
+        "ExecMainStatus": "0",
         "InvocationID": INVOCATION if loaded else "",
         "ExecStart": ("{ path=/usr/bin/python3 ; argv[]="
                       + " ".join(installer._installation_task_argv(SOURCE, RETENTION, "run"))
@@ -34,7 +38,18 @@ def manager_fields(*, loaded=False):
 
 
 def wire(values):
-    return "\n".join(key + "=" + values[key] for key in installer.INSTALL_TASK_KEYS) + "\n"
+    return "\n".join(key + "=" + value for key, value in values.items()) + "\n"
+
+
+# Production 2026-12-09 Jammy probe reported this exact missing-property set
+# and the identity fields above, not the full values of all 34 properties.
+# Other values remain synthetic offline fixtures, not a full captured receipt.
+JAMMY_MISSING = ("EnvironmentFiles", "ExecCondition", "ExecStart",
+                 "ExecStartPost", "ExecStartPre", "ExecStop", "ExecStopPost")
+
+
+def jammy_not_found():
+    return {key: value for key, value in manager_fields().items() if key not in JAMMY_MISSING}
 
 
 class PrivilegedQueryArgumentTests(unittest.TestCase):
@@ -100,6 +115,49 @@ class PrivilegedQueryArgumentTests(unittest.TestCase):
 
 
 class ManagerOnlyReadTests(unittest.TestCase):
+    def test_jammy_collected_unit_preserves_raw_bytes_for_both_modes(self):
+        fields = jammy_not_found()
+        self.assertEqual(len(fields), 34)
+        self.assertEqual(len(installer.INSTALL_TASK_KEYS), 41)
+        # All absent, each individually returned empty, and all returned empty.
+        shapes = [fields, manager_fields()]
+        shapes += [{**fields, key: ""} for key in JAMMY_MISSING]
+        for values in shapes:
+            raw = wire(values)
+            for manual in (False, True):
+                with self.subTest(count=len(values), manual=manual), \
+                     patch.object(installer, "_bounded_host_client", return_value=raw) as host:
+                    self.assertEqual(installer._installation_query_manager(
+                        SOURCE, RETENTION, INVOCATION, manual=manual), (raw, False))
+                host.assert_called_once()
+                self.assertEqual(host.call_args.args[0],
+                                 installer._installation_task_show_args(RETENTION))
+
+    def test_collected_unit_missing_base_or_contradictory_properties_block(self):
+        initial = jammy_not_found()
+        variants = [wire({key: value for key, value in initial.items() if key != missing})
+                    for missing in initial]
+        variants += [wire({**initial, key: value}) for key, value in (
+            ("LoadState", "masked"), ("ActiveState", "active"), ("SubState", "running"),
+            ("Transient", "yes"), ("Type", "oneshot"), ("InvocationID", INVOCATION))]
+        variants += [wire({**initial, key: "foreign"}) for key in JAMMY_MISSING]
+        variants += [wire(initial) + "Unknown=x\n", wire(initial) + "InvocationID=\n",
+                     wire(initial) + "ExecStart=\nExecStart=\n"]
+        for raw in variants:
+            with self.subTest(raw=raw), \
+                 patch.object(installer, "_bounded_host_client", return_value=raw), \
+                 self.assertRaises(ReleaseContractError):
+                installer._installation_query_manager(SOURCE, RETENTION, INVOCATION)
+
+    def test_loaded_manager_never_accepts_missing_properties(self):
+        initial = manager_fields(loaded=True)
+        for missing in initial:
+            raw = wire({key: value for key, value in initial.items() if key != missing})
+            with self.subTest(missing=missing), \
+                 patch.object(installer, "_bounded_host_client", return_value=raw), \
+                 self.assertRaises(ReleaseContractError):
+                installer._installation_query_manager(SOURCE, RETENTION, INVOCATION)
+
     def test_absent_collected_unit_is_unknown_not_success(self):
         with patch.object(installer, "_bounded_host_client",
                           return_value=wire(manager_fields())) as host:
@@ -160,6 +218,25 @@ class ExistingOwnerFixtureTests(unittest.TestCase):
         self.assertEqual(report["outcome"], "STRUCTURALLY_CONSISTENT_UNDER_PRIVILEGED_READ")
         self.assertEqual(report["requestedSourceSha"], self.flow.sha)
         self.assertTrue(report["maintenanceMarkerAbsentAtRead"])
+        self.assertTrue(report["privilegedOriginalsStructurallyMatched"])
+        self.assertFalse(report["managerUnitLoaded"])
+        for key in ("managerHistoricalCleanExitProven", "verificationFactsRecomputed",
+                    "awsOriginAuthenticated", "offHostRestoreProven", "installationComplete",
+                    "canExecute", "readyToInstall", "restoreProven"):
+            self.assertIs(report[key], False)
+
+    def test_collected_jammy_manager_runs_real_parser_during_originals_read(self):
+        raw = wire(jammy_not_found())
+        with patch.object(installer, "_bounded_host_client", return_value=raw) as host, \
+             patch.object(installer, "_private_write", side_effect=AssertionError("write")), \
+             patch.object(installer, "_installation_record_write", side_effect=AssertionError("write")), \
+             patch.object(installer, "_installation_task_submit", side_effect=AssertionError("submit")):
+            report = installer._installation_evidence_readonly(
+                self.flow.materials.identity, self.flow.sha, fetch=self.flow.materials.case.fetch)
+        self.assertGreaterEqual(host.call_count, 2)
+        for call in host.call_args_list:
+            self.assertEqual(call.args[0], installer._installation_task_show_args(self.flow.materials.identity))
+        self.assertEqual(report["outcome"], "STRUCTURALLY_CONSISTENT_UNDER_PRIVILEGED_READ")
         self.assertTrue(report["privilegedOriginalsStructurallyMatched"])
         self.assertFalse(report["managerUnitLoaded"])
         for key in ("managerHistoricalCleanExitProven", "verificationFactsRecomputed",

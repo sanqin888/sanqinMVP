@@ -1,10 +1,24 @@
 # SanQ 项目持续工作日志
 
-## 2026-12-07 — FI-MAC-1B9D3-B1-R1 历史状态受限兼容（CI待验）
+## 2026-12-09 — FI-Systemd Compatibility 双端最小修复
 
-**B1_R1_SOURCE_AUTHORED / CI_PENDING / NOT_INSTALLED / PRODUCTION_NO-GO。** 用户授权 R1+前批文档远端交付；历史 C5 记录确认人工 PENDING→ACTIVE 对账，精确历史 state tuple 仅安装/回滚审阅读兼容，另修现役 writer +00:00 在 state 专用读者的UTC表示，未放宽新任务完成语义。4模块、9个新增测试方法、登记兼容退出条件；无生产改动。MCP 未运行测试；待 CI。详见 [B1-R1](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+**LOCAL_REVIEW_PENDING / PRODUCTION_NO-GO。** 基于 dev@76238949，分支 `fix/runtime-fi-systemd-not-found-compatibility-20261209`；操作者完成 S4-3/4/5、入口技术隔离、Target/SSH 后，旧 S 的 systemctl not-found 属性缺失阻断，临时两 grant 已撤销，无事务、无停写。用户批准维持网站维护及新 S 双端修复。Mac 9/11、VM 34/41 的有界历史只读兼容，loaded 与活动身份守卫不变；两测试文件增加缺失/矛盾/loaded/真实解析器原件读回回归，未运行 CI 或现场。无依赖、数据库、owner/导入边变化。旧 S/材料保留，新正式发布与现场准备需独立授权。详见 [FI-Systemd 0I](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0i-2026-12-09--fi-systemd-compatibility)。
 
-## 2026-12-07 — FI-MAC-1B9D3-B1-S2 生产现场回执（本地审阅）
+## 2026-12-08 — FI-MAC-1B9D3-B1-S3 / S4-1 / S4-2 准备关闭，等待维护窗口
+
+**B1_S1_MAIN_SEALED / B1_S3_CLOSED / B1_S4_1_READONLY_AUDIT_CLOSED_RECOVERY_GATE_DEFERRED / B1_S4_2_PREPARATION_CLOSED / WAITING_MAINTENANCE_WINDOW / BROAD_SUDO_BLOCKED / PRODUCTION_NO-GO。** 原 main CI #7908 (47902390417)、publish #14 (47909981685) SUCCESS；S=38d09fa2，操作者 Mac CA 修复后 pack/verify/plan 全通过，Kit SHA256 `870f2d486b0a2e2c9b33b6a3100d64d82deac52659a210124714c132e0a968c0`；生产实际 cloud-init 25.2、密码 su、双 SSH 来源策略及 pin 通过观察，11 原件/12候选、完整语法及配置合并通过，root 私有目录 `/root/sanq-s4-2-cf8spyjt` 的 manifest SHA256 `21411987668bedbc6b14720e8eb4b5be0422ddc95145131d6bc494759d2a73cf`。活动配置未变。用户要求非营业窗口内、生产权限/组件修改前手动新快照；快照详情/恢复路径及 S4-3/S4-4/S4-5、S5/D3-C 均未授权执行。新对话先读 [最新 0H 现场回执及维护窗口交接](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0h-2026-12-08--正式材料验收权限候选封存及维护窗口交接)，重建管理会话及 recheck，快照门禁通过后另批切换；正式首装快照与后置 G5 保持独立。仅文档，不改源码、不自行晋级 main 或进行生产/AWS 操作。
+
+## 2026-12-07 — FI-MAC-1B9D3-B1 发布回执及 B1-S3 材料清单（本地审阅）
+
+**B1_R1_SOURCE_CI_VERIFIED / MAIN_PUSH_CI_IN_PROGRESS / FINAL_MAIN_SOURCE_NOT_SEALED / B1_S3_PREPARATION_ONLY / PRODUCTION_NO-GO。** 用户已合并 #3099；main 同步进 dev@5c944cc5（CI #7906/#7907 成功），再由用户合并 #3100 至 main@38d09fa2（19:29:37Z）；初次无 Actions run 或双 seal，原因未确认；远端交付前复查原 SHA 的 push CI #7908（47902390417）已运行，尚未封存。用户截图显示 ci 启用、全局 Actions 允许、dev 无新增差异。仅本地补齐实际发布证据及 S3 旧/新归档、五 bootstrap、32成员 kit、17成员差异、retention/权限及 G5 准备清单；经授权正常 dev PR 交付；无需为重触发再晋级 main，原 #7908 仍按全量 CI 核验；不改工作流/触发权限/生产。详见 [B1-R1 发布回执与 S3](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-07 — FI-MAC-1B9D3-B1-R1 历史状态受限兼容（已合并 dev）
+
+[PR #3099](https://github.com/sanqin888/sanqinMVP/pull/3099) head `318367ffcebf565551a3b7e76f345abec4528837` 经 [CI #7903](https://github.com/sanqin888/sanqinMVP/actions/runs/47884987718) SUCCESS（6成功/4按范围跳过；Mac 3.14.10、Release、3.10、Runtime Layout、C1 3.12.15均成功），无 CI 修复，用户合并 dev `3604ac05719174177432afd8e9dc00f0fb9153ec`（push CI #7904 SUCCESS）。
+
+**B1_R1_SOURCE_CI_VERIFIED / MERGED_DEV / NOT_INSTALLED / PRODUCTION_NO-GO。** 用户授权 R1+前批文档远端交付；历史 C5 记录确认人工 PENDING→ACTIVE 对账，精确历史 state tuple 仅安装/回滚审阅读兼容，另修现役 writer +00:00 在 state 专用读者的UTC表示，未放宽新任务完成语义。4模块、9个新增测试方法、登记兼容退出条件；无生产改动。MCP 未运行测试；远端 CI 已成功，不是现场安装证明。详见 [B1-R1](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-07 — FI-MAC-1B9D3-B1-S2 生产现场回执（历史记录，R1 源码已合并）
 
 B1-S2 补充：现场 active/current 与 .env 一致，reason=readiness-verified-after-startup-race 不被新安装器及 rollback review 接受，历史来源待证，新增 LEGACY_COMPLETION_REASON_BLOCKED；不改现场记录或源码。先审精确兼容再一次性 main seal，禁止直接部署。
 
@@ -22,7 +36,7 @@ B1-S2 补充：现场 active/current 与 .env 一致，reason=readiness-verified
 
 **B2_S1_CAPACITY_TIMING_CLOSED / INDEPENDENT_READBACK_OBSERVED_PASS / MAC_TRANSFER_CHECKSUM_OBSERVED_PASS / LEAST_PRIVILEGE_CREATE_NOT_TESTED / PRODUCTION_NO-GO。** G3 Lab 一次 Root 人工创建 349s；sanq-operator 独立只读身份/实例/快照回执匹配；Mac 17:10:02Z 至 17:11:36Z 操作者报告 elapsed=95s、三份 SHA256 校验 OK。分段合计444s，理论余量1356s；不证明真实生产全链时间、人工字段审核在95s内、来源认证或恢复。未改 IAM；保留快照，下一阶段 D3-B1。详见 D3-B2-S1 最终回执。
 
-## 2026-12-07 — FI-MAC-1B9D3-B2-S1 快照计时准入（本地审阅）
+## 2026-12-07 — FI-MAC-1B9D3-B2-S1 快照计时准入（历史候选，计时已关闭）
 
 **B2_R1_SOURCE_CI_VERIFIED / B2_S1_FIELD_PLAN_LOCAL_REVIEW / PRODUCTION_NO-GO。** PR #3098 head f06f0a48、CI #7901 全绿，合并 dev@b02e43c8；新分支 docs/runtime-d3b2-s1-snapshot-timing-20261207。完成 G3 Lab 独立限时 IAM 候选及计时/未知结果/撤销流程，需准确创建身份、UTC 窗口与费用授权。保留 sanq-operator 只读，未改源码、未调用 AWS/改 IAM/创建快照或生产操作。
 

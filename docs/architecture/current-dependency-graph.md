@@ -1,8 +1,20 @@
 # Current 12-context dependency graph
 
-## 2026-12-07 — FI-MAC-1B9D3-B1-R1 历史状态受限兼容（CI待验）
+## 2026-12-09 — FI-Systemd Compatibility（本地待审）
 
-B1-R1 复用已有 installer→release_contract、deployment_plan→release_contract、release_task→deployment_plan 依赖；无新导入边、owner、SCC/业务债务、依赖包或安装集合变化。登记单一历史 state 读兼容 runtime.legacy-startup-race-state.v1；CI待验，未重跑scanner。
+Runtime/Ops 同 owner 内两处历史只读解析修复；无新导入边、依赖包、业务 owner、SCC、架构基线或17+Manifest/九helper/五bootstrap/三dropin集合变化（bootstrap源码字节改变，需新S）。活动 manager 校验和外部/持久化协议不变，不建立双读/回退路径。未运行 scanner/CI；生产 NO-GO。
+
+## 2026-12-08 — Runtime B1-S3 / S4-2 现场验收文档同步
+
+仅更新正式 main 封存、Mac 惰性安装材料、生产 sudo/cloud-init 只读审计、私有候选/回退包与维护窗口交接。未修改任何源码、业务 owner、导入边、SCC、架构基线、17+Manifest/九 helper/五 bootstrap/三 dropin、CI 或兼容退出条件；未重新运行 scanner。现役生产广泛免密仍阻断，未 retain/安装/激活。详见 [最新 0H 现场回执及维护窗口交接](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0h-2026-12-08--正式材料验收权限候选封存及维护窗口交接)。
+
+## 2026-12-07 — FI-MAC-1B9D3-B1 正式发布回执（本地审阅）
+
+仅补齐 R1 CI 与 main 晋级/CI 初次缺失后出现运行的证据、既有 S3 材料清单；未修改源码、发布流程、兼容退出条件或运行权限，依赖图/owner/12上下文/SCC/基线、固定安装集合不变。新 main seal 缺失为发布阻断，不是架构变更。未重新运行 scanner。
+
+## 2026-12-07 — FI-MAC-1B9D3-B1-R1 历史状态受限兼容（源码 CI 已通过）
+
+B1-R1 复用已有 installer→release_contract、deployment_plan→release_contract、release_task→deployment_plan 依赖；无新导入边、owner、SCC/业务债务、依赖包或安装集合变化。登记单一历史 state 读兼容 runtime.legacy-startup-race-state.v1；PR #3099 CI #7903 SUCCESS（api-static/api-tests/ops-checks等适用作业通过），未安装。
 
 ## 2026-12-07 — FI-MAC-1B9D3-B1-S2 生产现场回执（本地审阅）
 
@@ -22,7 +34,7 @@ B1-S1 只读发布审计；main/dev 分叉、历史 archive seal 与现役应用
 
 G3 Lab 一次 Root 人工快照计时349s、独立只读回执匹配、Mac 摘要核查95s（分段合计444s），容量级计时 CLOSED；未改 IAM/运行依赖或门禁，最小权限创建未测试，生产全链仍未验。
 
-## 2026-12-07 — FI-MAC-1B9D3-B2-S1 快照计时准入（本地审阅）
+## 2026-12-07 — FI-MAC-1B9D3-B2-S1 快照计时准入（历史候选，计时已关闭）
 
 PR #3098 CI #7901 SUCCESS / dev@b02e43c8；B2-S1 仅文档候选，依赖图、五 bootstrap、九 helper、原权限及协议均不变。无新运行角色/服务/自动化凭据交付。
 
