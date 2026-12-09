@@ -216,9 +216,14 @@ def _manager_fields(raw):
         transport._need(key in KEYS and key not in fields,
                         "duplicate or unknown installation manager field")
         fields[key] = value
-    transport._need(set(fields) == set(KEYS), "incomplete installation manager fields")
-    transport._need(fields["LoadState"] in ("loaded", "not-found"),
+    load_state = fields.get("LoadState")
+    transport._need(load_state in ("loaded", "not-found"),
                     "unrecognized installation manager load state")
+    # Jammy systemd omits these service properties for a collected/not-found
+    # unit even with --all. Never infer missing properties for a loaded unit.
+    optional = {"ExecStart", "ExecStopPost"} if load_state == "not-found" else set()
+    transport._need(set(KEYS) - optional <= set(fields),
+                    "incomplete installation manager fields")
     for key in ("ActiveState", "SubState", "Result", "InvocationID",
                 "ExecMainCode", "ExecMainStatus"):
         transport._need(len(fields[key]) <= 128 and "\n" not in fields[key],
@@ -256,8 +261,10 @@ def _observation(operation, raw):
                         and (manual or matches("")),
                         "manager unit does not match the requested first-install task identity")
     else:
-        transport._need(fields["ExecStart"] == "" and fields["ExecStopPost"] == ""
-                        and fields["InvocationID"] == "",
+        transport._need(fields["ActiveState"] == "inactive" and fields["SubState"] == "dead"
+                        and fields["Transient"] == "no" and fields["Type"] == ""
+                        and fields["InvocationID"] == ""
+                        and all(fields.get(key, "") == "" for key in ("ExecStart", "ExecStopPost")),
                         "unloaded installation task has ambiguous manager identity")
     return {"schemaVersion": 2 if manual else 1, "kind": "sanq-install-task-manager-observation",
              **({"admissionMode": "operator-cloudshell-manual-witness-v1"} if manual else {}),

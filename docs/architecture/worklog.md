@@ -1,5 +1,9 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-09 — FI-Systemd Compatibility 双端最小修复
+
+**LOCAL_REVIEW_PENDING / PRODUCTION_NO-GO。** 基于 dev@76238949，分支 `fix/runtime-fi-systemd-not-found-compatibility-20261209`；操作者完成 S4-3/4/5、入口技术隔离、Target/SSH 后，旧 S 的 systemctl not-found 属性缺失阻断，临时两 grant 已撤销，无事务、无停写。用户批准维持网站维护及新 S 双端修复。Mac 9/11、VM 34/41 的有界历史只读兼容，loaded 与活动身份守卫不变；两测试文件增加缺失/矛盾/loaded/真实解析器原件读回回归，未运行 CI 或现场。无依赖、数据库、owner/导入边变化。旧 S/材料保留，新正式发布与现场准备需独立授权。详见 [FI-Systemd 0I](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0i-2026-12-09--fi-systemd-compatibility)。
+
 ## 2026-12-08 — FI-MAC-1B9D3-B1-S3 / S4-1 / S4-2 准备关闭，等待维护窗口
 
 **B1_S1_MAIN_SEALED / B1_S3_CLOSED / B1_S4_1_READONLY_AUDIT_CLOSED_RECOVERY_GATE_DEFERRED / B1_S4_2_PREPARATION_CLOSED / WAITING_MAINTENANCE_WINDOW / BROAD_SUDO_BLOCKED / PRODUCTION_NO-GO。** 原 main CI #7908 (47902390417)、publish #14 (47909981685) SUCCESS；S=38d09fa2，操作者 Mac CA 修复后 pack/verify/plan 全通过，Kit SHA256 `870f2d486b0a2e2c9b33b6a3100d64d82deac52659a210124714c132e0a968c0`；生产实际 cloud-init 25.2、密码 su、双 SSH 来源策略及 pin 通过观察，11 原件/12候选、完整语法及配置合并通过，root 私有目录 `/root/sanq-s4-2-cf8spyjt` 的 manifest SHA256 `21411987668bedbc6b14720e8eb4b5be0422ddc95145131d6bc494759d2a73cf`。活动配置未变。用户要求非营业窗口内、生产权限/组件修改前手动新快照；快照详情/恢复路径及 S4-3/S4-4/S4-5、S5/D3-C 均未授权执行。新对话先读 [最新 0H 现场回执及维护窗口交接](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0h-2026-12-08--正式材料验收权限候选封存及维护窗口交接)，重建管理会话及 recheck，快照门禁通过后另批切换；正式首装快照与后置 G5 保持独立。仅文档，不改源码、不自行晋级 main 或进行生产/AWS 操作。

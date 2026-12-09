@@ -1,6 +1,23 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态（2026-12-08）：B1_S1_MAIN_SEALED / B1_S2_HOST_OBSERVED / B1_R1_SOURCE_CI_VERIFIED / B1_S3_CLOSED / B1_S4_1_READONLY_AUDIT_CLOSED_RECOVERY_GATE_DEFERRED / B1_S4_2_PREPARATION_CLOSED / BROAD_SUDO_BLOCKED / WAITING_MAINTENANCE_WINDOW / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** 以下 0H 优先于 0G 历史时点。B0、B2-S1 容量计时保持原限定关闭；B2 最小权限创建、生产实际快照及 G5 仍 OPEN。
+> **当前状态（2026-12-09）：FI_SYSTEMD_COMPAT_LOCAL_REVIEW_PENDING / INGRESS_ISOLATED / EXACT_GRANTS_REVOKED / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** 0I 优先于 0H 历史时点。B0、B2-S1 容量计时保持原限定关闭；B2 最小权限创建、正式冻结后快照及 G5 仍 OPEN。
+
+## 0I. 2026-12-09 — FI-Systemd Compatibility
+
+### 生产操作者回执（旧 S，未提交安装）
+
+- 预切换快照 Sanq-AWS-1796791908 available，04:52:14 UTC；自然备份成功。S4-3 权限收缩、S4-4 bootstrap/retain 完成，S4-5 精确授权激活及冷缓存验收通过。旧 S 38d09fa2、RID f896680e4923bdb2280197e80a888c139c7189748e662ae234e57ee19a6ba230 固定，旧材料保留。
+- 10:01:19–10:01:21 UTC Nginx 维护候选激活，Clover Dev Tunnel 停止，MCP 保持；旧 worker 退出。本机3条 readiness 200、Origin 28/28、Cloudflare 32/32（3允许/29拒绝）、32条 Origin 日志关联、HTTPS TLS 28/28，未见缓存 HIT。四生产容器健康，原 restart=always，现役应用 ff5be8d5 未变。内部 writer 未冻结；第三方暂停接单和独立救援连接方式仍需确认。
+- Mac 固定 S、Python 3.14.10、Host Key、真实 AWS 单盘原件、canonical Target SHA256 0a45ff8a702f57f607fa38915ad6dcdb0f9f28404dd4b2f72049c3bbb12d4537、官方 check-target 通过。真实固定 SSH agent/transport RC=0，Status parser 拒绝。Root 独立观察 not-found、installation-runs 不存在、maintenance 为空；Mac attempt 不存在、offhost 空。未提交、未创建协议快照、未开始 Writer Freeze。
+- 已按异常合同撤销两精确 sudoers，原四份配置摘要/完整 visudo 一致，backup 专用 grant 保留，Mac 冷缓存 evidence sudo 返回 password required。用户明确要求网站继续维护并批准双端最小修复及后续新 Runtime S；未授权推送、正式提交、AWS 创建身份或恢复营业。
+
+### 真实平台根因与限定修复（Runtime/Ops 同 owner）
+
+Ubuntu 22.04.5 实际 systemctl 返回 RC=0、LoadState=not-found、ActiveState=inactive、SubState=dead、Transient=no、Type/InvocationID 为空。默认及 --all 均为 Mac 9/11（缺 ExecStart、ExecStopPost）；VM 34/41（另缺 EnvironmentFiles、ExecCondition、ExecStartPost、ExecStartPre、ExecStop）。Mac 旧测试固定生成全字段，VM 历史测试既生成全字段也 mock manager parser，未覆盖此平台形态。Mac 9字段原始文本已取得；VM 仅取得字段缺失矩阵及关键身份值，测试其余属性使用合成 fixture，不声称完整生产原件。
+
+- Mac _manager_fields/_observation 与 VM _installation_query_manager 仅在明确 not-found 下容许各自已确认的可缺属性；出现时必须为空。其余字段完整，拒绝重复/未知字段与矛盾身份状态。完整且一致的旧 not-found 形态仍支持；旧不真实的空 Transient/ActiveState fixture 校正。loaded 全字段、精确 argv/既有匹配条件不变；_installation_task_context、submit/run/cleanup、manager 原始字节重复比较不变。没有伪造 systemctl 响应、没有扩大命令白名单、没有改变历史退出证明或执行权威。
+- 内部原子修复，无公共/持久化协议变更，无新 import/依赖、17+Manifest/9 helper/5 bootstrap/3 dropin 清单不变。新增8个测试方法，覆盖缺失/完整形态、缺基础字段、矛盾、loaded缺字段、真实 CLI mock transport、两种 mode 及 VM 现有 owner 原件 fixture 走实际 parser；未执行测试，MCP-workspace 不具备执行权限。现有 CI 的 release offline / 3.10 / Mac 3.14.10 lane 不变。
+- 本地分支 fix/runtime-fi-systemd-not-found-compatibility-20261209，dev@76238949；待用户审阅后 PR→dev/CI，用户单独晋级 main 后核新正式 seal、新 Kit/Retention/独立五 bootstrap、精确 grants。旧 S 不得继续首装，不修改/删除其封存材料；新旧 retained 并存须按实际 owner 合同重审。Target 可在身份不变时重新校验使用；新 S/RID 的 offhost/attempt 及现场 gate 重验。保持 1800s、独立 AWS 创建/见证、实际提交与恢复营业另行批准；完整 D4 deferred，C1/自建 CPython/R2 暂停不变。
 
 ## 0H. 2026-12-08 — 正式材料验收、权限候选封存及维护窗口交接
 
