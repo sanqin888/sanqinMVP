@@ -7569,8 +7569,15 @@ def _installation_query_manager(source_sha, retention_id, invocation_id, *, manu
         _need(separator == "=" and key in INSTALL_TASK_KEYS and key not in properties,
               "ambiguous installation manager status")
         properties[key] = value
-    _need(set(properties) == set(INSTALL_TASK_KEYS), "incomplete manager query")
-    loaded = properties["LoadState"] == "loaded"
+    load_state = properties.get("LoadState")
+    _need(load_state in ("loaded", "not-found"), "unrecognized manager query load state")
+    # Observed on Ubuntu 22.04: these service properties are absent for a
+    # collected unit, even with --all. This exception is historical-read-only.
+    absent_service_keys = {"EnvironmentFiles", "ExecCondition", "ExecStart",
+                           "ExecStartPost", "ExecStartPre", "ExecStop", "ExecStopPost"}
+    loaded = load_state == "loaded"
+    required = set(INSTALL_TASK_KEYS) if loaded else set(INSTALL_TASK_KEYS) - absent_service_keys
+    _need(required <= set(properties), "incomplete manager query")
     if loaded:
         _need(properties["Transient"] == "yes" and properties["Type"] == "oneshot"
               and properties["InvocationID"] == invocation_id
@@ -7583,9 +7590,10 @@ def _installation_query_manager(source_sha, retention_id, invocation_id, *, manu
               and properties["ActiveState"] in ("inactive", "failed"),
               "live or foreign manager cannot establish historical result")
     else:
-        _need(properties["LoadState"] == "not-found"
+        _need(properties["ActiveState"] == "inactive" and properties["SubState"] == "dead"
+              and properties["Transient"] == "no" and properties["Type"] == ""
               and properties["InvocationID"] == ""
-              and properties["ExecStart"] == "" and properties["ExecStopPost"] == "",
+              and all(properties.get(key, "") == "" for key in absent_service_keys),
               "unloaded manager has contradictory identity")
     return raw, loaded
 

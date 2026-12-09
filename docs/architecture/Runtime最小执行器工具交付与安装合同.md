@@ -1,5 +1,9 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-09 — FI-Systemd Compatibility 双端最小修复（本地待审）
+
+旧正式 S 38d09fa2 的生产首装在 D3-C-P3C 只读 Status 阶段受阻：Ubuntu 22.04 对 not-found unit 即使加 --all，Mac 仅返回9/11字段、VM 34/41字段；SSH RC=0，旧 parser 拒绝。用户批准新 Runtime S 与双端最小修复，网站保持维护。仅 Mac Status 与 VM 历史 Evidence-query 对明确 not-found/inactive/dead/Transient=no/空 Type 和 InvocationID 接受经取证的 service 属性缺失或显式空值；loaded 仍要求全部字段及原 argv 校验，活动 task context、原始 manager 字节比较、双锁/事务/证据/1800s/固定交付清单不变。无新依赖或协议版本。未执行测试或 CI（MCP-workspace 无执行权限），生产 NO-GO；须 CI、用户晋级新 main 与封存、新 Kit/Retention/bootstrap/grants 独立重审，禁止覆盖旧材料。详见 [FI-Systemd 0I](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0i-2026-12-09--fi-systemd-compatibility)。
+
 ## 2026-12-08 — B1-S3 / S4-1 / S4-2 准备完成，等待非营业窗口
 
 准确 main S `38d09fa2f072a1cf4087e6bc312f05a9bcdfb422` 已经全量 CI #7908、publish #14 与双 seal；操作者 Mac PACK/VERIFY/PLAN 均通过，Kit SHA256 `870f2d486b0a2e2c9b33b6a3100d64d82deac52659a210124714c132e0a968c0`，17成员仅许可的两个 release 文件变化，仍需 host recheck，尚未 retain。生产 S4-1 实际 sudo/cloud-init/密码/SSH pin 与来源策略观察完成（快照详情及救援门禁延期），S4-2 仅 root 私有目录原件/候选封存，11/12 文件、完整 visudo/合并通过，无生效配置变更。最新清单 SHA256 `21411987668bedbc6b14720e8eb4b5be0422ddc95145131d6bc494759d2a73cf`。用户指定维护窗口前不新建快照；窗口内先预检、另批手动生产整机快照并核可用来源，再分别审批 S4-3 权限切换、S4-4 bootstrap/retain、S4-5 精确授权。预切换快照不替代首装冻结后实时快照；后置 G5 业务控制及独立审批仍必需。**PRODUCTION NO-GO / 不改变安装合同或权限边界**。详见 [最新 0H 现场回执及维护窗口交接](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0h-2026-12-08--正式材料验收权限候选封存及维护窗口交接)。

@@ -25,6 +25,7 @@ def manager(*, loaded=False, source=SOURCE, retention=RETENTION):
                    "ActiveState": "active" if loaded else "inactive",
                    "SubState": "running" if loaded else "dead",
                    "Result": "success" if loaded else "",
+                   "Transient": "yes" if loaded else "no",
                    "ExecMainCode": "0", "ExecMainStatus": "0"})
     if loaded:
         fields.update({"Transient": "yes", "Type": "oneshot", "InvocationID": "1" * 32})
@@ -76,7 +77,50 @@ class OperationTests(unittest.TestCase):
         self.assertNotIn("sudo", script)
 
 
+# Exact property output from the 2026-12-09 Jammy read-only manager probe.
+JAMMY_NOT_FOUND = (
+    "Type=\nResult=success\nExecMainCode=0\nExecMainStatus=0\n"
+    "LoadState=not-found\nActiveState=inactive\nSubState=dead\n"
+    "Transient=no\nInvocationID=\n"
+)
+
+
 class ManagerTests(unittest.TestCase):
+    def test_jammy_not_found_and_explicit_empty_exec_properties(self):
+        for suffix in ("", "ExecStart=\n", "ExecStopPost=\n",
+                       "ExecStart=\nExecStopPost=\n"):
+            with self.subTest(suffix=suffix):
+                state = observer._observation(operation(), JAMMY_NOT_FOUND + suffix)
+                self.assertEqual(state["outcome"], "MANAGER_UNIT_NOT_FOUND")
+                self.assertFalse(state["managerIdentityMatched"])
+                self.assertIsNone(state["invocationId"])
+                for key in ("installationComplete", "canExecute", "readyToInstall", "restoreProven"):
+                    self.assertIs(state[key], False)
+
+    def test_not_found_requires_all_base_fields_and_consistent_identity(self):
+        lines = JAMMY_NOT_FOUND.splitlines(keepends=True)
+        cases = ["".join(line for line in lines if line != removed) for removed in lines]
+        cases += [JAMMY_NOT_FOUND.replace(old, new) for old, new in (
+            ("ActiveState=inactive", "ActiveState=active"),
+            ("SubState=dead", "SubState=running"),
+            ("Transient=no", "Transient=yes"),
+            ("Type=\n", "Type=oneshot\n"),
+            ("InvocationID=\n", "InvocationID=stale\n"),
+            ("LoadState=not-found", "LoadState=masked"),
+        )]
+        cases += [JAMMY_NOT_FOUND + suffix for suffix in (
+            "ExecStart=foreign\n", "ExecStopPost=foreign\n",
+            "ExecStart=\nExecStart=\n", "Unknown=x\n")]
+        for raw in cases:
+            with self.subTest(raw=raw), self.assertRaises(observer.transport.ClientError):
+                observer._observation(operation(), raw)
+
+    def test_loaded_never_accepts_missing_fields(self):
+        lines = manager(loaded=True).splitlines(keepends=True)
+        for removed in lines:
+            with self.subTest(key=removed.split("=", 1)[0]), self.assertRaises(observer.transport.ClientError):
+                observer._observation(operation(), "".join(line for line in lines if line != removed))
+
     def test_unloaded_is_unknown_not_proof_of_no_previous_installation(self):
         state = observer._observation(operation(), manager())
         self.assertEqual(state["outcome"], "MANAGER_UNIT_NOT_FOUND")
@@ -140,6 +184,15 @@ class TransportTests(unittest.TestCase):
         status, out, err = self.run_client((0, manager(loaded=True), ""))
         self.assertEqual(status, 0)
         self.assertEqual(json.loads(out)["outcome"], "MANAGER_UNIT_OBSERVED")
+        self.assertEqual(err, "")
+
+    def test_real_entry_accepts_jammy_missing_service_properties(self):
+        status, out, err = self.run_client((0, JAMMY_NOT_FOUND, ""))
+        self.assertEqual(status, 0)
+        report = json.loads(out)
+        self.assertEqual(report["outcome"], "MANAGER_UNIT_NOT_FOUND")
+        self.assertFalse(report["installationComplete"])
+        self.assertFalse(report["canExecute"])
         self.assertEqual(err, "")
 
     def test_remote_error_preserves_nonzero_and_never_claims_success(self):
