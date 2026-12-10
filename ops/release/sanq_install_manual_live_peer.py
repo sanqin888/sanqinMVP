@@ -46,7 +46,10 @@ class _BoundedText:
         return remaining
 
     def _wait(self, fd, event):
-        with selectors.DefaultSelector() as poll:
+        # Darwin's default kqueue rejects read/write registration on /dev/tty.
+        # Use the select backend verified on the real operator terminal; the
+        # same nonblocking FD and shared deadline checks still apply.
+        with selectors.SelectSelector() as poll:
             poll.register(fd, event)
             while True:
                 remaining = self._remaining()

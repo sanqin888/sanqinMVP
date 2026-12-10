@@ -1,5 +1,9 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
+## 2026-12-10 UTC — FI-MAC TTY Compatibility（本地待审）
+
+生产 S=0310b396 已完成长期 PAT、正式 retain、精确 grants 及公网隔离；实际 Mac /dev/tty 的 KqueueSelector register EINVAL 导致 D3-C 在 START/SSH/attempt 消耗前阻断。操作者实机 SelectSelector 非阻塞读写/截止通过；两临时 grants 已撤销，原 Nginx 摘要与 Clover/MCP 恢复，用户确认网站可正常访问（首页原始 HTTP 308 使四项脚本未全部执行）。无 writer freeze、安装事务或迁移。仅在既有人工 TTY adapter 固定 SelectSelector，新增真实 PTY 回归两项，保持原截止/协议/来源/权限和 VM 交付集合；未运行 CI，修复后 Mac 本地无提交验证、正式新 S 与下一现场窗口仍待验。G5 后置、D4 deferred、C1/自建CPython/R2 暂停不变。详见 [0K](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0k-2026-12-10-utc--fi-mac-tty-compatibility)。
+
 ## 2026-12-10 UTC — GitHub API 统一认证与额度准入（本地待审）
 
 现场首装材料已 retain，但匿名额度真实耗尽、跨 systemd 进程认证缺席，日常 application 发布和回滚亦依赖 owner 的在线验证。按用户批准的长期只读 PAT，修复 release_contract.py 及既有 gate；保持正常单人 Mac/SSH、固定 systemd/sudoers、双锁/失败保持、17+Manifest/九helper/五bootstrap/三dropin及所有来源验证。只读凭据持久化和维护轮换另由操作者执行，完整快照含凭据。新 S 需经 CI/正式封存、材料及现场 preflight 后才恢复 D3-C；G5、B2 创建身份、完整恢复实演仍 OPEN；C1、自建 CPython、R2 暂停不变。详见 [0J](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0j-2026-12-10-utc--fi-github-api-readiness)。

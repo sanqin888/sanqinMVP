@@ -1,5 +1,9 @@
 # Current 12-context dependency graph
 
+## 2026-12-10 UTC — FI-MAC TTY Compatibility（本地待审）
+
+Runtime/Ops 同 owner 内人工 TTY adapter 改用 Python 标准库已有 SelectSelector，既有 SSH pipe selector 不变；无新增跨上下文导入边、owner/SCC、架构基线、依赖包、持久/外部协议或17+Manifest/九helper/五bootstrap/三dropin集合变化。两项离线 PTY 回归；未运行 scanner/CI，生产首装 NO-GO，原入口已恢复。详见 [0K](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0k-2026-12-10-utc--fi-mac-tty-compatibility)。
+
 ## 2026-12-10 UTC — Unified GitHub API Authentication & Rate-Limit Readiness（本地待审）
 
 Runtime/Ops 同 owner 内 release_contract.py 统一固定 VM root 私有只读 PAT 与 core quota 预检，既有 release consumers 复用该 owner；无新跨上下文 import、owner/SCC、业务基线、第三方依赖、数据库、17+Manifest/九helper/五bootstrap/三dropin集合变化。新增独立 host 私有配置及 root 只读诊断，不增加 sudoers/manager 属性或持久事务 schema，不将凭据纳入恢复包；整机快照仍包含它。未运行 scanner/CI/现场，生产 NO-GO。详见 [0J](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0j-2026-12-10-utc--fi-github-api-readiness)。
