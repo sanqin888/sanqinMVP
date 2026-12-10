@@ -697,7 +697,7 @@ def _prepare_candidate_containers_locked(root: int, jobs_root: int, identity: st
     _need(callable(getattr(controller, "write_creation_pending", None)),
           "installed controller lacks durable creation intent")
     if fetch is None:
-        fetch = lambda path: release.github_json(path, token=os.environ.get("GITHUB_TOKEN") or None)
+        fetch = release.github_json
     job._no_pending(jobs_root)
     rollback = rollback_approval is not None
     if rollback:
@@ -867,7 +867,7 @@ def _freeze_for_plan_locked(root: int, jobs_root: int, identity: str, *, control
         import deploy_release as controller
     observe = collector.collect if observe is None else observe
     if fetch is None:
-        fetch = lambda path: release.github_json(path, token=os.environ.get("GITHUB_TOKEN") or None)
+        fetch = release.github_json
     job._no_pending(jobs_root)
     _need(not os.listdir(root), "unresolved maintenance evidence")
     _installed_gate(run)  # No policy/stop mutation before installed gate checks.
@@ -893,6 +893,7 @@ def _freeze_for_plan_locked(root: int, jobs_root: int, identity: str, *, control
               "originalContainers": containers, "backupUnits": backups,
               "phase": "ARMED", "createdAt": started, "updatedAt": observed_at,
               "errorCode": None, "canExecute": False}
+    release.require_vm_api_budget(original["candidate"]["sourceSha"])
     return _arm_and_freeze_locked(root, record, controller, paired, run, now)
 
 
@@ -954,7 +955,7 @@ def _freeze_rollback_for_plan_locked(root, jobs_root, identity, approval, *, con
     if controller is None:
         import deploy_release as controller
     if fetch is None:
-        fetch = lambda path: release.github_json(path, token=os.environ.get("GITHUB_TOKEN") or None)
+        fetch = release.github_json
     observe = collector.collect_rollback if observe is None else observe
     job._no_pending(jobs_root)
     _need(not os.listdir(root), "unresolved maintenance evidence")
@@ -998,6 +999,7 @@ def _freeze_rollback_for_plan_locked(root, jobs_root, identity, approval, *, con
               "phase": "ARMED", "createdAt": started, "updatedAt": observed_at,
               "errorCode": None, "canExecute": False,
               "rollback": {"release": target, "approvalSha256": approval}}
+    release.require_vm_api_budget(target["sourceSha"])
     return _arm_and_freeze_locked(root, record, controller, paired, run, now,
                                   verify_baseline=verify_baseline)
 

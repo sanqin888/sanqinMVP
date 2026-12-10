@@ -106,6 +106,15 @@ class TaskContextTests(unittest.TestCase):
         for forbidden in ("--scope", "--wait", "--pty", "--pipe", "--collect", "--replace"):
             self.assertNotIn(forbidden, args)
 
+    def test_api_quota_blocks_before_systemd_dispatch(self):
+        with patch.object(guard.release, "require_vm_api_budget",
+                          side_effect=ReleaseContractError("quota exhausted")) as budget:
+            with self.assertRaises(ReleaseContractError):
+                task.submit(self.identity, run=self.observe_command, now=lambda: self.fixture.time)
+        budget.assert_called_once_with(fixtures.NEW)
+        self.assertFalse(self.calls)
+        self.assertFalse(self.fixture.marker.exists())
+
     def test_unknown_dispatch_result_is_not_retried_or_assumed_to_have_failed(self):
         observe = Mock(side_effect=ReleaseContractError("unknown dispatch"))
         with self.assertRaises(ReleaseContractError):

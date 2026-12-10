@@ -116,7 +116,7 @@ def _start_and_verify_locked(root: int, jobs_root: int, identity: str, attempt: 
     if controller is None:
         import deploy_release as controller
     if fetch is None:
-        fetch = lambda path: release.github_json(path, token=os.environ.get("GITHUB_TOKEN") or None)
+        fetch = release.github_json
     def bounded(args, **kwargs):
         kwargs["timeout"] = min(kwargs.get("timeout", 15), 45)
         return run(args, **kwargs)

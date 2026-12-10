@@ -26,7 +26,7 @@ from typing import Any
 
 from release_contract import (
     REPOSITORY, ReleaseContractError, checked_digest,
-    discover_release, github_json, require_sha, sealed_release_for_sha,
+    discover_release, github_json, require_sha, require_vm_api_budget, sealed_release_for_sha,
 )
 
 # C4-B fixed host layout. Do NOT infer the active runtime from the checked-out
@@ -422,7 +422,7 @@ def check_main_advance(current_sha: str, candidate_sha: str) -> None:
 
 def latest_candidate(current_sha: str) -> dict[str, Any]:
     candidate = discover_release(
-        fetch=lambda path: github_json(path, token=os.environ.get("GITHUB_TOKEN") or None)
+        fetch=github_json
     )
     target = require_sha(candidate["sourceSha"])
     check_main_advance(current_sha, target)
@@ -467,7 +467,7 @@ def verify_rollback_images(previous: str) -> None:
     """
     release = sealed_release_for_sha(
         previous,
-        fetch=lambda path: github_json(path, token=os.environ.get("GITHUB_TOKEN") or None),
+        fetch=github_json,
     )
     for name in IMAGE_NAMES:
         image = release["images"][name]
@@ -659,6 +659,7 @@ def deploy(*, execute: bool, apply_migrations: bool = False) -> None:
             "candidate has pending migrations; review SQL, compatibility, "
             "backup and maintenance window, then explicitly use --apply-migrations"
         )
+    require_vm_api_budget(target)
     # Durable pending record comes before any mutable production change.
     write_state("pending", current=target, previous=current, reason="rollout-start")
     try:
@@ -707,6 +708,7 @@ def rollback(*, execute: bool) -> None:
     verify_rollback_images(previous)
     if candidate_migration_status(previous):
         raise DeploymentBlocked("rollback image requires unapplied migrations; manual recovery required")
+    require_vm_api_budget(previous)
     write_state("pending", current=previous, previous=current, reason="rollback-start")
     update_env_sha(previous)
     try:

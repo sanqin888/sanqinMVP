@@ -1,5 +1,9 @@
 # GHCR 发布与 Runtime 状态
 
+## 2026-12-10 UTC：统一生产 GitHub API 认证（本地待审）
+
+main S 89439bcf 已正式 CI #7918 / publish #15 双 seal；现场新 Bootstrap、正式 retain 296144ae…成功（临时只读 PAT），但匿名额度耗尽且独立 systemd run/cleanup 不继承此认证。用户批准长期 root 私有 Fine-grained PAT；新候选统一 release_contract.py 的 VM GitHub GET 认证及首装/日常发布/回滚 quota 门禁，不改变 CI workflow seal token、GHCR 认证、来源核验、固定集合或停写/失败保持。建议90天轮换，凭据仅 /etc/sanq-runtime-auth/github-token、root0700/0600、完整整机快照仍包含凭据；现场另行配置/核验，不提交 token。详见 [0J](Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0j-2026-12-10-utc--fi-github-api-readiness)。当前源码未推送/CI/生产；旧已保留候选不得首装，下一准确 S 的 CI/main seal/材料及现场准入重新验收；生产 NO-GO。
+
 ## 2026-12-08：正式 main 封存与 B1-S3 材料通过
 
 **MAIN_SEALED / B1_S3_CLOSED / B1_S4_2_PREPARATION_CLOSED / PRODUCTION_NO-GO。** 用户晋级 S=`38d09fa2f072a1cf4087e6bc312f05a9bcdfb422` 的 [CI #7908](https://github.com/sanqin888/sanqinMVP/actions/runs/47902390417) 与 [publish #14](https://github.com/sanqin888/sanqinMVP/actions/runs/47909981685) 已 SUCCESS；Runtime archive SHA256 `83326d6fea5c7d12d0290da99124eedc71c2a90f48abc28c45e156f90a49610f` 与双 seal 经正式 Mac verifier 核验。旧 a84b7200 原件也已通过历史封存与差异审阅；Kit SHA256 `870f2d486b0a2e2c9b33b6a3100d64d82deac52659a210124714c132e0a968c0`。不重新晋级 main；现役应用 ff5be8d5 与 Runtime a84b7200 尚未更改。生产候选仅私有落盘，待非营业窗口手动整机快照/现场重验及逐项授权；不是安装/迁移/发布许可。详见 [0H 现场回执与维护窗口交接](Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。以下 12-07 未封存状态为历史。

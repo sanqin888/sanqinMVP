@@ -158,7 +158,7 @@ def check_rollback(identity: str, *, approval: str, controller=None,
         remaining()
         return value
     if fetch is None:
-        fetch = lambda path: guard.release.github_json(path, token=os.environ.get("GITHUB_TOKEN") or None)
+        fetch = guard.release.github_json
     def bounded_fetch(path):
         remaining()
         value = fetch(path)
@@ -209,6 +209,7 @@ def submit(identity: str, *, approval=None, rollback_approval=None,
                                           **job._observations(original))
         _need(original["candidate"]["sourceSha"] != original["current"]["applicationSha"],
               "target is already the current release")
+        guard.release.require_vm_api_budget(original["candidate"]["sourceSha"])
     args = ["systemd-run", "--unit=" + _unit(identity), "--service-type=oneshot",
             "--remain-after-exit", "--no-block", "--slice=system.slice",
             "--property=User=root", "--property=Restart=no", "--property=KillMode=control-group",
@@ -243,8 +244,7 @@ def run_task(identity: str, *, approval=None, rollback_approval=None, run=collec
           and callable(getattr(getattr(controller, "RELEASE_LINE", None), "subn", None)),
           "installed controller APIs are incomplete; do not enter maintenance")
     if fetch is None:
-        fetch = lambda path: guard.release.github_json(
-            path, token=os.environ.get("GITHUB_TOKEN") or None)
+        fetch = guard.release.github_json
     deadline = clock() + RUN_BUDGET_SECONDS
     def remaining():
         value = deadline - clock()
@@ -360,7 +360,7 @@ def _prepare_migration_container_locked(root, jobs_root, identity, attempt, appr
           and callable(getattr(guard, "_register_created_migration_locked", None))
           and callable(getattr(guard.migration, "creation_config", None)), "migration APIs are incomplete")
     if fetch is None:
-        fetch = lambda path: guard.release.github_json(path, token=os.environ.get("GITHUB_TOKEN") or None)
+        fetch = guard.release.github_json
     job._no_pending(jobs_root)
     _need(set(os.listdir(root)) == {guard.MARKER}, "unresolved maintenance leftovers")
     record = guard._read(root)
@@ -426,7 +426,7 @@ def _execute_registered_migration_locked(root, jobs_root, identity, attempt, app
     if controller is None:
         import deploy_release as controller
     if fetch is None:
-        fetch = lambda path: guard.release.github_json(path, token=os.environ.get("GITHUB_TOKEN") or None)
+        fetch = guard.release.github_json
     deadline = clock() + 900
     def bounded(args, **kwargs):
         remaining = deadline - clock()

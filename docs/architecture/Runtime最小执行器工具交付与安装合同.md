@@ -1,5 +1,9 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-10 UTC — Unified GitHub API Authentication & Rate-Limit Readiness（本地待审）
+
+正式 S 89439bcf 双端 systemd 真实响应复验通过；W1 快照 Sanq-AWS-FI-89439bcf-pre-20261210 available，旧 Bootstrap/Retention 经单独授权清理，新 Bootstrap 五源绑定、正式 Retain RID 296144ae…在临时只读 PAT 下成功。无安装提交/Writer Freeze；旧 S 的匿名 API 403/remaining=0 与独立 systemd run/cleanup 不继承 Shell token 暴露全生命周期风险。用户批准 VM 长期保存仓库专用只读 Fine-grained PAT。现有 release_contract.py 为统一 owner：仅固定 Linux /opt/sanq/runtime 与 /opt/sanq/install-bootstrap/<S> 源的 GET 使用 root 私有 /etc/sanq-runtime-auth/github-token（0700目录/0600单链接普通文件、固定 FD/NOFOLLOW/元数据重验、拒绝重定向/跨仓/写入/环境及匿名回退）。Mac/CI 本地 GITHUB_TOKEN 和可信 Actions seal 写入保持原义；不使用 MCP 或 GHCR 凭据。Root 只读 api-preflight、正式 retain/submit、安装 intent 前与日常发布/回滚 arm 前检查实际 core 剩余额度（首装3000、日常1000为保守准入线，非预约或实测上界）；清理与只读本地 status/logs 不新增额度门槛。保持既有 fresh source/CI/seal 核验、双锁/状态/失败保持/1800s、17+Manifest、九helper、五bootstrap、三dropin、精确 sudo/systemd argv/环境集合，不引入第三方依赖或持久事务 schema。真实凭据由用户后续独立落盘，不进 Kit/逻辑恢复归档/日常配置备份；整机快照会包含它，须限制访问、轮换/撤销及恢复后重验。详见 [FI-GitHub API 0J](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0j-2026-12-10-utc--fi-github-api-readiness)。源码与离线测试候选待 CI；新 main S/双 seal/独立五源/Kit/RID/现场凭据验收后方可继续首装。当前 89439bcf 保持惰性已保留，不复用提交，不自动删除。
+
 ## 2026-12-09 — FI-Systemd Compatibility 双端最小修复（本地待审）
 
 旧正式 S 38d09fa2 的生产首装在 D3-C-P3C 只读 Status 阶段受阻：Ubuntu 22.04 对 not-found unit 即使加 --all，Mac 仅返回9/11字段、VM 34/41字段；SSH RC=0，旧 parser 拒绝。用户批准新 Runtime S 与双端最小修复，网站保持维护。仅 Mac Status 与 VM 历史 Evidence-query 对明确 not-found/inactive/dead/Transient=no/空 Type 和 InvocationID 接受经取证的 service 属性缺失或显式空值；loaded 仍要求全部字段及原 argv 校验，活动 task context、原始 manager 字节比较、双锁/事务/证据/1800s/固定交付清单不变。无新依赖或协议版本。未执行测试或 CI（MCP-workspace 无执行权限），生产 NO-GO；须 CI、用户晋级新 main 与封存、新 Kit/Retention/bootstrap/grants 独立重审，禁止覆盖旧材料。详见 [FI-Systemd 0I](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0i-2026-12-09--fi-systemd-compatibility)。
