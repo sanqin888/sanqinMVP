@@ -1,6 +1,21 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态（2026-12-09）：FI_SYSTEMD_COMPAT_LOCAL_REVIEW_PENDING / INGRESS_ISOLATED / EXACT_GRANTS_REVOKED / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** 0I 优先于 0H 历史时点。B0、B2-S1 容量计时保持原限定关闭；B2 最小权限创建、正式冻结后快照及 G5 仍 OPEN。
+> **当前状态（2026-12-10 UTC）：FI_GITHUB_API_AUTH_LOCAL_REVIEW_PENDING / MATERIALS_RETAINED_89439bcf / ORIGINAL_INGRESS / EXACT_GRANTS_NOT_ACTIVATED / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** 0J 优先于 0I/0H 历史时点。B0、B2-S1 容量计时保持原限定关闭；B2 最小权限创建、正式冻结后快照及 G5 仍 OPEN。
+
+## 0J. 2026-12-10 UTC — FI-GitHub API Readiness
+
+### 现场事实（操作者回执）
+
+- 正式 S `89439bcf2046e48e97eb4f791e0d95200e182efa` main CI #7918 (48311923150) / publish #15 (48320075762) SUCCESS；Mac 真实 Status 及 VM 34/41 原件本地 parser replay（Legacy/Manual）通过；不声称 root Evidence-query/G5 通过。SSH Agent 密钥重新加载后正式客户端通过；上传须复用已匹配 agent 公钥，固定 host key 不变。
+- W1 新手动快照 `Sanq-AWS-FI-89439bcf-pre-20261210` available，2026-12-10 04:14:43Z，准确生产实例/60 GiB；非冻结后协议快照。经操作者明确授权、双锁及无引用核验，旧 38d09fa2 bootstrap/旧 f896680e… retention 精确清理；新版七原件独立校验、五 bootstrap 落盘通过。首次 retain 返回 BLOCKED；随后只读诊断证 installations 空、源码及调用/归档通过，未带 GITHUB_TOKEN 的 API 403、remaining=0。临时隐藏输入只读 PAT 后正式 retain RC0，04:46Z 持久 RID `296144ae3e771008f29b36ede0af793076a46960e178536371551af85f4e0e0f` 与独立计算匹配；Kit SHA256 `69a4336d098a587b309aedc99f83f54e2eaa8637959e2e28a715b2ad86ccfdc3`、OLD archive SHA256 `8bd4d6c3d6ad1a942841c8cd7c81d47067c70f553bc4f445120ed60fe3323c84`，四份原件保留。未启用精确 grants/新入口隔离、未创建安装事务、未消耗 attempt、未冻结 writer。现役应用 ff5be8d5 / Runtime a84b7200 保持；不使用整机回滚覆盖营业数据。
+- 新缺口不只 retain：首装 submit/run/cleanup/evidence 都重新在线核验，systemd 固定 manager 空 Environment/EnvironmentFiles/PassEnvironment/UnsetEnvironment 且启动隔离 env；日常 application plan/run/migration/start/finalize/rollback 也用同一 API。60/h 匿名不足；认证通常 5000/h，但共享/secondary 限流、过期与网络故障仍可能阻断，不能承诺在线可用。
+
+### 用户批准的最小实现
+
+- 固定 root 持久配置 `/etc/sanq-runtime-auth/github-token`，目录 root:root 0700，普通文件 root:root 0600、单硬链接、有限 ASCII Fine-grained PAT（一个可选 LF）。逐级 FD/NOFOLLOW/权限及身份复验；仅 Linux 固定部署或准确 S bootstrap 的 release_contract.py 读取。VM GET 不接受环境/显式 token 覆盖或匿名回退；拒绝跨仓/非字面路径/写入/重定向，禁用 VM 请求代理环境，保留系统 TLS 校验与 15s 单请求限制。Mac/CI 保留显式/环境认证，Actions seal 仍使用独立写权限工作流 token。未改变 GitHub 来源/CI/双 seal/lineage 新鲜度、任务上下文、权限及双锁合同；不设置全局 systemd 环境。
+- 统一 release_contract.github_json 读取入口，所有现有 release callers 不再各自取环境 token。新增 root-only api-preflight（准确 SHA 的真实 commit GET 及 core quota headers，输出非权威 JSON），安装 retain/submit/intent 之前、日常 submit/arm 之前和旧 controller pending 前重新查 quota。暂定首装3000、日常1000剩余额度准入线；不是已测完整上界、额度预留或成功承诺。拒绝过期/低额度/缺字段等，不新增自动等待、重试或恢复。cleanup 不添加额度阈值，仍依赖原在线证据；冻结后的失败仍遵循既有保留/事故合同。暂不引入跨请求持久 cache，不改变 fresh reads；精确请求量、耗时及故障后证据链待真机验收。
+- root 凭据写入/轮换是独立操作者动作：建议90天 Fine-grained PAT，仅 sanqin888/sanqinMVP，Contents/Actions/Commit statuses read，Metadata read（自动），其他 no access。到期前至少7天预备新 token；无活动 manager/安装事务时在原两锁控制下检查固定路径，隐藏输入写同目录 root0600独占临时文件、fsync、原子 rename、父目录 fsync；不进入命令行/env/日志/仓库/Kit/应用配置。用新 source 的固定 root CLI 检查 `/usr/bin/python3 -I -S -B /opt/sanq/install-bootstrap/<S>/ops/release/release_contract.py api-preflight --source-sha <S> --operation installation`，安装后对 `/opt/sanq/runtime/ops/release/release_contract.py` 使用 `--operation release` 和准确候选 SHA。仅输出额度/身份，无 token；全套发布 proof 仍由实际 owner 核验。无冻结/活动事务时轮换并核新凭据后吊销旧；恢复主机或怀疑快照泄露应更换并吊销旧 token。应用配置备份只含 .env/docker-compose.yml，现有 recovery payload 固定 allowlist 不纳入此 /etc 文件；AWS **整机快照包含该凭据**，不可声称快照脱敏，权限/保留/恢复时换证须纳入运维。root 等价用户（含 docker 管理权）不由 0600 隔离。
+- 当前本地分支 fix/runtime-unified-github-api-auth-20261210，基于 dev@2571cc9d。离线 fixture 测真实临时 FD/权限/链接/更换、认证优先级/redirect/VM只读/CI写入、401/403/429/预算、retain/submit/arm/intent 前阻断；未运行测试或 CI（MCP-workspace 权限限制）。保持现有固定交付集合及 C1/CPython/R2 暂停；完整 D4 deferred。现有 89439bcf 仅保留，不提交；新正式 S 经 CI/用户晋级 main/双 seal 后重新准备 Kit/五源/真实 RID，用户独立批准生产凭据落盘与旧候选清理、新窗口快照和授权。G5 特权查询、实际 systemd run/cleanup 环境、端到端 API 请求量、独立 AWS 创建/见证/业务停写仍 OPEN。
 
 ## 0I. 2026-12-09 — FI-Systemd Compatibility
 

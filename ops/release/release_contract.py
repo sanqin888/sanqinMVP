@@ -8,19 +8,30 @@ This script has no Docker pull, deployment, environment edit or database action.
 from __future__ import annotations
 
 import argparse
+import contextlib
 import datetime as dt
 import hashlib
 import json
 import os
 import re
+import stat
 import sys
 from pathlib import Path
 from typing import Any
 from urllib.error import HTTPError, URLError
-from urllib.request import Request, urlopen
+from urllib.request import HTTPRedirectHandler, ProxyHandler, Request, build_opener, urlopen
 
 REPOSITORY = "sanqin888/sanqinMVP"
 GITHUB_API = "https://api.github.com"
+# Root-managed host configuration, not a Runtime bundle member or CI secret.
+VM_PAT_DIRECTORY = "sanq-runtime-auth"
+VM_PAT_FILENAME = "github-token"
+VM_PAT_MAX_BYTES = 256
+VM_PAT_OWNER_UID = 0
+VM_PAT_OWNER_GID = 0
+# Admission floors, not reservations or proofs of future API availability.
+VM_INSTALL_MIN_REMAINING = 3000
+VM_RELEASE_MIN_REMAINING = 1000
 RELEASE_CONTEXT = "sanq/paired-images-published"
 SHA_PATTERN = re.compile(r"^[a-f0-9]{40}$")
 DIGEST_PATTERN = re.compile(r"^sha256:[a-f0-9]{64}$")
@@ -179,26 +190,160 @@ def validate_proof(value: Any) -> dict[str, Any]:
     return value
 
 
-def github_json(path: str, *, token: str | None = None, payload: Any = None) -> Any:
+def _vm_api_context() -> bool:
+    """Only the two fixed deployed source trees use the persistent host PAT."""
+    return sys.platform == "linux" and re.fullmatch(
+        r"/opt/sanq/(?:runtime|install-bootstrap/[a-f0-9]{40})/ops/release/release_contract\.py",
+        str(Path(__file__).absolute()),
+    ) is not None
+
+
+def _pat_directory(info, *, private: bool = False) -> None:
+    if (not stat.S_ISDIR(info.st_mode) or info.st_uid != VM_PAT_OWNER_UID
+            or info.st_gid != VM_PAT_OWNER_GID or stat.S_IMODE(info.st_mode) & 0o7022
+            or (private and stat.S_IMODE(info.st_mode) != 0o700)):
+        raise ReleaseContractError("GitHub VM credential directory metadata differs")
+
+
+def _pat_stamp(info):
+    return (info.st_dev, info.st_ino, info.st_uid, info.st_gid, info.st_mode,
+            info.st_nlink, info.st_size, info.st_mtime_ns, info.st_ctime_ns)
+
+
+def _read_vm_pat_from(directory: int) -> str:
+    """Read the single fixed, private file by FD; never follow links or log bytes."""
+    _pat_directory(os.fstat(directory), private=True)
+    before_dir = _pat_stamp(os.fstat(directory))
+    fd = os.open(VM_PAT_FILENAME, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC,
+                 dir_fd=directory)
+    try:
+        before = os.fstat(fd)
+        if (not stat.S_ISREG(before.st_mode) or before.st_uid != VM_PAT_OWNER_UID
+                or before.st_gid != VM_PAT_OWNER_GID or stat.S_IMODE(before.st_mode) != 0o600
+                or before.st_nlink != 1 or not 0 < before.st_size <= VM_PAT_MAX_BYTES):
+            raise ReleaseContractError("GitHub VM credential file metadata differs")
+        raw = os.read(fd, VM_PAT_MAX_BYTES + 1)
+        if (len(raw) != before.st_size
+                or _pat_stamp(before) != _pat_stamp(os.fstat(fd))
+                or _pat_stamp(before) != _pat_stamp(os.stat(
+                    VM_PAT_FILENAME, dir_fd=directory, follow_symlinks=False))
+                or before_dir != _pat_stamp(os.fstat(directory))):
+            raise ReleaseContractError("GitHub VM credential changed during read")
+        # Fine-grained PAT only; one optional terminal LF, no control bytes.
+        if re.fullmatch(rb"github_pat_[A-Za-z0-9_]{20,245}\n?", raw) is None:
+            raise ReleaseContractError("GitHub VM credential format differs")
+        return raw.decode("ascii").removesuffix("\n")
+    finally:
+        os.close(fd)
+
+
+def _read_vm_pat() -> str:
+    if not _vm_api_context() or os.geteuid() != 0:
+        raise ReleaseContractError("GitHub VM credential requires the fixed root Runtime context")
+    flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    try:
+        with contextlib.ExitStack() as stack:
+            parent = os.open("/", flags)
+            stack.callback(os.close, parent)
+            _pat_directory(os.fstat(parent))
+            held = []
+            for name in ("etc", VM_PAT_DIRECTORY):
+                child = os.open(name, flags, dir_fd=parent)
+                stack.callback(os.close, child)
+                _pat_directory(os.fstat(child), private=name == VM_PAT_DIRECTORY)
+                held.append((parent, name, child, _pat_stamp(os.fstat(child))))
+                parent = child
+            token = _read_vm_pat_from(parent)
+            for parent, name, child, stamp in held:
+                if (stamp != _pat_stamp(os.fstat(child)) or stamp != _pat_stamp(
+                        os.stat(name, dir_fd=parent, follow_symlinks=False))):
+                    raise ReleaseContractError("GitHub VM credential path changed during read")
+            return token
+    except OSError:
+        raise ReleaseContractError("GitHub VM credential missing or unreadable") from None
+
+
+class _RejectGitHubRedirect(HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ReleaseContractError("GitHub VM API redirect refused")
+
+
+def _github_response(path: str, *, token: str | None = None, payload: Any = None):
     if not path.startswith(f"/repos/{REPOSITORY}/"):
         raise ReleaseContractError("GitHub API path outside the fixed SanQ repository")
+    vm = _vm_api_context()
+    if vm:
+        if payload is not None:
+            raise ReleaseContractError("GitHub VM API is read-only")
+        # All owner endpoints have literal ASCII paths. Do not let an encoded
+        # separator, dot segment, fragment or control escape the repository.
+        resource = path.partition("?")[0]
+        if (not path.isascii() or any(ord(c) <= 32 or ord(c) == 127 for c in path)
+                or "%" in resource or "\\" in resource or "#" in path
+                or any(part in ("", ".", "..") for part in resource[1:].split("/"))):
+            raise ReleaseContractError("GitHub VM API path is not a literal repository resource")
+        # The fixed host file is authoritative; never fall back to inherited
+        # environment, an explicit caller token, or anonymous traffic on error.
+        token = _read_vm_pat()
+    elif payload is None and token is None:
+        # Preserve local Mac review and CI environment authentication.
+        token = os.environ.get("GITHUB_TOKEN") or None
     headers = {
         "Accept": "application/vnd.github+json",
         "User-Agent": "sanq-paired-release-contract/1",
         "X-GitHub-Api-Version": "2022-11-28",
     }
-    if token:
-        headers["Authorization"] = f"Bearer {token}"
     data = None if payload is None else json.dumps(payload).encode("utf-8")
     if data is not None:
         headers["Content-Type"] = "application/json"
     request = Request(GITHUB_API + path, data=data, headers=headers)
+    if token:
+        # In particular, never copy the bearer header to a redirected request.
+        request.add_unredirected_header("Authorization", f"Bearer {token}")
     try:
-        with urlopen(request, timeout=15) as response:
-            return json.load(response)
-    except (HTTPError, URLError, TimeoutError) as exc:
-        # Never log request headers, tokens or authenticated error bodies.
-        raise ReleaseContractError(f"GitHub release API request failed: {type(exc).__name__}") from exc
+        opener = build_opener(ProxyHandler({}), _RejectGitHubRedirect()).open if vm else urlopen
+        with opener(request, timeout=15) as response:
+            return json.load(response), response.headers
+    except HTTPError as exc:
+        if exc.code in (403, 429) and (exc.headers or {}).get("X-RateLimit-Remaining") == "0":
+            raise ReleaseContractError("GitHub release API primary rate limit exhausted") from None
+        if exc.code == 401:
+            raise ReleaseContractError("GitHub release API authentication rejected") from None
+        raise ReleaseContractError(f"GitHub release API request failed: HTTP {exc.code}") from None
+    except (URLError, TimeoutError) as exc:
+        # Never log request headers, tokens, URLs or authenticated error bodies.
+        raise ReleaseContractError(f"GitHub release API request failed: {type(exc).__name__}") from None
+
+
+def github_json(path: str, *, token: str | None = None, payload: Any = None) -> Any:
+    return _github_response(path, token=token, payload=payload)[0]
+
+
+def require_vm_api_budget(source_sha: str, *, installation: bool = False) -> dict | None:
+    """Fresh authenticated core-quota observation, before a production mutation.
+
+    Local/CI model callers retain their existing transport. No quota reservation,
+    retry, sleep, trust substitution or future-availability guarantee.
+    """
+    source = require_sha(source_sha)
+    if not _vm_api_context():
+        return None
+    minimum = VM_INSTALL_MIN_REMAINING if installation else VM_RELEASE_MIN_REMAINING
+    value, headers = _github_response(f"/repos/{REPOSITORY}/commits/{source}")
+    if not isinstance(value, dict) or value.get("sha") != source:
+        raise ReleaseContractError("GitHub VM API preflight source differs")
+    counts = []
+    for key in ("X-RateLimit-Limit", "X-RateLimit-Remaining", "X-RateLimit-Reset"):
+        field = headers.get(key)
+        if not isinstance(field, str) or re.fullmatch(r"[0-9]{1,12}", field) is None:
+            raise ReleaseContractError("GitHub VM API quota evidence missing or malformed")
+        counts.append(int(field))
+    limit, remaining, reset = counts
+    if (headers.get("X-RateLimit-Resource") != "core" or not minimum <= remaining <= limit
+            or reset <= 0):
+        raise ReleaseContractError("GitHub VM API quota below maintenance admission floor")
+    return {"sourceSha": source, "limit": limit, "remaining": remaining,
+            "resetEpoch": reset, "minimumRemaining": minimum, "canExecute": False}
 
 
 def is_sealed_status(status: Any) -> bool:
@@ -461,18 +606,22 @@ def main() -> int:
     discover = sub.add_parser("discover", help="Read-only: newest sealed main SHA")
     discover.add_argument("--max-commits", type=int, default=20)
     discover.add_argument("--pretty", action="store_true")
+    preflight = sub.add_parser("api-preflight", help="Root VM read-only authenticated quota observation")
+    preflight.add_argument("--source-sha", required=True)
+    preflight.add_argument("--operation", choices=("installation", "release"), required=True)
     args = parser.parse_args()
     try:
         if args.command == "verify":
             run_verify(args)
         elif args.command == "seal":
             run_seal(args)
+        elif args.command == "api-preflight":
+            report = require_vm_api_budget(args.source_sha, installation=args.operation == "installation")
+            if report is None:
+                raise ReleaseContractError("API preflight requires the fixed VM Runtime or bootstrap")
+            print(json.dumps(report, sort_keys=True))
         else:
-            token = os.environ.get("GITHUB_TOKEN") or None
-            candidate = discover_release(
-                fetch=lambda path: github_json(path, token=token),
-                max_commits=args.max_commits,
-            )
+            candidate = discover_release(fetch=github_json, max_commits=args.max_commits)
             print(json.dumps(candidate, indent=2 if args.pretty else None))
     except (ReleaseContractError, OSError, ValueError, KeyError, TypeError) as exc:
         print(f"Release contract blocked: {exc}", file=sys.stderr)

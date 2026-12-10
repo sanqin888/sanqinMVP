@@ -1,5 +1,9 @@
 # Current 12-context dependency graph
 
+## 2026-12-10 UTC — Unified GitHub API Authentication & Rate-Limit Readiness（本地待审）
+
+Runtime/Ops 同 owner 内 release_contract.py 统一固定 VM root 私有只读 PAT 与 core quota 预检，既有 release consumers 复用该 owner；无新跨上下文 import、owner/SCC、业务基线、第三方依赖、数据库、17+Manifest/九helper/五bootstrap/三dropin集合变化。新增独立 host 私有配置及 root 只读诊断，不增加 sudoers/manager 属性或持久事务 schema，不将凭据纳入恢复包；整机快照仍包含它。未运行 scanner/CI/现场，生产 NO-GO。详见 [0J](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0j-2026-12-10-utc--fi-github-api-readiness)。
+
 ## 2026-12-09 — FI-Systemd Compatibility（本地待审）
 
 Runtime/Ops 同 owner 内两处历史只读解析修复；无新导入边、依赖包、业务 owner、SCC、架构基线或17+Manifest/九helper/五bootstrap/三dropin集合变化（bootstrap源码字节改变，需新S）。活动 manager 校验和外部/持久化协议不变，不建立双读/回退路径。未运行 scanner/CI；生产 NO-GO。

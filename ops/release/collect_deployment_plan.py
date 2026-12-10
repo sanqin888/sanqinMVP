@@ -321,7 +321,7 @@ def collect(target_sha: str, *, controller=None, run=command, fetch=None,
     if controller is None:
         import deploy_release as controller
     if fetch is None:
-        fetch = lambda path: release.github_json(path, token=os.environ.get("GITHUB_TOKEN") or None)
+        fetch = release.github_json
     observe = SimpleNamespace(
         run=lambda args, **_: run(args).strip(),
         compose=lambda sha, *args, **_: run(_compose(controller, *args)).strip())
@@ -371,7 +371,7 @@ def collect_rollback(*, controller=None, run=command, fetch=None, cache_images=T
     if controller is None:
         import deploy_release as controller
     if fetch is None:
-        fetch = lambda path: release.github_json(path, token=os.environ.get("GITHUB_TOKEN") or None)
+        fetch = release.github_json
     store.check_maintenance_clear()
     before, installed, environment = _snapshot(controller, run)
     state_raw = _private_bytes(controller.STATE, 0, maximum=16384)
@@ -466,7 +466,7 @@ def review_sql(raw: bytes, identity: str, *, fetch=None) -> dict:
     _need(sum(item["bytes"] for item in review["migrations"]) <= MAX_OUTPUT,
           "SQL review exceeds bounded output; explicit separate review required")
     if fetch is None:
-        fetch = lambda path: release.github_json(path, token=os.environ.get("GITHUB_TOKEN") or None)
+        fetch = release.github_json
     rows = _sql_texts(review["migrations"], review["targetSha"], fetch)
     result = {**review, "migrations": rows, "mode": "SQL_REVIEW_ONLY"}
     _need(len(json.dumps(result, indent=2).encode("utf-8")) + 1 <= MAX_OUTPUT,
@@ -503,7 +503,7 @@ def review_rollback_sql(raw: bytes, identity: str, *, fetch=None) -> dict:
     _need(sum(item["bytes"] for item in migrations) <= MAX_OUTPUT,
           "rollback SQL review exceeds bounded output; separate review required")
     if fetch is None:
-        fetch = lambda path: release.github_json(path, token=os.environ.get("GITHUB_TOKEN") or None)
+        fetch = release.github_json
     rows = _sql_texts(migrations, review["currentSha"], fetch)
     result = {**review, "extraAppliedMigrations": rows, "mode": "ROLLBACK_SQL_REVIEW_ONLY"}
     _need(len(json.dumps(result, indent=2).encode("utf-8")) + 1 <= MAX_OUTPUT,
