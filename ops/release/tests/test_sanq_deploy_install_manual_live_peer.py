@@ -1,13 +1,16 @@
-"""D2: private manual transport over local pipes only; no SSH or AWS."""
+"""Private manual transport over local pipes and PTYs; no SSH or AWS."""
 import contextlib
 import datetime as dt
+import errno
 import io
 import os
 from pathlib import Path
+import pty
 import subprocess
 import sys
 import tempfile
 import time
+import tty
 import unittest
 from unittest import mock
 
@@ -74,6 +77,43 @@ class PrivateIdentityTests(unittest.TestCase):
 
 
 class BoundedInputTests(unittest.TestCase):
+    def _pty_pair(self):
+        master, slave = pty.openpty()
+        self.addCleanup(os.close, master)
+        self.addCleanup(os.close, slave)
+        self.assertTrue(os.isatty(slave))
+        tty.setraw(slave)
+        for fd in (master, slave):
+            os.set_blocking(fd, False)
+        return master, slave
+
+    def test_real_pty_read_write_without_default_selector(self):
+        master, slave = self._pty_pair()
+        deadline = time.monotonic() + 5
+        guard = lambda: deadline - time.monotonic()
+        terminal = manual._BoundedText(slave, slave, guard)
+        operator_side = manual._BoundedText(master, master, guard)
+        # Reproduce the unavailable Darwin default backend even on Linux.
+        # Both sides still perform actual nonblocking IO on the PTY pair.
+        with mock.patch.object(manual.selectors, "DefaultSelector",
+                               side_effect=OSError(errno.EINVAL, "TTY unsupported")) as default:
+            self.assertEqual(terminal.write("TTY-PROBE\n"), len("TTY-PROBE\n"))
+            self.assertEqual(operator_side.readline(128), "TTY-PROBE\n")
+            self.assertEqual(operator_side.write("ACK\n"), len("ACK\n"))
+            self.assertEqual(terminal.readline(128), "ACK\n")
+            default.assert_not_called()
+
+    def test_real_pty_no_input_expires_shared_deadline(self):
+        _, slave = self._pty_pair()
+        deadline = time.monotonic() + 0.1
+        terminal = manual._BoundedText(slave, slave, lambda: deadline - time.monotonic())
+        with self.assertRaises(frames.FrameRejected):
+            terminal.readline(128)
+        self.assertGreaterEqual(time.monotonic(), deadline)
+        # A subsequent write cannot start a fresh budget.
+        with self.assertRaises(frames.FrameRejected):
+            terminal.write("late\n")
+
     def test_eof_control_bytes_and_overlong_line_rejected(self):
         for payload in (b"", b"bad\x00\n", b"a" * 128):
             with self.subTest(payload=payload):

@@ -1,6 +1,22 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态（2026-12-10 UTC）：FI_GITHUB_API_AUTH_LOCAL_REVIEW_PENDING / MATERIALS_RETAINED_89439bcf / ORIGINAL_INGRESS / EXACT_GRANTS_NOT_ACTIVATED / LIVE_NOT_EXECUTED / PRODUCTION_NO-GO。** 0J 优先于 0I/0H 历史时点。B0、B2-S1 容量计时保持原限定关闭；B2 最小权限创建、正式冻结后快照及 G5 仍 OPEN。
+> **当前状态（2026-12-10 UTC）：FI_MAC_TTY_FIX_LOCAL_REVIEW_PENDING / MATERIALS_RETAINED_0310b396 / ORIGINAL_INGRESS_RESTORED / EXACT_GRANTS_REVOKED / NO_INSTALLATION_TRANSACTION / PRODUCTION_NO-GO。** 0K 优先于 0J/0I/0H 历史时点。网站恢复访问，首装未执行；B0、B2-S1 容量计时保持原限定关闭；B2 最小权限创建、正式冻结后快照及 G5 仍 OPEN。
+
+## 0K. 2026-12-10 UTC — FI-MAC TTY Compatibility
+
+### 现场回执及恢复营业
+
+- 正式 S `0310b396a58ba4287b1e595a5426c7bdb0493fe9` main CI #7924 (48491135364)、publish #16 (48495092121) 成功；新预切换整机快照 available，非冻结后协议快照。五 bootstrap 与正式 retain 通过，真实 RID `21036a40d8c32342097dd2e24badf4e7a72a95e6c72262bcde94a966950da70c`；Kit SHA256 `c5c2b96ba92458e83bbf26ca38d1623a6bbe551bcd5adb10d6cc126a177771b6`。长期 root PAT 已落盘，retain 后 quota 4717、正式提交前 4666，均大于3000；未证真实 systemd 子进程安装链或全流程额度。
+- 两精确 grants 激活与冷缓存检查、独立密码 sudo 及 root evidence 可达（无事务 BLOCKED）通过。B1-S5-R3 私有候选封存、Nginx 切换/旧 worker 退出、Clover Dev Tunnel 暂停、MCP 保持；现场3/3本机、28/28 Origin、32/32公网与日志关联，现役四容器健康且未变，未冻结内部 writer。用户确认第三方暂停、无在途订单/支付、POS 停止和独立救援，批准本窗口 Root 人工创建正式快照例外及 sanq-operator 独立只读见证；不扩展为今后授权或最小权限验收。
+- 12:02:11Z 起的 Mac 声明窗口内，正式 CLI 未显示 START，返回 BLOCKED_OR_UNKNOWN_NO_RESUBMIT，launchBoundaryReached/localAttemptConsumedOrUnknown/localAttemptDurableObserved 均 false。Root 双锁独立核 manager not-found、无 installation-runs、maintenance 空；Mac attempt 不存在、offhost 空，官方 status not-found。没有本轮正式协议快照、writer freeze、Runtime 替换或 migration。两临时 grants 精确撤销，完整 visudo 与原四份配置摘要、backup 权限一致。
+- 用户明确要求恢复营业。操作者报告原两站点链接恢复、原生效 Nginx 摘要 `2fbddabdd452e3eb4f902eeefa20fbe5f1db0ec659d869dffc05a11041157d6c` 匹配、reload active、Clover Dev Tunnel 恢复、MCP active、四容器 healthy/always。公网恢复脚本在首页 HTTP 308（原脚本只接受200）停止，用户另确认网站已可正常访问；不虚报后续三条 HTTP 探测或实际支付/外卖交易已验收。现役应用 ff5be8d5 / Runtime a84b7200 保持，保留 PAT、S/RID、安装材料及历史快照；本轮现场窗口结束，禁止重交。
+
+### 根因与限定修复（本地待审）
+
+- 真机 Darwin CPython 3.14.10：固定模块、profile、Attempt 初始化/绑定、window、target、review、TTY open/nonblocking 全过；实际 /dev/tty 的 KqueueSelector 读/写 register 均 OSError EINVAL。Linux pipe 测试不能覆盖此形态。操作者独立实机 SelectSelector 读/写注册、非阻塞写、准确 TTY-PROBE 换行读取、截止超时均 PASS；第一次读测试到期未收到输入，随后真实读/写/超时完整通过。该独立探针不是修复后正式代码运行或安装证明。
+- 基于最新 dev@d66083a9，分支 `fix/runtime-fi-mac-tty-selector-20261210`。仅在既有 sanq_install_manual_live_peer.py 的 _BoundedText._wait 固定选 SelectSelector（无运行时 fallback）。保留所有 guard、共享单调截止、非阻塞 FD/有界 ASCII/128/24KiB、START/READY/WITNESS/APPROVE/REJECT、原件耐久、Attempt、SSH 与 VM 合同。sanq_install_live/sanq_deploy/sanq_deploy_manual 的 DefaultSelector 监听子进程 pipe 或本地 pipe，不在此修复范围；VM/Linux 和暂停 C1 路径不改。
+- 新增两项离线回归方法：真实 pty.openpty 双向非阻塞 IO + 模拟 DefaultSelector EINVAL（旧实现应失败），真实 PTY 无输入到期且后续写不得重获预算。原管道/拒绝/超时/三帧回归及现有 CI 3.14.10/default/3.10 不变；CI 为 Linux fixture，非真实 Darwin 运行。无新增依赖、模块/交付件或持久/外部合同，内部原子修复。MCP-workspace 未运行 lint/build/test；等待用户审阅、PR/dev/CI。
+- 新客户端修复仍须在真实 Mac 上直接测试修复后的 _BoundedText/_terminal（仅本地，不调用 submit/consume/open_live），然后使用正式可信来源重新准备材料及现场窗口。当前没有独立 Mac 客户端版本准入合同，不以未封存 dev 或手改旧 checkout 绕过旧 S。即使五 bootstrap/17 runtime 内容相同，也不能自动复用跨 S 的 retention/精确 grants；是否可减少下一批重复现场操作，按新正式 source、实际材料合同和现场证据另审。保留1800秒、原双锁及所有不变量；不自动创建新快照/清理旧材料/恢复安装。G5 后置、D4 deferred、C1/自建CPython/R2 暂停不变。
 
 ## 0J. 2026-12-10 UTC — FI-GitHub API Readiness
 
