@@ -100,6 +100,17 @@ class SupervisedWriterStageTests(unittest.TestCase):
             self.observe()
         self.assertEqual(reached, [True])
 
+    def test_api_quota_failure_precedes_intent_and_fence(self):
+        before = copy.deepcopy(self.base.combined.docker.containers)
+        with patch.object(installer.release, "require_vm_api_budget",
+                          side_effect=ReleaseContractError("quota exhausted")) as budget:
+            with self.assertRaises(ReleaseContractError):
+                self.observe()
+        budget.assert_called_once_with(self.source, installation=True)
+        self.assertFalse(self.base.marker.exists())
+        self.assertFalse(self.base.reloads)
+        self.assertEqual(before, self.base.combined.docker.containers)
+
     def test_manager_failure_precedes_marker_and_gate_writes(self):
         with patch.object(self, "manager", side_effect=ReleaseContractError("manager unavailable")), \
              self.assertRaises(ReleaseContractError):

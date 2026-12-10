@@ -1215,6 +1215,8 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                         "requiresSnapshotValidation": True, "requiresHostRecheck": True}
                 except BaseException:
                     raise release.ReleaseContractError("FENCE_UNCONFIRMED: review snapshot input and retained installation evidence") from None
+            # Check fresh authenticated headroom before any durable intent or fence.
+            release.require_vm_api_budget(value["sourceSha"], installation=True)
             with _installation_application_ownership(application_progress):
                 result["installationIntent"] = _write_installation_intent_locked(
                     folders, identity, result, recheck=recheck, load_gates=load_gates if _load_deny_gates else None,
@@ -7490,6 +7492,7 @@ def _installation_task_submit(retention_id, source_sha, *, input_fd=0, output_fd
                 kit, _, record = _retained_contents(materials, retained)
                 _need(record["sourceSha"] == source, "submission source differs from retained material")
                 check_source = sources.enter_context(_bound_bootstrap_sources(kit, source, fetch=fetch))
+                release.require_vm_api_budget(source, installation=True)
                 anchor = _state_parent()
                 try:
                     with _private_directory(anchor, "deploy-state") as state:
@@ -7780,7 +7783,7 @@ def main(argv=None):
     query.add_argument("--retention-id", required=True)
     supplied = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(supplied)
-    fetch = lambda path: release.github_json(path, token=os.environ.get("GITHUB_TOKEN") or None)
+    fetch = release.github_json
     try:
         if args.command in ("installation-manual-submit", "installation-manual-run", "installation-manual-cleanup"):
             _need(list(supplied) == [args.command, "--source-sha", args.source_sha,
@@ -7811,6 +7814,7 @@ def main(argv=None):
             result = verify_materials(_read_artifact(args.kit, MAX_KIT), args.source_sha, fetch=fetch)
         elif args.command == "retain":
             _bootstrap_invocation(args.source_sha)
+            release.require_vm_api_budget(args.source_sha, installation=True)
             result = _retain_from_bound_bootstrap(_read_artifact(args.kit, MAX_KIT), args.source_sha,
                 _read_artifact(args.current_runtime_archive, bundle.MAX_ARCHIVE_BYTES),
                 args.current_source_sha, fetch=fetch)

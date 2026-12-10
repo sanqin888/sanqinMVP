@@ -167,6 +167,15 @@ class InstallationSubmissionTests(unittest.TestCase):
         self.assertEqual(self.waits, [])
         self.materials.assert_no_install_effect()
 
+    def test_api_quota_blocks_before_client_spawn_or_install_effect(self):
+        with patch.object(installer.release, "require_vm_api_budget",
+                          side_effect=ReleaseContractError("quota exhausted")) as budget:
+            result, opened = self.submit()
+        self.assertEqual(result, 1)
+        budget.assert_called_once_with(self.source, installation=True)
+        opened.assert_not_called()
+        self.materials.assert_no_install_effect()
+
     def test_initial_bad_source_or_material_refuses_before_client_spawn(self):
         source = self.bootstrap / installer.BOOTSTRAP
         source.write_bytes(source.read_bytes() + b"# drift\n")

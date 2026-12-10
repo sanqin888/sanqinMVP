@@ -247,6 +247,21 @@ class BootstrapMaterialEntryTests(unittest.TestCase):
         self.assertEqual(raised.exception.code, 2)
         self.private.assert_no_install_effect()
 
+    def test_public_retain_quota_failure_has_no_private_write(self):
+        args = ["retain", "--source-sha", delivery.SHA, "--kit", "kit",
+                "--current-runtime-archive", "old", "--current-source-sha", delivery.OLD]
+        output = io.StringIO()
+        with patch.object(installer.release, "require_vm_api_budget",
+                          side_effect=ReleaseContractError("quota exhausted")) as budget, \
+             patch.object(installer, "_read_artifact") as read, \
+             patch.object(installer, "_retain_from_bound_bootstrap") as retain, \
+             contextlib.redirect_stdout(output):
+            self.assertEqual(installer.main(args), 1)
+        budget.assert_called_once_with(delivery.SHA, installation=True)
+        read.assert_not_called()
+        retain.assert_not_called()
+        self.private.assert_no_install_effect()
+
     def test_public_retain_checks_invocation_before_opening_artifacts_and_does_not_leak_paths(self):
         output = io.StringIO()
         with patch.object(installer.os, "geteuid", return_value=1000), \

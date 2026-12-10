@@ -1,5 +1,9 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-10 UTC — Unified GitHub API Authentication & Rate-Limit Readiness
+
+**LOCAL_REVIEW_PENDING / MATERIALS_RETAINED_89439bcf / PRODUCTION_NO-GO。** 分支 `fix/runtime-unified-github-api-auth-20261210`，dev@2571cc9d。生产操作者真实 Mac/VM parser 复验、W1 快照与新材料切换通过；匿名 API 403/remaining=0，临时 PAT 后正式 retain 成功，未提交/停写/激活新 grants。用户批准长期只读 PAT；在 release_contract.py owner 增加固定 root 私有凭据、VM 只读/拒绝匿名回退、非权威 API 额度预检，保留 CI seal 与来源重验；更新现有 release consumers 和 retain/submit/arm/intent 门禁。离线测试候选，未执行 CI；无业务 owner/数据库/依赖/固定交付清单改变。独立凭据生产落盘、下一正式 S/Kit/RID、真实 systemd lifecycle/G5、请求预算计时与快照恢复换证待验。详见 [0J](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0j-2026-12-10-utc--fi-github-api-readiness)。
+
 ## 2026-12-09 — FI-Systemd Compatibility 双端最小修复
 
 **LOCAL_REVIEW_PENDING / PRODUCTION_NO-GO。** 基于 dev@76238949，分支 `fix/runtime-fi-systemd-not-found-compatibility-20261209`；操作者完成 S4-3/4/5、入口技术隔离、Target/SSH 后，旧 S 的 systemctl not-found 属性缺失阻断，临时两 grant 已撤销，无事务、无停写。用户批准维持网站维护及新 S 双端修复。Mac 9/11、VM 34/41 的有界历史只读兼容，loaded 与活动身份守卫不变；两测试文件增加缺失/矛盾/loaded/真实解析器原件读回回归，未运行 CI 或现场。无依赖、数据库、owner/导入边变化。旧 S/材料保留，新正式发布与现场准备需独立授权。详见 [FI-Systemd 0I](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0i-2026-12-09--fi-systemd-compatibility)。

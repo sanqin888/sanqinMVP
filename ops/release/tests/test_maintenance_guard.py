@@ -149,6 +149,15 @@ class MaintenanceFlowTests(unittest.TestCase):
         self.assertFalse(self.marker.exists())
         self.assertEqual(self.mutations(), [])
 
+    def test_api_quota_blocks_before_marker_or_writer_changes(self):
+        with patch.object(guard.release, "require_vm_api_budget",
+                          side_effect=ReleaseContractError("quota exhausted")) as budget:
+            with self.assertRaises(ReleaseContractError):
+                self.freeze()
+        budget.assert_called_once_with(NEW)
+        self.assertFalse(self.marker.exists())
+        self.assertEqual(self.mutations(), [])
+
     def test_changed_plan_blocks_before_any_marker_or_policy_change(self):
         values = inputs()
         values["current"]["configurationSha256"] = "f" * 64
