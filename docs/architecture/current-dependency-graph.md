@@ -1,6 +1,10 @@
 # Current 12-context dependency graph
 
-## 2026-12-12 UTC — R5-B safe stage diagnostics（本地待审）
+## 2026-12-12 UTC — R5-C1 验收及 R5-D 用户决议（本地待审）
+
+R5-A/B 已合并（#3109/#3110，CI #7931/#7933 SUCCESS），真实 Lab 初始 run/cleanup manager context、空材料拒绝、Journal 接收 scoped PASS。用户批准完整 Lab 首装前置 WAIVED、G5 移至生产首装后恢复营业前；未改变任何源码、owner/导入边/SCC、12-context 基线、兼容路径、固定交付/权限/持久协议或 CI。仅验证地点/顺序调整，不重开 D4、C1/CPython/R2，不标 restoreProven。独立业务控制及新正式材料/现场审批仍阻断生产。scanner/本批 CI 未运行。详见 [FI-MAC-1B9 §0N](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0n-2026-12-12-utc--r5-c1-验收与-r5-d-生产首用决议)。
+
+## 2026-12-12 UTC — R5-B safe stage diagnostics（历史实施记录，已合并，最新见上节）
 
 R5-A PR #3109，CI #7931（48933696715）SUCCESS，squash 合并 dev@8cf26bac282814c587df58a22164d62db9c93979；仅离线 CI，不是实际 systemd 249 活任务证明。 Runtime/Ops 同 owner 仅新增标准库 contextvars/socket 与现有 Systemd Journal 非权威本地诊断出口，无新增业务/跨上下文导入边、owner、SCC、权限、依赖包、数据库、固定交付集合、Mac/VM 帧或持久事务合同。无新兼容迁移路径；R5-B scanner/CI 未运行，生产 NO-GO。详见 [0M](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0m-2026-12-12-utc--r5-b-safe-stage-diagnostics)。
 

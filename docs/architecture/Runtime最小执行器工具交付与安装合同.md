@@ -1,5 +1,9 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-12 UTC — R5-C1 现场验收及生产首用顺序（本地待审）
+
+R5-A/B 已合并 dev@a010adb3，CI #7931/#7933 SUCCESS；真实 G3 Lab run/cleanup 初次 Manager Context/空材料拒绝/Journal scoped PASS。用户明确批准取消完整 Lab 首装前置，将完整首装及 G5 后置于生产非营业维护窗口，接受停业与恢复风险。只改变验收地点与先后，不改变本合同的工具集合、来源、两锁、权限、事务/失败语义和时间预算；不视为生产执行授权。G5 需在 installer 恢复原应用/策略、清 marker 后仍有独立业务控制，真实 plan/status/show-plan/logs 通过后才单独审批恢复营业。不执行 apply/rollback 或应用迁移来凑验收。完整 Lab 首装 WAIVED 非 PASS，D4 全量隔离/恢复 deferred、restoreProven=false、PRODUCTION_NO-GO。新正式 S/Kit/RID/Attempt、新保护快照和冻结后 challenge、独立 AWS 见证/离机原件、准确 sudoers 与一次提交审批均保持。详见 [FI-MAC-1B9 §0N](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0n-2026-12-12-utc--r5-c1-验收与-r5-d-生产首用决议)；本节覆盖下文历史顺序。
+
 ## 2026-12-10 UTC — Unified GitHub API Authentication & Rate-Limit Readiness（本地待审）
 
 正式 S 89439bcf 双端 systemd 真实响应复验通过；W1 快照 Sanq-AWS-FI-89439bcf-pre-20261210 available，旧 Bootstrap/Retention 经单独授权清理，新 Bootstrap 五源绑定、正式 Retain RID 296144ae…在临时只读 PAT 下成功。无安装提交/Writer Freeze；旧 S 的匿名 API 403/remaining=0 与独立 systemd run/cleanup 不继承 Shell token 暴露全生命周期风险。用户批准 VM 长期保存仓库专用只读 Fine-grained PAT。现有 release_contract.py 为统一 owner：仅固定 Linux /opt/sanq/runtime 与 /opt/sanq/install-bootstrap/<S> 源的 GET 使用 root 私有 /etc/sanq-runtime-auth/github-token（0700目录/0600单链接普通文件、固定 FD/NOFOLLOW/元数据重验、拒绝重定向/跨仓/写入/环境及匿名回退）。Mac/CI 本地 GITHUB_TOKEN 和可信 Actions seal 写入保持原义；不使用 MCP 或 GHCR 凭据。Root 只读 api-preflight、正式 retain/submit、安装 intent 前与日常发布/回滚 arm 前检查实际 core 剩余额度（首装3000、日常1000为保守准入线，非预约或实测上界）；清理与只读本地 status/logs 不新增额度门槛。保持既有 fresh source/CI/seal 核验、双锁/状态/失败保持/1800s、17+Manifest、九helper、五bootstrap、三dropin、精确 sudo/systemd argv/环境集合，不引入第三方依赖或持久事务 schema。真实凭据由用户后续独立落盘，不进 Kit/逻辑恢复归档/日常配置备份；整机快照会包含它，须限制访问、轮换/撤销及恢复后重验。详见 [FI-GitHub API 0J](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0j-2026-12-10-utc--fi-github-api-readiness)。源码与离线测试候选待 CI；新 main S/双 seal/独立五源/Kit/RID/现场凭据验收后方可继续首装。当前 89439bcf 保持惰性已保留，不复用提交，不自动删除。
