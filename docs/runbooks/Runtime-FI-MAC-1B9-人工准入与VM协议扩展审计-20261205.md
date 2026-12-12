@@ -1,6 +1,16 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态（2026-12-12 UTC）：R4_SUBMITTED_FAILED / ORIGINAL_RUNTIME_PRESERVED / R4_SAFE_EXIT_HOST_PASS / R5_A_LOCAL_REVIEW_PENDING / PRODUCTION_NO-GO。** 0L 优先于历史时点；网站已恢复访问，R4 Attempt 已消耗，不重交。B0、B2-S1 容量计时保持原限定关闭；B2 最小权限创建、正式冻结后快照及 G5 仍 OPEN。
+> **当前状态（2026-12-12 UTC）：R4_SUBMITTED_FAILED / ORIGINAL_RUNTIME_PRESERVED / R4_SAFE_EXIT_HOST_PASS / R5_A_MERGED / R5_B_LOCAL_REVIEW_PENDING / PRODUCTION_NO-GO。** 0M 优先于 0L 及历史时点；网站已恢复访问，R4 Attempt 已消耗，不重交。B0、B2-S1 容量计时保持原限定关闭；B2 最小权限创建、正式冻结后快照及 G5 仍 OPEN。
+
+## 0M. 2026-12-12 UTC — R5-B safe stage diagnostics
+
+- R5-A PR #3109，CI #7931（48933696715）SUCCESS，squash 合并 dev@8cf26bac282814c587df58a22164d62db9c93979；仅离线 CI，不是实际 systemd 249 活任务证明。
+- dev@8cf26bac，本地分支 `fix/runtime-fi-r5b-safe-stage-diagnostics-20261212`。内部原子修复，仅诊断，不新增 CLI、sudoers、Manager property、持久文件/事务字段或 Mac 协议。既有 root-only bootstrap、五源码绑定、原双锁、期限、写权限、失败 containment 及所有状态权威保持。
+- R5-B 在既有 install_minimal_executor.py owner 内加入 role-local ContextVar 诊断检查点，固定阶段/check/event/reason 和规范 S/RID；仅固定 Linux root bootstrap 向 /run/systemd/journal/socket 发单个 ≤512B 非阻塞 Unix datagram，固定 SYSLOG_IDENTIFIER=sanq-install-diagnostic。每个阶段仅首次 ENTER，失败出口一次 BLOCKED；无 traceback/异常原文/环境/配置/协议帧/凭据，无 stdout/stderr 或文件后备、无子进程/重试。Journal 不可用或队列满时 best effort 丢失，不改变原失败处理；ENTER 不是阶段完成，BLOCKED 不是安装或恢复权威。成功的嵌套 manager/host recheck 恢复外层阶段，失败保留最近检查点；被包装的内部异常分类仍可能较粗。
+- 阶段覆盖 SUBMIT（材料/API/启动/等待）、TASK_ENTRY、MANAGER_CONTEXT（show/属性缺失/DBus/身份/argv/cgroup/exit/deadline）、TARGET_EXCHANGE、HOST_PREFLIGHT（具体主机观测）、INSTALLATION_INTENT、TEMPORARY_GATES、SAVED_WRITERS、WRITER_FREEZE、RECOVERY_RETENTION、SNAPSHOT_REVIEW、OFFHOST_ACK、TOOL_WRITE、GATE_HANDOVER、APPLICATION_RESTART、POLICY_RESTORE、COMPLETION、STOP_POST。错误原因仅 CONTRACT_REJECTED / IO_ERROR / INTERRUPTED / UNEXPECTED_FAILURE，包装异常可能被归为 CONTRACT_REJECTED；若进程被杀、未进入 Python 或 Journal 不可用，BLOCKED 可能缺失。不可用日志不得推断未执行/成功/可重试。
+- Lab 操作者只读观测：`sudo journalctl -t sanq-install-diagnostic --no-pager -o short-iso-precise`；按准确 S/RID、role 和真实 manager invocation/time 相关性检查（submit 位于独立 SSH 进程，不能仅按 unit 查询）；活动 unit 另用 `journalctl -u <exact-unit>`。消息的 S/RID 是经过语法校验的请求身份，不等同来源认证；Journal 的可信 _SYSTEMD_UNIT/_SYSTEMD_INVOCATION_ID/_UID 等 metadata 与原件独立验证，诊断绝不被程序读回作为授权。无日志亦不得重交。
+- 回归使用 mock socket/manager、真实离线管道/原件 fixture：限定消息、不格式化异常、权限/路径、非阻塞单次发送、队列满/不可用、去重与嵌套阶段、缺失属性/错误 DBus、quota/单次 submit、目标帧、完整模拟主任务与 StopPost/late containment，未运行新 CI。
+- 本地源码/回归候选，尚未运行 R5-B CI。需在 G3 Lab 实测 native journal 接收/限额/非阻塞及运行时开销，真实 systemd 249 run/stop-post、完整正常首装与 G5 后才准入新的生产候选；不重交 R4，D4 完整故障/恢复实演 deferred，restoreProven=false。
 
 ## 0L. 2026-12-12 UTC — R5-A Systemd typed empty properties
 
@@ -10,13 +20,13 @@
 - Mac Attempt 04:31:12.480Z 耐久保存，SHA256 `5f821ad4643c4d678f6dec345ec01b78642a369e23a9bd89eaca166b44be8313`；SSH 04:31:12.747Z 公钥成功、sudo 04:31:13.195Z 执行精确 submit。Systemd invocation `b19aa02e858747b0b6cad34b7d445215` 04:31:24.970Z 启动；04:31:25.198Z main RC1，04:31:25.414Z stop-post RC1，正式 status 身份匹配且 failed；evidence RC1，offhost 空，无 challenge、installation-runs 或 maintenance marker。四原容器 ID/StartedAt/restart=always/health 不变，双锁未占用；旧 Runtime a84b7200 的18文件逐字节一致，九 helper + executor 均不存在。无观察到的 writer freeze、工具替换或迁移。
 - 04:45Z 后用户授权安全退出：失败 unit 与 journal 原件保留、两临时 grants 撤销、原 sudo/backup policy 保留、原 Nginx 摘要 `2fbddabdd452e3eb4f902eeefa20fbe5f1db0ec659d869dffc05a11041157d6c` 匹配且维护 worker 排空、原 Clover Dev Tunnel 恢复、APT timers 恢复、Backup/MCP active、3/3本机 readiness 200，用户确认网站可访问；04:47:22Z MCP 独立观察原 Application ff5be8d5、四容器 healthy。未取得完整公网矩阵或 POS/Admin/真实支付与第三方接单复验，不夸大为业务全链验证。保留所有原件、R3/R4 retention 与保护快照，不 reset-failed、不重交旧 RID。
 
-### 缺陷与 R5-A 本地实现
+### 缺陷与 R5-A 实现（已合并 dev）
 
 - Ubuntu systemd 249.11-0ubuntu3.23 / CPython3.10.12 / cgroup v2：同一 failed loaded unit 实测 36/41 文本属性，缺 EnvironmentFiles、ExecCondition、ExecStartPre、ExecStartPost、ExecStop；--all 仍无输出。其余静态属性、两个 Exec argv 匹配。GetUnit 返回准确对象；五项 get-property 分别为 `a(sb) 0` 和 `a(sasbttttuii) 0`，查询前后 invocation 不变。旧 active context / loaded historical query 要求全41项，静态合同不兼容已确认；main 的第一实际拒绝点因无原始异常仍需 Lab 活任务复现，不将失败后探测冒充活任务 PASS。
 - R5-A 在既有 VM owner 的活动 run/cleanup 与 loaded 历史查询内共用窄补充验证：固定 /usr/bin/busctl --system GetUnit 和五项 get-property 白名单，仅允许精确 unit/对象路径/接口/类型/空数组、原 deadline 内读回同一 show 原文；其余缺失、非空、错误、代次漂移均拒绝。完整属性不额外查询，not-found 历史例外及 Mac/外部/持久合同不变。无新依赖包或交付件；既有系统 busctl 可用性与实际延迟仍须在 Lab 验证。
 - 同一调用最多 1 次原 show、1 次 GetUnit、5 次属性、1 次原 show 读回；复用既有 root-only bounded host client、固定环境/无 shell/输出上限和 30s active/20s history deadline，不刷新预算、不执行任何 manager mutation。精确 object path 由受校验 RID 构造，不使用任意返回路径作为 argv。完整 show 不调用 busctl；loaded 历史查询对这五项已显式出现的非空值也拒绝，仍返回原文本观察，不升级为历史成功；原 not-found 的七项缺失规则保持原义。多次查询不是原子快照；原进程身份、cgroup、argv、退出环境和 caller 重验保持。
-- 基于 dev@edc2b5ab，本地分支 `fix/runtime-fi-r5a-systemd-typed-properties-20261212`，内部原子修复；活动 run/stop-post、人工/旧认证模式、loaded history 与固定命令白名单、错签名/非空/缺其他属性/换代/截止回归。fixture 的 live PID/state 为合成，五项原始输出形态源于现场；未执行测试或 CI。Mac 协议、双锁、1800s、固定交付集合、状态权威、权限及失败保持不变。没有新增兼容迁移路径、依赖包/数据库或架构边界变化。
-- 本地待审、未运行 CI/真实活任务。R5-B 阶段诊断与 R5-C 真实 G3 Lab 完整首装/G5 为建议的下一生产前置门禁，需单独实施与现场授权；不以旧生产首用决议绕过已观察故障。D4 全量故障/恢复实演仍 deferred，C1/自建 CPython/R2 暂停不变，restoreProven=false。 R5-B 诊断仅计划、未实施；下一次正式生产须新 S/Kit/RID、独立审批，不修改封存 R4 代码或复用 Attempt。
+- 基于 dev@edc2b5ab，本地分支 `fix/runtime-fi-r5a-systemd-typed-properties-20261212`，内部原子修复；活动 run/stop-post、人工/旧认证模式、loaded history 与固定命令白名单、错签名/非空/缺其他属性/换代/截止回归。fixture 的 live PID/state 为合成，五项原始输出形态源于现场；PR #3109 / CI #7931 SUCCESS / merge dev@8cf26bac，未执行真实活任务。Mac 协议、双锁、1800s、固定交付集合、状态权威、权限及失败保持不变。没有新增兼容迁移路径、依赖包/数据库或架构边界变化。
+- R5-A 已合并 dev 且 CI 成功，真实活任务未执行。R5-B 阶段诊断与 R5-C 真实 G3 Lab 完整首装/G5 为下一生产前置门禁，需单独实施与现场授权；不以旧生产首用决议绕过已观察故障。D4 全量故障/恢复实演仍 deferred，C1/自建 CPython/R2 暂停不变，restoreProven=false。 R5-B 本地候选见 0M；下一次正式生产须新 S/Kit/RID、独立审批，不修改封存 R4 代码或复用 Attempt。
 
 ## 0K. 2026-12-10 UTC — FI-MAC TTY Compatibility
 

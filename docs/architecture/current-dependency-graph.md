@@ -1,8 +1,12 @@
 # Current 12-context dependency graph
 
-## 2026-12-12 UTC — R5-A Systemd typed empty properties（本地待审）
+## 2026-12-12 UTC — R5-B safe stage diagnostics（本地待审）
 
-Runtime/Ops 同 owner 内修复固定 host observation；增加既有 Systemd 自带 busctl 的精确只读 argv 白名单与缺失空数组核验，不新增权限、业务 owner、跨上下文导入/SCC、架构基线、依赖包、持久/外部协议或17+Manifest/九helper/五bootstrap/三dropin集合。Bootstrap 源码字节改变，需新 S。属于内部原子修复，无临时双读迁移路径或兼容登记变动。未运行 scanner/CI；R4 失败已安全退出，生产 NO-GO。详见 [0L](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0l-2026-12-12-utc--r5-a-systemd-typed-empty-properties)。
+R5-A PR #3109，CI #7931（48933696715）SUCCESS，squash 合并 dev@8cf26bac282814c587df58a22164d62db9c93979；仅离线 CI，不是实际 systemd 249 活任务证明。 Runtime/Ops 同 owner 仅新增标准库 contextvars/socket 与现有 Systemd Journal 非权威本地诊断出口，无新增业务/跨上下文导入边、owner、SCC、权限、依赖包、数据库、固定交付集合、Mac/VM 帧或持久事务合同。无新兼容迁移路径；R5-B scanner/CI 未运行，生产 NO-GO。详见 [0M](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0m-2026-12-12-utc--r5-b-safe-stage-diagnostics)。
+
+## 2026-12-12 UTC — R5-A Systemd typed empty properties（已合并 dev）
+
+Runtime/Ops 同 owner 内修复固定 host observation；增加既有 Systemd 自带 busctl 的精确只读 argv 白名单与缺失空数组核验，不新增权限、业务 owner、跨上下文导入/SCC、架构基线、依赖包、持久/外部协议或17+Manifest/九helper/五bootstrap/三dropin集合。Bootstrap 源码字节改变，需新 S。属于内部原子修复，无临时双读迁移路径或兼容登记变动。R5-A CI #7931 SUCCESS、PR #3109 已合并；未执行真实活任务。R4 失败已安全退出，生产 NO-GO。详见 [0L](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0l-2026-12-12-utc--r5-a-systemd-typed-empty-properties)。
 
 ## 2026-12-10 UTC — FI-MAC TTY Compatibility（本地待审）
 
