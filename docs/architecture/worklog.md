@@ -1,5 +1,9 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-12 UTC — R5-A Systemd typed empty properties
+
+**LOCAL_REVIEW_PENDING / R4_FAILED_SAFE_EXIT_HOST_PASS / PRODUCTION_NO-GO。** dev@edc2b5ab，分支 `fix/runtime-fi-r5a-systemd-typed-properties-20261212`。生产 R4 正式 S=60686798、RID=dd3213ca… 已实际消耗 Mac Attempt 并创建同代 systemd unit；主任务 228ms 后 RC=1、StopPost RC=1。无 installation-runs/marker，四原容器连续健康，原 Runtime 18/18 字节相同、10 新文件 absent；两精确 grants 撤销、原 Nginx/Clover 与 APT timer 恢复，网站访问用户确认、MCP 独立健康观察通过。R4 失败原件及快照保留，禁止重交。Jammy 249 loaded failed unit 仅 36/41 文本属性，--all 无效；五项原 D-Bus 类型均为零元素。静态不兼容已确认，真实活任务首次失败点待 Lab 复现。 R5-A 在既有 VM owner 的活动 run/cleanup 与 loaded 历史查询内共用窄补充验证：固定 /usr/bin/busctl --system GetUnit 和五项 get-property 白名单，仅允许精确 unit/对象路径/接口/类型/空数组、原 deadline 内读回同一 show 原文；其余缺失、非空、错误、代次漂移均拒绝。完整属性不额外查询，not-found 历史例外及 Mac/外部/持久合同不变。无新依赖包或交付件；既有系统 busctl 可用性与实际延迟仍须在 Lab 验证。 新增活动/历史回归及手动模式覆盖；未运行测试/CI，R5-B/C 后续另批，D4 deferred。详见 [0L](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0l-2026-12-12-utc--r5-a-systemd-typed-empty-properties)。
+
 ## 2026-12-10 UTC — FI-MAC TTY Compatibility
 
 **LOCAL_REVIEW_PENDING / ORIGINAL_INGRESS_RESTORED / EXACT_GRANTS_REVOKED / PRODUCTION_NO-GO。** dev@d66083a9，分支 `fix/runtime-fi-mac-tty-selector-20261210`。正式 S=0310b396 长期 PAT/retain/精确 grants/公网隔离现场通过，实际 Mac KqueueSelector TTY EINVAL 在 START 前阻断；无事务/attempt/停写，精确 grants 撤销，原 Nginx/Clover Tunnel 恢复，用户确认网站可访问（HTTP 308 后续探测未完成）。SelectSelector 独立真机读写/截止通过；最小 adapter 修复和两项真实 PTY 回归，owner/协议/依赖/VM 交付集合不变。未运行 CI 或修复后 Mac 实机客户端；正式来源及下一窗口待验。详见 [0K](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0k-2026-12-10-utc--fi-mac-tty-compatibility)。

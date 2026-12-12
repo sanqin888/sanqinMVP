@@ -1413,7 +1413,7 @@ def _bounded_host_client(args, *, deadline, _writer=None, _installation_gate_api
         _need(type(_writer) is tuple and len(_writer) == 5
               and args == _saved_writer_args(*_writer), "unreviewed installation writer command")
     _need(os.geteuid() == 0 and (_docker_allowed(args) or _systemd_allowed(args) or _installation_task_show_allowed(args)
-          or _runtime_observation_allowed(args) or args == [*SYSTEMCTL, "daemon-reload"]
+          or _installation_task_bus_allowed(args) or _runtime_observation_allowed(args) or args == [*SYSTEMCTL, "daemon-reload"]
           or _writer is not None or _installation_gate_api or _application_start is not None or _policy_restore is not None),
           "unreviewed or unprivileged Host observation")
     _need(not any(os.environ.get(key) for key in (
@@ -6882,6 +6882,84 @@ def _installation_task_show_allowed(args):
     return match is not None and args == _installation_task_show_args(match.group(1))
 
 
+# Jammy systemctl show omits these empty array properties even with --all.
+# Only a typed empty reply from the exact loaded unit can supply a missing value.
+INSTALL_TASK_EMPTY_ARRAYS = {
+    "EnvironmentFiles": "a(sb)",
+    "ExecCondition": "a(sasbttttuii)",
+    "ExecStartPre": "a(sasbttttuii)",
+    "ExecStartPost": "a(sasbttttuii)",
+    "ExecStop": "a(sasbttttuii)",
+}
+INSTALL_TASK_BUS = ("/usr/bin/busctl", "--system")
+INSTALL_TASK_BUS_NAME = "org.freedesktop.systemd1"
+
+
+def _installation_task_bus_object(retention_id):
+    return ("/org/freedesktop/systemd1/unit/sanq_2druntime_2dinstall_2d"
+            + _installation_task_id(retention_id) + "_2eservice")
+
+
+def _installation_task_bus_get_unit_args(retention_id):
+    unit = INSTALL_TASK_PREFIX + _installation_task_id(retention_id) + ".service"
+    return [*INSTALL_TASK_BUS, "call", INSTALL_TASK_BUS_NAME,
+            "/org/freedesktop/systemd1", INSTALL_TASK_BUS_NAME + ".Manager",
+            "GetUnit", "s", unit]
+
+
+def _installation_task_bus_property_args(retention_id, key):
+    _need(type(key) is str and key in INSTALL_TASK_EMPTY_ARRAYS,
+          "unreviewed installation bus property")
+    return [*INSTALL_TASK_BUS, "get-property", INSTALL_TASK_BUS_NAME,
+            _installation_task_bus_object(retention_id), INSTALL_TASK_BUS_NAME + ".Service", key]
+
+
+def _installation_task_bus_allowed(args):
+    if type(args) is not list or not all(type(v) is str for v in args):
+        return False
+    if len(args) == 9:
+        match = re.fullmatch(re.escape(INSTALL_TASK_PREFIX) + r"([a-f0-9]{64})\.service", args[-1])
+        return match is not None and args == _installation_task_bus_get_unit_args(match.group(1))
+    if len(args) == 7:
+        match = re.fullmatch(r"/org/freedesktop/systemd1/unit/sanq_2druntime_2dinstall_2d"
+                             r"([a-f0-9]{64})_2eservice", args[4])
+        return (match is not None and args[-1] in INSTALL_TASK_EMPTY_ARRAYS
+                and args == _installation_task_bus_property_args(match.group(1), args[-1]))
+    return False
+
+
+def _installation_task_complete_empty_properties(fields, raw, retention_id, *, deadline):
+    """Fill only independently verified empty arrays; never infer absence as empty.
+
+    Use the caller's original deadline and re-read the same manager observation
+    before returning any supplemented fields. This is not atomic D-Bus evidence
+    and does not replace the caller's invocation, process or ownership checks.
+    """
+    missing = set(INSTALL_TASK_KEYS) - set(fields)
+    _need(fields.get("LoadState") == "loaded"
+          and set(fields) <= set(INSTALL_TASK_KEYS)
+          and missing <= set(INSTALL_TASK_EMPTY_ARRAYS),
+          "incomplete installation manager properties")
+    _need(all(fields[key] == "" for key in INSTALL_TASK_EMPTY_ARRAYS if key in fields),
+          "nonempty installation manager array property")
+    if not missing:
+        return fields
+    invocation = fields["InvocationID"]
+    _need(re.fullmatch(r"[a-f0-9]{32}", invocation) is not None and invocation != "0" * 32,
+          "installation bus query requires a loaded manager generation")
+    object_path = _installation_task_bus_object(retention_id)
+    observed = _bounded_host_client(_installation_task_bus_get_unit_args(retention_id), deadline=deadline)
+    _need(observed == 'o "' + object_path + '"\n', "installation bus unit object differs")
+    for key, signature in INSTALL_TASK_EMPTY_ARRAYS.items():
+        if key in missing:
+            value = _bounded_host_client(_installation_task_bus_property_args(retention_id, key),
+                                         deadline=deadline)
+            _need(value == signature + " 0\n", "installation bus property is not a typed empty array")
+    _need(_bounded_host_client(_installation_task_show_args(retention_id), deadline=deadline) == raw
+          and time.monotonic() < deadline, "installation manager changed during bus observation")
+    return {**fields, **{key: "" for key in missing}}
+
+
 def _installation_task_exec_matches(raw, args):
     # Exactly one manager command entry. Runtime metadata is not an argv suffix.
     return (type(raw) is str and len(raw) <= 16384 and raw.count("argv[]=") == 1
@@ -6941,7 +7019,7 @@ def _installation_task_context(source_sha, retention_id, role, *, deadline, manu
         _need(separator == "=" and key in INSTALL_TASK_KEYS and key not in fields,
               "ambiguous installation manager property")
         fields[key] = value
-    _need(set(fields) == set(INSTALL_TASK_KEYS), "incomplete installation manager properties")
+    fields = _installation_task_complete_empty_properties(fields, raw, retention_id, deadline=deadline)
     expected = {
         "LoadState": "loaded", "Transient": "yes", "Type": "oneshot", "Restart": "no",
         "RemainAfterExit": "no", "KillMode": "control-group", "NeedDaemonReload": "no",
@@ -7561,8 +7639,8 @@ def _installation_query_manager(source_sha, retention_id, invocation_id, *, manu
     _need(type(manual) is bool, "invalid history admission mode")
     _need(type(invocation_id) is str and re.fullmatch(r"[a-f0-9]{32}", invocation_id)
           and invocation_id != "0" * 32, "invalid stored manager generation")
-    raw = _bounded_host_client(_installation_task_show_args(retention_id),
-                               deadline=time.monotonic() + 20)
+    deadline = time.monotonic() + 20
+    raw = _bounded_host_client(_installation_task_show_args(retention_id), deadline=deadline)
     _need(type(raw) is str and 0 < len(raw.encode("utf-8")) <= 65536
           and all(char == "\n" or 32 <= ord(char) < 127 for char in raw),
           "unreviewed installation manager output")
@@ -7579,9 +7657,8 @@ def _installation_query_manager(source_sha, retention_id, invocation_id, *, manu
     absent_service_keys = {"EnvironmentFiles", "ExecCondition", "ExecStart",
                            "ExecStartPost", "ExecStartPre", "ExecStop", "ExecStopPost"}
     loaded = load_state == "loaded"
-    required = set(INSTALL_TASK_KEYS) if loaded else set(INSTALL_TASK_KEYS) - absent_service_keys
-    _need(required <= set(properties), "incomplete manager query")
     if loaded:
+        properties = _installation_task_complete_empty_properties(properties, raw, retention_id, deadline=deadline)
         _need(properties["Transient"] == "yes" and properties["Type"] == "oneshot"
               and properties["InvocationID"] == invocation_id
               and _installation_task_exec_matches(properties["ExecStart"],
@@ -7593,6 +7670,7 @@ def _installation_query_manager(source_sha, retention_id, invocation_id, *, manu
               and properties["ActiveState"] in ("inactive", "failed"),
               "live or foreign manager cannot establish historical result")
     else:
+        _need(set(INSTALL_TASK_KEYS) - absent_service_keys <= set(properties), "incomplete manager query")
         _need(properties["ActiveState"] == "inactive" and properties["SubState"] == "dead"
               and properties["Transient"] == "no" and properties["Type"] == ""
               and properties["InvocationID"] == ""
