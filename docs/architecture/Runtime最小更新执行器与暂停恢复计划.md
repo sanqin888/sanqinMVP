@@ -1,12 +1,20 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
-## 2026-12-12 UTC — R5-A Systemd typed empty properties（本地待审）
+## 2026-12-12 UTC — R5-B safe stage diagnostics（本地待审）
+
+R5-A PR #3109，CI #7931（48933696715）SUCCESS，squash 合并 dev@8cf26bac282814c587df58a22164d62db9c93979；仅离线 CI，不是实际 systemd 249 活任务证明。
+
+R5-B 在既有 install_minimal_executor.py owner 内加入 role-local ContextVar 诊断检查点，固定阶段/check/event/reason 和规范 S/RID；仅固定 Linux root bootstrap 向 /run/systemd/journal/socket 发单个 ≤512B 非阻塞 Unix datagram，固定 SYSLOG_IDENTIFIER=sanq-install-diagnostic。每个阶段仅首次 ENTER，失败出口一次 BLOCKED；无 traceback/异常原文/环境/配置/协议帧/凭据，无 stdout/stderr 或文件后备、无子进程/重试。Journal 不可用或队列满时 best effort 丢失，不改变原失败处理；ENTER 不是阶段完成，BLOCKED 不是安装或恢复权威。成功的嵌套 manager/host recheck 恢复外层阶段，失败保留最近检查点；被包装的内部异常分类仍可能较粗。
+
+本地源码/回归候选，尚未运行 R5-B CI。需在 G3 Lab 实测 native journal 接收/限额/非阻塞及运行时开销，真实 systemd 249 run/stop-post、完整正常首装与 G5 后才准入新的生产候选；不重交 R4，D4 完整故障/恢复实演 deferred，restoreProven=false。 详见 [0M](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0m-2026-12-12-utc--r5-b-safe-stage-diagnostics)。
+
+## 2026-12-12 UTC — R5-A Systemd typed empty properties（已合并 dev）
 
 生产 R4 正式 S=60686798、RID=dd3213ca… 已实际消耗 Mac Attempt 并创建同代 systemd unit；主任务 228ms 后 RC=1、StopPost RC=1。无 installation-runs/marker，四原容器连续健康，原 Runtime 18/18 字节相同、10 新文件 absent；两精确 grants 撤销、原 Nginx/Clover 与 APT timer 恢复，网站访问用户确认、MCP 独立健康观察通过。R4 失败原件及快照保留，禁止重交。Jammy 249 loaded failed unit 仅 36/41 文本属性，--all 无效；五项原 D-Bus 类型均为零元素。静态不兼容已确认，真实活任务首次失败点待 Lab 复现。
 
 R5-A 在既有 VM owner 的活动 run/cleanup 与 loaded 历史查询内共用窄补充验证：固定 /usr/bin/busctl --system GetUnit 和五项 get-property 白名单，仅允许精确 unit/对象路径/接口/类型/空数组、原 deadline 内读回同一 show 原文；其余缺失、非空、错误、代次漂移均拒绝。完整属性不额外查询，not-found 历史例外及 Mac/外部/持久合同不变。无新依赖包或交付件；既有系统 busctl 可用性与实际延迟仍须在 Lab 验证。
 
-本地待审、未运行 CI/真实活任务。R5-B 阶段诊断与 R5-C 真实 G3 Lab 完整首装/G5 为建议的下一生产前置门禁，需单独实施与现场授权；不以旧生产首用决议绕过已观察故障。D4 全量故障/恢复实演仍 deferred，C1/自建 CPython/R2 暂停不变，restoreProven=false。 详见 [0L](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0l-2026-12-12-utc--r5-a-systemd-typed-empty-properties)。
+PR #3109 / CI #7931 SUCCESS / dev@8cf26bac 已合并，真实活任务未执行。R5-B 阶段诊断与 R5-C 真实 G3 Lab 完整首装/G5 为下一生产前置门禁，需单独实施与现场授权；不以旧生产首用决议绕过已观察故障。D4 全量故障/恢复实演仍 deferred，C1/自建 CPython/R2 暂停不变，restoreProven=false。 详见 [0L](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0l-2026-12-12-utc--r5-a-systemd-typed-empty-properties)。
 
 ## 2026-12-10 UTC — FI-MAC TTY Compatibility（本地待审）
 
