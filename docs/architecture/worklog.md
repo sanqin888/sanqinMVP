@@ -1,5 +1,17 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-12 UTC — R5-C1 现场收口 / R5-D1 生产首用决议
+
+**R5_C1_SCOPED_PASS_CLOSED / FULL_LAB_INSTALL_PRECONDITION_WAIVED / G5_DEFERRED_NOT_RUN / LOCAL_REVIEW_PENDING / PRODUCTION_NO-GO。** 本地 docs/runtime-fi-r5d-production-first-use-20261212，dev@a010adb3。R5-A/B CI 与合并齐；G3 Lab 同版 systemd 249 实测 run/cleanup 初始 Context 均通过后空材料拒绝，6/6 Journal 保存、36/41+五项 D-Bus 类型空值、双锁/无事务/无运行进程通过。用户明确批准取消完整 Lab 前置并接受风险，G5 后置至同一生产维护窗、营业恢复前，未验非 PASS。独立业务控制、正式新 S/Kit/RID、快照/权限/单次 submit/真实 plan 及恢复授权不变；不重交 R4，不切换应用或迁移，D4 完整恢复 deferred、C1/CPython/R2 暂停、restoreProven=false。仅文档同步与生产只读/发布差异审计；无源码/依赖/owner/基线变化，未运行本批 CI，未提交/推送或现场写入。详见 [FI-MAC-1B9 §0N](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0n-2026-12-12-utc--r5-c1-验收与-r5-d-生产首用决议)。
+
+## 2026-12-12 UTC — R5-B safe stage diagnostics
+
+**MERGED_DEV / CI_SUCCESS / R5_C1_SCOPED_PASS / PRODUCTION_NO-GO。** PR #3110 / CI #7933 (48938952010) SUCCESS / merge a010adb3d6cad197fc8fd9f843e74e90ce5192a9；原 dev@8cf26bac，分支 `fix/runtime-fi-r5b-safe-stage-diagnostics-20261212`。R5-B 在既有 install_minimal_executor.py owner 内加入 role-local ContextVar 诊断检查点，固定阶段/check/event/reason 和规范 S/RID；仅固定 Linux root bootstrap 向 /run/systemd/journal/socket 发单个 ≤512B 非阻塞 Unix datagram，固定 SYSLOG_IDENTIFIER=sanq-install-diagnostic。每个阶段仅首次 ENTER，失败出口一次 BLOCKED；无 traceback/异常原文/环境/配置/协议帧/凭据，无 stdout/stderr 或文件后备、无子进程/重试。Journal 不可用或队列满时 best effort 丢失，不改变原失败处理；ENTER 不是阶段完成，BLOCKED 不是安装或恢复权威。成功的嵌套 manager/host recheck 恢复外层阶段，失败保留最近检查点；被包装的内部异常分类仍可能较粗。 新增诊断 transport/角色回归及完整模拟主任务、StopPost 与 late containment 断言；同一 owner/固定交付集合/权限/持久与外部合同不变。R5-B CI 已成功；R5-C1 真实初始 run/cleanup 与 Journal 正常接收 scoped PASS，限额/异常路径与独立开销未实测。完整 Lab 首装前置经用户批准 WAIVED，G5 在生产首装后恢复营业前仍必验；见本次 R5-D1 记录。不重交 R4，D4 完整故障/恢复实演 deferred，restoreProven=false。 详见 [0M](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0m-2026-12-12-utc--r5-b-safe-stage-diagnostics)。
+
+## 2026-12-12 UTC — R5-A Systemd typed empty properties
+
+**MERGED_DEV / CI_SUCCESS / R4_FAILED_SAFE_EXIT_HOST_PASS / PRODUCTION_NO-GO。** PR #3109 / CI #7931 SUCCESS / merge 8cf26bac，原 dev@edc2b5ab，分支 `fix/runtime-fi-r5a-systemd-typed-properties-20261212`。生产 R4 正式 S=60686798、RID=dd3213ca… 已实际消耗 Mac Attempt 并创建同代 systemd unit；主任务 228ms 后 RC=1、StopPost RC=1。无 installation-runs/marker，四原容器连续健康，原 Runtime 18/18 字节相同、10 新文件 absent；两精确 grants 撤销、原 Nginx/Clover 与 APT timer 恢复，网站访问用户确认、MCP 独立健康观察通过。R4 失败原件及快照保留，禁止重交。Jammy 249 loaded failed unit 仅 36/41 文本属性，--all 无效；五项原 D-Bus 类型均为零元素。静态不兼容已确认，真实活任务首次失败点待 Lab 复现。 R5-A 在既有 VM owner 的活动 run/cleanup 与 loaded 历史查询内共用窄补充验证：固定 /usr/bin/busctl --system GetUnit 和五项 get-property 白名单，仅允许精确 unit/对象路径/接口/类型/空数组、原 deadline 内读回同一 show 原文；其余缺失、非空、错误、代次漂移均拒绝。完整属性不额外查询，not-found 历史例外及 Mac/外部/持久合同不变。无新依赖包或交付件；既有系统 busctl 可用性与实际延迟仍须在 Lab 验证。 新增活动/历史回归及手动模式覆盖；CI 已成功，未运行真实活任务，R5-B/C 后续另批，D4 deferred。详见 [0L](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0l-2026-12-12-utc--r5-a-systemd-typed-empty-properties)。
+
 ## 2026-12-10 UTC — FI-MAC TTY Compatibility
 
 **LOCAL_REVIEW_PENDING / ORIGINAL_INGRESS_RESTORED / EXACT_GRANTS_REVOKED / PRODUCTION_NO-GO。** dev@d66083a9，分支 `fix/runtime-fi-mac-tty-selector-20261210`。正式 S=0310b396 长期 PAT/retain/精确 grants/公网隔离现场通过，实际 Mac KqueueSelector TTY EINVAL 在 START 前阻断；无事务/attempt/停写，精确 grants 撤销，原 Nginx/Clover Tunnel 恢复，用户确认网站可访问（HTTP 308 后续探测未完成）。SelectSelector 独立真机读写/截止通过；最小 adapter 修复和两项真实 PTY 回归，owner/协议/依赖/VM 交付集合不变。未运行 CI 或修复后 Mac 实机客户端；正式来源及下一窗口待验。详见 [0K](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0k-2026-12-10-utc--fi-mac-tty-compatibility)。

@@ -237,7 +237,14 @@ class CleanTaskCleanupTests(unittest.TestCase):
         self.assertFalse(json.loads(self.flow.complete.path().read_bytes())["installationComplete"])
 
     def test_cleanup_entry_returns_zero_only_after_clean_audit_without_container_mutation(self):
-        self.assertEqual(self.cleanup(entry=True), 0)
+        events = []
+        def observe(state, event, reason):
+            if state is not None:
+                events.append((state["role"], state["current"][0], event))
+        with patch.object(installer, "_installation_diagnostic_emit", side_effect=observe):
+            self.assertEqual(self.cleanup(entry=True), 0)
+        self.assertIn(("cleanup", "STOP_POST", "ENTER"), events)
+        self.assertFalse(any(event == "BLOCKED" for _, _, event in events))
         self.assertEqual(self.actions, [])
 
     def test_inert_receipt_cannot_override_a_failed_signal_even_after_marker_clear(self):
@@ -256,6 +263,13 @@ class CleanTaskCleanupTests(unittest.TestCase):
         self.flow.complete.path().write_bytes(b"partial")
         with self.assertRaises((ReleaseContractError, ValueError)):
             self.cleanup()
+        failures = []
+        def observe(state, event, reason):
+            if state is not None and event == "BLOCKED":
+                failures.append((state["role"], state["current"][0]))
+        with patch.object(installer, "_installation_diagnostic_emit", side_effect=observe):
+            self.assertEqual(self.cleanup(entry=True), 1)
+        self.assertEqual(failures, [("cleanup", "STOP_POST")])
         self.assertEqual(self.actions, [])
 
     def test_reappearing_foreign_marker_is_preserved_and_blocks_clean_handover(self):
@@ -317,16 +331,36 @@ class TaskEntryCompleteFlowTests(unittest.TestCase):
         return flow, result, statuses
 
     def test_entry_zero_exit_wraps_the_existing_complete_supervised_host_model(self):
-        flow, result, statuses = self.exercise()
+        events = []
+        def observe(state, event, reason):
+            if state is not None:
+                events.append((state["current"][0], event))
+        with patch.object(installer, "_installation_diagnostic_emit", side_effect=observe):
+            flow, result, statuses = self.exercise()
         self.assertEqual(statuses, [0])
+        self.assertEqual({stage for stage, event in events if event == "ENTER"}, {
+            "TASK_ENTRY", "MANAGER_CONTEXT", "TARGET_EXCHANGE", "HOST_PREFLIGHT",
+            "INSTALLATION_INTENT", "TEMPORARY_GATES", "SAVED_WRITERS", "WRITER_FREEZE",
+            "RECOVERY_RETENTION", "SNAPSHOT_REVIEW", "OFFHOST_ACK", "TOOL_WRITE",
+            "GATE_HANDOVER", "APPLICATION_RESTART", "POLICY_RESTORE", "COMPLETION"})
+        self.assertEqual(len(events), len(set(events)))
+        self.assertTrue(all(event == "ENTER" for _, event in events))
+        self.assertIsNone(installer._INSTALL_DIAGNOSTIC.get())
         self.assertTrue(result["installationComplete"])
         self.assertFalse(flow.gate.marker.exists())
         self.assertTrue(flow.association().exists())
         self.assertIs(json.loads(flow.complete.path().read_bytes())["installationComplete"], False)
 
     def test_late_source_error_after_complete_return_contains_originals_under_reacquired_locks(self):
-        flow, _, statuses = self.exercise(late_source=True)
+        failures = []
+        def observe(state, event, reason):
+            if state is not None and event == "BLOCKED":
+                failures.append((state["current"], reason))
+        with patch.object(installer, "_installation_diagnostic_emit", side_effect=observe):
+            flow, _, statuses = self.exercise(late_source=True)
         self.assertEqual(statuses, [1])
+        self.assertEqual(failures, [(("COMPLETION", "FINAL_RECHECK"), "CONTRACT_REJECTED")])
+        self.assertIsNone(installer._INSTALL_DIAGNOSTIC.get())
         flow.complete.assert_contained()
         self.assertFalse(flow.gate.marker.exists())
         self.assertIs(json.loads(flow.complete.path().read_bytes())["installationComplete"], False)

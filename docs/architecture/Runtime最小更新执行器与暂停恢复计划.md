@@ -1,5 +1,27 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
+## 2026-12-12 UTC — R5-C1 CLOSED / R5-D 生产首用（用户批准，本地待审）
+
+R5-A #3109 CI #7931、R5-B #3110 CI #7933 均 SUCCESS/合并 dev@a010adb3。G3 Lab 真实同版 systemd 249 run/cleanup 均通过初始 Manager Context，空 retained materials 预期拒绝；六条 Journal、36/41 与五项强类型空数组、双锁及无安装事务回执齐，R5-C1 SCOPED PASS/CLOSED。未执行完整首装、正常 clean StopPost 或 G5。
+
+用户明确批准取消本轮完整 Lab 首装前置，将完整首装与 G5 放在同一生产非营业维护窗口，接受停业/恢复风险。FULL_LAB_INSTALL_PRECONDITION_WAIVED 非 PASS；G5 仍必验，须有独立业务写入控制在 installer 启动原应用、恢复策略、清 marker 后仍有效。采用 D1 文档/审计 → D2 用户 main 晋级/正式封存 → D3 Mac 材料 → D4 新保护快照/现场准备 → D5 单次首装/新 challenge 快照 → D6 G5/独立审批恢复营业。每项现场动作独立审批；不切换 Application 或迁移，不重交旧 S/RID。D4 全量故障/恢复 deferred，restoreProven=false，C1/自建 CPython/R2 暂停。PRODUCTION_NO-GO；本节覆盖以下历史时点的 Lab 前置门禁。详见 [FI-MAC-1B9 §0N](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0n-2026-12-12-utc--r5-c1-验收与-r5-d-生产首用决议)。
+
+## 2026-12-12 UTC — R5-B safe stage diagnostics（历史实施记录，已合并，最新见上节）
+
+R5-A PR #3109，CI #7931（48933696715）SUCCESS，squash 合并 dev@8cf26bac282814c587df58a22164d62db9c93979；仅离线 CI，不是实际 systemd 249 活任务证明。
+
+R5-B 在既有 install_minimal_executor.py owner 内加入 role-local ContextVar 诊断检查点，固定阶段/check/event/reason 和规范 S/RID；仅固定 Linux root bootstrap 向 /run/systemd/journal/socket 发单个 ≤512B 非阻塞 Unix datagram，固定 SYSLOG_IDENTIFIER=sanq-install-diagnostic。每个阶段仅首次 ENTER，失败出口一次 BLOCKED；无 traceback/异常原文/环境/配置/协议帧/凭据，无 stdout/stderr 或文件后备、无子进程/重试。Journal 不可用或队列满时 best effort 丢失，不改变原失败处理；ENTER 不是阶段完成，BLOCKED 不是安装或恢复权威。成功的嵌套 manager/host recheck 恢复外层阶段，失败保留最近检查点；被包装的内部异常分类仍可能较粗。
+
+本地源码/回归候选，尚未运行 R5-B CI。需在 G3 Lab 实测 native journal 接收/限额/非阻塞及运行时开销，真实 systemd 249 run/stop-post、完整正常首装与 G5 后才准入新的生产候选；不重交 R4，D4 完整故障/恢复实演 deferred，restoreProven=false。 详见 [0M](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0m-2026-12-12-utc--r5-b-safe-stage-diagnostics)。
+
+## 2026-12-12 UTC — R5-A Systemd typed empty properties（已合并 dev）
+
+生产 R4 正式 S=60686798、RID=dd3213ca… 已实际消耗 Mac Attempt 并创建同代 systemd unit；主任务 228ms 后 RC=1、StopPost RC=1。无 installation-runs/marker，四原容器连续健康，原 Runtime 18/18 字节相同、10 新文件 absent；两精确 grants 撤销、原 Nginx/Clover 与 APT timer 恢复，网站访问用户确认、MCP 独立健康观察通过。R4 失败原件及快照保留，禁止重交。Jammy 249 loaded failed unit 仅 36/41 文本属性，--all 无效；五项原 D-Bus 类型均为零元素。静态不兼容已确认，真实活任务首次失败点待 Lab 复现。
+
+R5-A 在既有 VM owner 的活动 run/cleanup 与 loaded 历史查询内共用窄补充验证：固定 /usr/bin/busctl --system GetUnit 和五项 get-property 白名单，仅允许精确 unit/对象路径/接口/类型/空数组、原 deadline 内读回同一 show 原文；其余缺失、非空、错误、代次漂移均拒绝。完整属性不额外查询，not-found 历史例外及 Mac/外部/持久合同不变。无新依赖包或交付件；既有系统 busctl 可用性与实际延迟仍须在 Lab 验证。
+
+PR #3109 / CI #7931 SUCCESS / dev@8cf26bac 已合并，真实活任务未执行。R5-B 阶段诊断与 R5-C 真实 G3 Lab 完整首装/G5 为下一生产前置门禁，需单独实施与现场授权；不以旧生产首用决议绕过已观察故障。D4 全量故障/恢复实演仍 deferred，C1/自建 CPython/R2 暂停不变，restoreProven=false。 详见 [0L](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0l-2026-12-12-utc--r5-a-systemd-typed-empty-properties)。
+
 ## 2026-12-10 UTC — FI-MAC TTY Compatibility（本地待审）
 
 生产 S=0310b396 已完成长期 PAT、正式 retain、精确 grants 及公网隔离；实际 Mac /dev/tty 的 KqueueSelector register EINVAL 导致 D3-C 在 START/SSH/attempt 消耗前阻断。操作者实机 SelectSelector 非阻塞读写/截止通过；两临时 grants 已撤销，原 Nginx 摘要与 Clover/MCP 恢复，用户确认网站可正常访问（首页原始 HTTP 308 使四项脚本未全部执行）。无 writer freeze、安装事务或迁移。仅在既有人工 TTY adapter 固定 SelectSelector，新增真实 PTY 回归两项，保持原截止/协议/来源/权限和 VM 交付集合；未运行 CI，修复后 Mac 本地无提交验证、正式新 S 与下一现场窗口仍待验。G5 后置、D4 deferred、C1/自建CPython/R2 暂停不变。详见 [0K](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0k-2026-12-10-utc--fi-mac-tty-compatibility)。

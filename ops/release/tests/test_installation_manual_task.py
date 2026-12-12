@@ -65,10 +65,18 @@ class ManualTaskIdentityTests(unittest.TestCase):
             return vm._installation_task_context(manager.SHA, manager.RETENTION, fixture.role,
                 deadline=time.monotonic() + 20, manual=True)
         self.assertEqual(observe()["admissionMode"], frames.MANUAL_METHOD)
+        sparse, replies = manager.jammy_shape(fixture.output(), manager.RETENTION)
+        fixture.command.side_effect = [sparse, *replies]
+        self.assertEqual(observe()["role"], "run")
+        fixture.command.side_effect = lambda args, **kwargs: fixture.output()
         with self.assertRaises(ReleaseContractError):
             fixture.context()
         fixture.stop_post()
         self.assertEqual(observe()["role"], "cleanup")
+        sparse, replies = manager.jammy_shape(fixture.output(), manager.RETENTION)
+        fixture.command.side_effect = [sparse, *replies]
+        self.assertEqual(observe()["admissionMode"], frames.MANUAL_METHOD)
+        fixture.command.side_effect = lambda args, **kwargs: fixture.output()
         fixture.props["ExecStopPost"] = fixture.props["ExecStopPost"].replace("installation-manual-cleanup", "installation-cleanup")
         with self.assertRaises(ReleaseContractError):
             observe()

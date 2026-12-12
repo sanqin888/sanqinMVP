@@ -14,6 +14,24 @@ from release_contract import ReleaseContractError
 
 SHA, RETENTION, INVOCATION = "b" * 40, "c" * 64, "d" * 32
 
+# Production 2026-12-12: 36/41 properties on the failed loaded unit,
+# independently observed typed empty replies. Live process fields are synthetic.
+JAMMY_EMPTY = {
+    "EnvironmentFiles": "a(sb) 0\n",
+    "ExecCondition": "a(sasbttttuii) 0\n",
+    "ExecStartPre": "a(sasbttttuii) 0\n",
+    "ExecStartPost": "a(sasbttttuii) 0\n",
+    "ExecStop": "a(sasbttttuii) 0\n",
+}
+
+
+def jammy_shape(raw, retention=RETENTION, missing=tuple(JAMMY_EMPTY)):
+    sparse = "".join(line for line in raw.splitlines(keepends=True)
+                     if line.partition("=")[0] not in missing)
+    object_path = ("/org/freedesktop/systemd1/unit/sanq_2druntime_2dinstall_2d"
+                   + retention + "_2eservice")
+    return sparse, ['o "' + object_path + '"\n', *(JAMMY_EMPTY[key] for key in missing), sparse]
+
 
 class InstallationTaskContextTests(unittest.TestCase):
     def setUp(self):
@@ -103,6 +121,116 @@ class InstallationTaskContextTests(unittest.TestCase):
             with self.subTest(raw=raw[-50:]), patch.object(installer, "_bounded_host_client", return_value=raw), \
                  self.assertRaises(ReleaseContractError):
                 self.context()
+
+    def test_jammy_loaded_main_and_stop_post_complete_only_from_typed_empty_arrays(self):
+        for role in ("run", "cleanup"):
+            if role == "cleanup":
+                self.stop_post()
+            for missing in (tuple(JAMMY_EMPTY), ("ExecStop",), ("EnvironmentFiles", "ExecCondition")):
+                sparse, replies = jammy_shape(self.output(), missing=missing)
+                self.command.reset_mock()
+                self.command.side_effect = [sparse, *replies]
+                with self.subTest(role=role, missing=missing):
+                    observed = self.context()
+                    self.assertEqual(observed["role"], role)
+                    self.assertIs(observed["canExecute"], False)
+                    self.assertIs(observed["installationComplete"], False)
+                    calls = self.command.call_args_list
+                    expected = [installer._installation_task_show_args(RETENTION),
+                                installer._installation_task_bus_get_unit_args(RETENTION),
+                                *(installer._installation_task_bus_property_args(RETENTION, key)
+                                  for key in missing),
+                                installer._installation_task_show_args(RETENTION)]
+                    self.assertEqual([call.args[0] for call in calls], expected)
+                    self.assertEqual(len({call.kwargs["deadline"] for call in calls}), 1)
+
+    def test_bus_query_allowlist_is_exact_and_read_only(self):
+        unit_args = installer._installation_task_bus_get_unit_args(RETENTION)
+        property_args = installer._installation_task_bus_property_args(RETENTION, "ExecStop")
+        self.assertEqual(unit_args, ["/usr/bin/busctl", "--system", "call",
+            "org.freedesktop.systemd1", "/org/freedesktop/systemd1",
+            "org.freedesktop.systemd1.Manager", "GetUnit", "s", self.unit])
+        self.assertEqual(property_args, ["/usr/bin/busctl", "--system", "get-property",
+            "org.freedesktop.systemd1", "/org/freedesktop/systemd1/unit/sanq_2druntime_2dinstall_2d"
+            + RETENTION + "_2eservice", "org.freedesktop.systemd1.Service", "ExecStop"])
+        self.assertTrue(installer._installation_task_bus_allowed(unit_args))
+        for key in JAMMY_EMPTY:
+            self.assertTrue(installer._installation_task_bus_allowed(
+                installer._installation_task_bus_property_args(RETENTION, key)))
+        for candidate in (
+            tuple(unit_args), unit_args + ["--no-pager"],
+            unit_args[:6] + ["StartUnit", "s", self.unit],
+            unit_args[:-1] + ["docker.service"],
+            property_args[:-1] + ["ExecStart"], property_args[:-1] + ["Environment"],
+            property_args[:2] + ["set-property"] + property_args[3:],
+            property_args[:4] + ["/org/freedesktop/systemd1/unit/docker_2eservice"] + property_args[5:],
+            property_args[:1] + ["--user"] + property_args[2:],
+            property_args[:5] + ["org.freedesktop.systemd1.Unit"] + property_args[6:],
+            property_args[:-1] + [None],
+        ):
+            with self.subTest(candidate=candidate):
+                self.assertFalse(installer._installation_task_bus_allowed(candidate))
+
+    def test_bounded_host_client_admits_only_root_fixed_bus_reads(self):
+        args = installer._installation_task_bus_property_args(RETENTION, "ExecStop")
+        # Exercise the real host allowlist, but never launch a subprocess.
+        with patch.dict(os.environ, {}, clear=True), \
+             patch.object(installer.os, "geteuid", return_value=0) as uid, \
+             patch.object(installer.subprocess, "Popen", side_effect=OSError("fixture")) as popen:
+            with self.assertRaises(ReleaseContractError):
+                self._actual_host_client(args, deadline=time.monotonic() + 20)
+            popen.assert_called_once()
+            self.assertEqual(popen.call_args.args[0], args)
+            self.assertFalse(popen.call_args.kwargs.get("shell", False))
+            popen.reset_mock()
+            for candidate in (args[:-1] + ["ExecStart"], args[:2] + ["set-property"] + args[3:]):
+                with self.assertRaises(ReleaseContractError):
+                    self._actual_host_client(candidate, deadline=time.monotonic() + 20)
+            uid.return_value = 1000
+            with self.assertRaises(ReleaseContractError):
+                self._actual_host_client(args, deadline=time.monotonic() + 20)
+            popen.assert_not_called()
+
+    def test_bus_omission_does_not_authorize_missing_other_properties_or_nonempty_text(self):
+        sparse, _ = jammy_shape(self.output())
+        cases = (
+            "".join(line for line in sparse.splitlines(keepends=True) if not line.startswith("Group=")),
+            sparse + "ExecStartPre=foreign\n",
+            sparse.replace("LoadState=loaded", "LoadState=not-found"),
+            sparse.replace("InvocationID=" + INVOCATION, "InvocationID=" + "0" * 32),
+        )
+        for raw in cases:
+            self.command.reset_mock()
+            self.command.side_effect = [raw]
+            with self.subTest(raw=raw[-80:]), self.assertRaises(ReleaseContractError):
+                self.context()
+            self.command.assert_called_once()
+
+    def test_bus_malformed_nonempty_foreign_and_failed_replies_never_fill_missing_value(self):
+        sparse, replies = jammy_shape(self.output(), missing=("EnvironmentFiles",))
+        for index, replacement in (
+            (0, 'o "/org/freedesktop/systemd1/unit/docker_2eservice"\n'),
+            (0, replies[0] + "extra\n"),
+            (1, "a(sb) 1 \"/etc/foreign\" false\n"),
+            (1, "a(sasbttttuii) 0\n"), (1, "0\n"),
+            (1, "a(sb) 0\nextra\n"), (1, "a(sb) 0\r\n"),
+            (1, ReleaseContractError("host command failed")),
+            (2, sparse.replace(INVOCATION, "e" * 32)),
+            (2, sparse.replace("MainPID=4321", "MainPID=99")),
+        ):
+            answers = replies.copy()
+            answers[index] = replacement
+            self.command.side_effect = [sparse, *answers]
+            with self.subTest(index=index, replacement=replacement), self.assertRaises(ReleaseContractError):
+                self.context()
+
+    def test_bus_observation_cannot_refresh_expired_deadline(self):
+        sparse, replies = jammy_shape(self.output(), missing=("ExecStop",))
+        self.command.side_effect = [sparse, *replies]
+        start = time.monotonic()
+        with patch.object(installer.time, "monotonic", side_effect=[start, start, start + 21]), \
+             self.assertRaises(ReleaseContractError):
+            installer._installation_task_context(SHA, RETENTION, "run", deadline=start + 20)
 
     def test_every_fixed_manager_property_is_checked(self):
         dynamic = {"ActiveState", "SubState", "MainPID", "ControlPID", "InvocationID", "ExecStart", "ExecStopPost"}
@@ -212,6 +340,7 @@ class InstallationTaskContextTests(unittest.TestCase):
         self.command.assert_not_called()
         self.process.assert_not_called()
 
+    _actual_host_client = staticmethod(installer._bounded_host_client)
     _actual_reader = staticmethod(installer._installation_task_process_file)
 
 
