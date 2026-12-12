@@ -1,5 +1,13 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
+## 2026-12-12 UTC — R5-A Systemd typed empty properties（本地待审）
+
+生产 R4 正式 S=60686798、RID=dd3213ca… 已实际消耗 Mac Attempt 并创建同代 systemd unit；主任务 228ms 后 RC=1、StopPost RC=1。无 installation-runs/marker，四原容器连续健康，原 Runtime 18/18 字节相同、10 新文件 absent；两精确 grants 撤销、原 Nginx/Clover 与 APT timer 恢复，网站访问用户确认、MCP 独立健康观察通过。R4 失败原件及快照保留，禁止重交。Jammy 249 loaded failed unit 仅 36/41 文本属性，--all 无效；五项原 D-Bus 类型均为零元素。静态不兼容已确认，真实活任务首次失败点待 Lab 复现。
+
+R5-A 在既有 VM owner 的活动 run/cleanup 与 loaded 历史查询内共用窄补充验证：固定 /usr/bin/busctl --system GetUnit 和五项 get-property 白名单，仅允许精确 unit/对象路径/接口/类型/空数组、原 deadline 内读回同一 show 原文；其余缺失、非空、错误、代次漂移均拒绝。完整属性不额外查询，not-found 历史例外及 Mac/外部/持久合同不变。无新依赖包或交付件；既有系统 busctl 可用性与实际延迟仍须在 Lab 验证。
+
+本地待审、未运行 CI/真实活任务。R5-B 阶段诊断与 R5-C 真实 G3 Lab 完整首装/G5 为建议的下一生产前置门禁，需单独实施与现场授权；不以旧生产首用决议绕过已观察故障。D4 全量故障/恢复实演仍 deferred，C1/自建 CPython/R2 暂停不变，restoreProven=false。 详见 [0L](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0l-2026-12-12-utc--r5-a-systemd-typed-empty-properties)。
+
 ## 2026-12-10 UTC — FI-MAC TTY Compatibility（本地待审）
 
 生产 S=0310b396 已完成长期 PAT、正式 retain、精确 grants 及公网隔离；实际 Mac /dev/tty 的 KqueueSelector register EINVAL 导致 D3-C 在 START/SSH/attempt 消耗前阻断。操作者实机 SelectSelector 非阻塞读写/截止通过；两临时 grants 已撤销，原 Nginx 摘要与 Clover/MCP 恢复，用户确认网站可正常访问（首页原始 HTTP 308 使四项脚本未全部执行）。无 writer freeze、安装事务或迁移。仅在既有人工 TTY adapter 固定 SelectSelector，新增真实 PTY 回归两项，保持原截止/协议/来源/权限和 VM 交付集合；未运行 CI，修复后 Mac 本地无提交验证、正式新 S 与下一现场窗口仍待验。G5 后置、D4 deferred、C1/自建CPython/R2 暂停不变。详见 [0K](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0k-2026-12-10-utc--fi-mac-tty-compatibility)。

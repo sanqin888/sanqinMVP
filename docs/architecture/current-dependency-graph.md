@@ -1,5 +1,9 @@
 # Current 12-context dependency graph
 
+## 2026-12-12 UTC — R5-A Systemd typed empty properties（本地待审）
+
+Runtime/Ops 同 owner 内修复固定 host observation；增加既有 Systemd 自带 busctl 的精确只读 argv 白名单与缺失空数组核验，不新增权限、业务 owner、跨上下文导入/SCC、架构基线、依赖包、持久/外部协议或17+Manifest/九helper/五bootstrap/三dropin集合。Bootstrap 源码字节改变，需新 S。属于内部原子修复，无临时双读迁移路径或兼容登记变动。未运行 scanner/CI；R4 失败已安全退出，生产 NO-GO。详见 [0L](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0l-2026-12-12-utc--r5-a-systemd-typed-empty-properties)。
+
 ## 2026-12-10 UTC — FI-MAC TTY Compatibility（本地待审）
 
 Runtime/Ops 同 owner 内人工 TTY adapter 改用 Python 标准库已有 SelectSelector，既有 SSH pipe selector 不变；无新增跨上下文导入边、owner/SCC、架构基线、依赖包、持久/外部协议或17+Manifest/九helper/五bootstrap/三dropin集合变化。两项离线 PTY 回归；未运行 scanner/CI，生产首装 NO-GO，原入口已恢复。详见 [0K](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0k-2026-12-10-utc--fi-mac-tty-compatibility)。

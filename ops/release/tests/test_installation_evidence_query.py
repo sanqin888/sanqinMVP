@@ -9,6 +9,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import install_minimal_executor as installer
 import test_installation_bound_sources as bound
+import test_installation_task_context as task_context
 from release_contract import ReleaseContractError
 
 
@@ -149,12 +150,39 @@ class ManagerOnlyReadTests(unittest.TestCase):
                  self.assertRaises(ReleaseContractError):
                 installer._installation_query_manager(SOURCE, RETENTION, INVOCATION)
 
-    def test_loaded_manager_never_accepts_missing_properties(self):
+    def test_loaded_manager_never_accepts_unverified_missing_properties(self):
         initial = manager_fields(loaded=True)
         for missing in initial:
             raw = wire({key: value for key, value in initial.items() if key != missing})
             with self.subTest(missing=missing), \
                  patch.object(installer, "_bounded_host_client", return_value=raw), \
+                 self.assertRaises(ReleaseContractError):
+                installer._installation_query_manager(SOURCE, RETENTION, INVOCATION)
+
+    def test_loaded_jammy_manager_verifies_typed_arrays_and_preserves_raw_observation(self):
+        for manual in (False, True):
+            initial = manager_fields(loaded=True)
+            if manual:
+                initial["ExecStart"] = initial["ExecStart"].replace("installation-run", "installation-manual-run")
+                initial["ExecStopPost"] = initial["ExecStopPost"].replace("installation-cleanup", "installation-manual-cleanup")
+            sparse, replies = task_context.jammy_shape(wire(initial), RETENTION)
+            with self.subTest(manual=manual), patch.object(installer, "_bounded_host_client",
+                    side_effect=[sparse, *replies]) as host:
+                self.assertEqual(installer._installation_query_manager(
+                    SOURCE, RETENTION, INVOCATION, manual=manual), (sparse, True))
+                self.assertEqual(host.call_count, 8)
+                self.assertEqual(len({call.kwargs["deadline"] for call in host.call_args_list}), 1)
+
+    def test_loaded_jammy_history_rejects_nonempty_array_and_generation_drift(self):
+        sparse, replies = task_context.jammy_shape(wire(manager_fields(loaded=True)),
+                                                    RETENTION, ("ExecStop",))
+        for answers in (
+            [sparse, replies[0], "a(sasbttttuii) 1 /bin/false\n"],
+            [sparse, *replies[:-1], sparse.replace(INVOCATION, "f" * 32)],
+            [sparse, replies[0], ReleaseContractError("bus unavailable")],
+            [sparse.replace("LoadState=loaded", "LoadState=not-found"), *replies],
+        ):
+            with patch.object(installer, "_bounded_host_client", side_effect=answers), \
                  self.assertRaises(ReleaseContractError):
                 installer._installation_query_manager(SOURCE, RETENTION, INVOCATION)
 
