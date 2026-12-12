@@ -1,6 +1,12 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
-## 2026-12-12 UTC — R5-B safe stage diagnostics（本地待审）
+## 2026-12-12 UTC — R5-C1 CLOSED / R5-D 生产首用（用户批准，本地待审）
+
+R5-A #3109 CI #7931、R5-B #3110 CI #7933 均 SUCCESS/合并 dev@a010adb3。G3 Lab 真实同版 systemd 249 run/cleanup 均通过初始 Manager Context，空 retained materials 预期拒绝；六条 Journal、36/41 与五项强类型空数组、双锁及无安装事务回执齐，R5-C1 SCOPED PASS/CLOSED。未执行完整首装、正常 clean StopPost 或 G5。
+
+用户明确批准取消本轮完整 Lab 首装前置，将完整首装与 G5 放在同一生产非营业维护窗口，接受停业/恢复风险。FULL_LAB_INSTALL_PRECONDITION_WAIVED 非 PASS；G5 仍必验，须有独立业务写入控制在 installer 启动原应用、恢复策略、清 marker 后仍有效。采用 D1 文档/审计 → D2 用户 main 晋级/正式封存 → D3 Mac 材料 → D4 新保护快照/现场准备 → D5 单次首装/新 challenge 快照 → D6 G5/独立审批恢复营业。每项现场动作独立审批；不切换 Application 或迁移，不重交旧 S/RID。D4 全量故障/恢复 deferred，restoreProven=false，C1/自建 CPython/R2 暂停。PRODUCTION_NO-GO；本节覆盖以下历史时点的 Lab 前置门禁。详见 [FI-MAC-1B9 §0N](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0n-2026-12-12-utc--r5-c1-验收与-r5-d-生产首用决议)。
+
+## 2026-12-12 UTC — R5-B safe stage diagnostics（历史实施记录，已合并，最新见上节）
 
 R5-A PR #3109，CI #7931（48933696715）SUCCESS，squash 合并 dev@8cf26bac282814c587df58a22164d62db9c93979；仅离线 CI，不是实际 systemd 249 活任务证明。
 
