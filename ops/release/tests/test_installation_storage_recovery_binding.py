@@ -12,6 +12,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_installation_recovery_retention as retention
 import test_installation_snapshot_storage as storage
 import test_installation_supervised_writers as supervised
+from test_installation_systemd import jammy_host_reader
 import install_minimal_executor as installer
 from release_contract import ReleaseContractError
 
@@ -98,6 +99,38 @@ class InstallationStorageRecoveryBindingTests(unittest.TestCase):
         self.assertFalse(self.base.phase.gate.namespace.exists())
         self.assertFalse(self.base.phase.gate.marker.exists())
         self.assertEqual(self.base.phase.actions, [])
+
+    def test_independent_preflight_accepts_observed_platform_shapes_through_full_recovery_capture(self):
+        supervised.provision_bound_sources(self, self.combined.materials, "b" * 40)
+        manager = self.base.phase.gate.manager
+        manager.rows["docker.socket"]["SubState"] = "running"
+        sparse = jammy_host_reader(manager.observe_command)
+        # Combine the observed Compose 5 null inheritance, Jammy sparse
+        # show, and Lightsail's system disk without isAttached. A fix that
+        # works only in a leaf validator must not pass this full path.
+        for role, service in self.combined.docker.expanded["services"].items():
+            service["entrypoint"] = None
+            if role != "ubereats-worker":
+                service["command"] = None
+        disk = self.storage.target["instance"]["hardware"]["disks"][0]
+        disk.pop("isAttached")
+        disk.update(attachmentState="attached", attachedTo=self.storage.target["instanceName"],
+                    path="/dev/sda1")
+        raw = self.storage.raw()
+        before = copy.deepcopy(self.combined.docker.containers)
+        with patch.object(manager, "observe_command", side_effect=sparse), \
+             patch.object(installer, "_write_installation_intent_locked", side_effect=AssertionError("intent")), \
+             patch.object(installer.subprocess, "Popen", side_effect=AssertionError("unmodeled host read")):
+            result, budget = self.readonly_preflight(raw=raw)
+        self.assertEqual(result["outcome"], "READONLY_HOST_PREFLIGHT_OBSERVED")
+        self.assertTrue(result["recoveryInputsObserved"])
+        self.assertEqual(result["targetInputSha256"], installer._hash(raw))
+        self.assertEqual(budget.call_count, 2)
+        self.assertEqual(before, self.combined.docker.containers)
+        self.assertEqual(raw, self.storage.raw())
+        self.assertFalse(result["canExecute"])
+        self.assertFalse(self.base.phase.gate.namespace.exists())
+        self.assertFalse(self.base.phase.gate.marker.exists())
 
     def test_independent_preflight_blocks_bad_target_or_source_and_reports_fixed_stage(self):
         supervised.provision_bound_sources(self, self.combined.materials, "b" * 40)

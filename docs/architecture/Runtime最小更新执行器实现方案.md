@@ -1,5 +1,9 @@
 # Runtime 最小更新执行器实现方案
 
+## 2026-12-14 UTC — R6-F Systemd 平台兼容修复（本地待审）
+
+真实 R6-D3 HOST_PREFLIGHT/SYSTEMD BLOCKED；已完成的 R6-D2 及历史原件保持。此处更新下文历史 D2-5 的 socket/属性观察约束：docker.socket 仅接受 active/listening 或 active/running 且准确 Triggers；Host 两个固定 service 的三个被省略 Exec 空数组仅允许经固定 GetUnit、准确 D-Bus 类型空值及原 show 读回补证，不允许推定缺项为空。复用 R5-A typed-empty 规则、固定 root client/原期限、所有已有门禁。Recovery v1 commands 保留原始 show 与补证的准确 argv/stdout，按序离线验证，不重写原件或改变 schema 字段。已编写回归，未运行测试/CI；真实 Host 两对象及 6/6 typed proof 已只读取证通过；AWS/Compose/Jammy 组合回归已编写未运行，正式新材料及完整独立 D3 仍待验。无生产写入/停业/安装授权，G5 未验、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0Q](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## Mac固定Python3.14启动与本地预检（本地待审）
 
 **MAC_PYTHON314_LAUNCHER_LOCAL / CI_PENDING / MAC_PREFLIGHT_NOT_RUN / NOT_INSTALLED。**
