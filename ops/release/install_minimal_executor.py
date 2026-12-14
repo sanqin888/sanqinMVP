@@ -115,14 +115,15 @@ _INSTALL_DIAGNOSTIC_CHECKS = {
     "APPLICATION_RESTART": ("START_AND_READINESS",),
     "POLICY_RESTORE": ("RESTORE_AND_READINESS",),
     "COMPLETION": ("PREPARED_RECORD", "MARKER_CLEAR", "FINAL_RECHECK"),
-    "STOP_POST": ("CLASSIFY", "ORIGINALS", "CLEAN_AUDIT", "FAILURE_CONTAINMENT", "RETURN_RECHECK"),
+    "STOP_POST": ("CLASSIFY", "ORIGINALS", "ORIGINALS_ABSENT", "CLEAN_AUDIT", "FAILURE_CONTAINMENT", "RETURN_RECHECK"),
 }
 _INSTALL_DIAGNOSTIC = contextvars.ContextVar("install_diagnostic", default=None)
 
 
 def _installation_diagnostic_begin(role, source, retained, manual):
     # Identity inputs are syntax checked only; even a logged role is not admission.
-    valid = (type(role) is str and role in ("submit", "run", "cleanup") and type(manual) is bool
+    valid = (type(role) is str and role in ("submit", "run", "cleanup", "preflight") and type(manual) is bool
+             and (role != "preflight" or not manual)
              and type(source) is str and re.fullmatch(r"[a-f0-9]{40}", source) is not None
              and type(retained) is str and re.fullmatch(r"[a-f0-9]{64}", retained) is not None)
     state = ({"role": ("manual-" if manual else "") + role, "source": source, "retained": retained,
@@ -141,7 +142,7 @@ def _installation_diagnostic_emit(state, event, reason):
     # Best effort: diagnostic failure must never replace the installation result
     # or interrupt containment. Fixed socket, bounded datagram, no retry/wait.
     try:
-        if (state is None or os.geteuid() != 0 or sys.platform != "linux"
+        if (state is None or state["role"] == "preflight" or os.geteuid() != 0 or sys.platform != "linux"
                 or ROOT != Path("/opt/sanq/install-bootstrap") / state["source"]):
             return
         stage, check = state["current"]
@@ -837,7 +838,7 @@ def _installed_runtime_snapshot(old, old_sha):
 
 
 def _observe_installed_runtime(identity, *, fetch=release.github_json, include_configuration=False, include_docker=False, include_systemd=False,
-                               include_filesystem=False, include_prerequisites=False, include_application_binding=False, include_migrations=False, include_effective_configuration=False, include_external_backup=False, _record_intent=False, _load_deny_gates=False, _save_writers=False, _freeze_writers=False, _retain_recovery=False, _snapshot_channel=None, _snapshot_target=None, _retain_snapshot_review=False, _confirm_offhost_index=False, _write_tools=False, _handover_gates=False, _verify_gate_api=False, _verify_application=False, _restore_policies=False, _complete_installation=False, _task_source_sha=None, _task_application_progress=None, _manual_task=False):
+                               include_filesystem=False, include_prerequisites=False, include_application_binding=False, include_migrations=False, include_effective_configuration=False, include_external_backup=False, _record_intent=False, _load_deny_gates=False, _save_writers=False, _freeze_writers=False, _retain_recovery=False, _snapshot_channel=None, _snapshot_target=None, _retain_snapshot_review=False, _confirm_offhost_index=False, _write_tools=False, _handover_gates=False, _verify_gate_api=False, _verify_application=False, _restore_policies=False, _complete_installation=False, _task_source_sha=None, _task_application_progress=None, _manual_task=False, _preflight_source_sha=None):
     """Private staged observer; writes require complete fresh observations, never a CLI permit."""
     _installation_diagnostic_checkpoint("HOST_PREFLIGHT", "SWITCHES")
     _need(all(type(flag) is bool for flag in (include_configuration, include_docker, include_systemd,
@@ -875,6 +876,11 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
     _need(type(_manual_task) is bool and (not _manual_task or _complete_installation
           and _task_source_sha is not None and _snapshot_target is not None),
           "manual admission requires the complete supervised task")
+    _need(_preflight_source_sha is None or (not _record_intent and _task_source_sha is None
+          and not _manual_task and include_external_backup and _snapshot_target is not None
+          and release.require_sha(_preflight_source_sha) == _preflight_source_sha),
+          "independent preflight requires the full read-only target observation")
+    capture_storage = _record_intent or _preflight_source_sha is not None
     target = _installation_snapshot_target(_snapshot_target) if _snapshot_target is not None else None
     channel_identity = (_installation_snapshot_fds(*_snapshot_channel) if _snapshot_channel is not None else None)
     deadline = time.monotonic() + 300
@@ -918,8 +924,8 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
             _installation_diagnostic_checkpoint("HOST_PREFLIGHT", "TARGET_STORAGE")
             storage = _installation_storage_snapshot(target, docker, prerequisites,
                 lambda args: _runtime_command(args, deadline=deadline), deadline=deadline,
-                _capture_target=_snapshot_target if _record_intent else None)
-            if _record_intent:
+                _capture_target=_snapshot_target if capture_storage else None)
+            if capture_storage:
                 storage, original = storage
                 if storage_original is None:
                     storage_original = original
@@ -930,11 +936,12 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
     with _installation_application_ownership(application_progress), _private_session() as folders, _private_directory(folders["installations"], identity) as root, contextlib.ExitStack() as source_stack:
         _idle_for_materials(folders)
         kit, old, value = _retained_contents(root, identity)
-        _need(_task_source_sha is None or _task_source_sha == value["sourceSha"],
+        bound_source = _task_source_sha if _task_source_sha is not None else _preflight_source_sha
+        _need(bound_source is None or bound_source == value["sourceSha"],
               "task source differs from retained source")
-        source_check = (source_stack.enter_context(_bound_bootstrap_sources(kit, _task_source_sha, fetch=fetch))
-                        if _task_source_sha is not None else None)
-        _need(_task_source_sha is None or callable(source_check), "bound installation source check unavailable")
+        source_check = (source_stack.enter_context(_bound_bootstrap_sources(kit, bound_source, fetch=fetch))
+                        if bound_source is not None else None)
+        _need(bound_source is None or callable(source_check), "bound installation source check unavailable")
         review = review_transition(kit, value["sourceSha"], old, value["currentArchiveSourceSha"], fetch=fetch)
         _need(not review["requiresAdditionalPlatformReview"], "retained transition exceeds tool-only scope")
         if source_check is not None:
@@ -993,6 +1000,51 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
         if target is not None:
             result.update({"outcome": "PRE_SNAPSHOT_STORAGE_OBSERVED",
                            "snapshotTargetAndStorageObserved": True, "snapshotStorage": before[10]})
+        def capture_recovery():
+            _installation_diagnostic_checkpoint("HOST_PREFLIGHT", "RECOVERY_CAPTURE")
+            captured = _installation_recovery_sources(folders, identity, kit, old, value)
+            captured = _installation_recovery_host_capture(captured, before, run,
+                lambda args: _systemd_command(args, deadline=deadline), fetch=fetch)
+            if target is not None:
+                captured = _installation_recovery_storage_capture(captured, storage_original, result)
+            return captured
+        if _preflight_source_sha is not None:
+            captured = capture_recovery()
+            # Check the exact future transaction reserve without creating its namespace.
+            anchor = _state_parent()
+            try:
+                with _private_directory(anchor, "deploy-state") as state:
+                    _need(_recovery_namespace_directory(os.fstat(state)) == captured[1]["privateNamespace"]["state"],
+                          "preflight transaction parent changed")
+                    _installation_transaction_reserve(state)
+            finally:
+                os.close(anchor)
+            _recovery_private_matches(folders, captured)
+            _recovery_retention_matches(folders, captured)
+            _need(_recovery_namespace_snapshot(folders) == captured[1]["privateNamespace"],
+                  "preflight private namespace changed")
+            _installation_diagnostic_checkpoint("HOST_PREFLIGHT", "API_BUDGET")
+            release.require_vm_api_budget(value["sourceSha"], installation=True)
+            _installation_diagnostic_checkpoint("HOST_PREFLIGHT", "BASELINE_RECHECK")
+            _need(review_transition(kit, value["sourceSha"], old, value["currentArchiveSourceSha"], fetch=fetch) == review
+                  and snapshot() == before and _retained_contents(root, identity) == (kit, old, value),
+                  "independent preflight baseline changed")
+            _idle_for_materials(folders)
+            _need(_recovery_namespace_snapshot(folders) == captured[1]["privateNamespace"],
+                  "preflight private namespace changed after recheck")
+            _recovery_private_matches(folders, captured)
+            _recovery_retention_matches(folders, captured)
+            source_check()
+            _need(time.monotonic() < deadline, "independent preflight deadline expired")
+            # Only fixed summary fields leave this root process; no raw facts or permit.
+            return {"schemaVersion": 1, "kind": "sanq-install-host-preflight-observation",
+                    "outcome": "READONLY_HOST_PREFLIGHT_OBSERVED", "sourceSha": value["sourceSha"],
+                    "retentionId": identity, "targetInputSha256": target["targetInputSha256"],
+                    "applicationSha": result["applicationSha"], "recoveryInputsObserved": True,
+                    "requiresHostRecheck": True, "hostPreflightComplete": False,
+                    "installationComplete": False, "canExecute": False, "readyToInstall": False,
+                    "authorizedToMutateProduction": False, "awsOriginAuthenticated": False,
+                    "restoreProven": False}
         if _record_intent:
             frozen_recheck = frozen_local_recheck = None
             def recheck():
@@ -1102,14 +1154,7 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                 frozen_recheck = recheck_frozen
                 frozen_local_recheck = recheck_local_frozen
                 return frozen
-            capture = None
-            if _retain_recovery:
-                _installation_diagnostic_checkpoint("HOST_PREFLIGHT", "RECOVERY_CAPTURE")
-                capture = _installation_recovery_sources(folders, identity, kit, old, value)
-                capture = _installation_recovery_host_capture(capture, before, run,
-                    lambda args: _systemd_command(args, deadline=deadline), fetch=fetch)
-                if target is not None:
-                    capture = _installation_recovery_storage_capture(capture, storage_original, result)
+            capture = capture_recovery() if _retain_recovery else None
             def retain_recovery(persist, check_owned, intent, writers, installation_id):
                 _need(capture is not None and callable(frozen_recheck), "recovery retention requires this owned frozen flow")
                 try:
@@ -1706,8 +1751,17 @@ def _docker_snapshot(application, compose_source, run, fetch):
                   "current application image differs from sealed digest or revision")
         else:
             _need(config.get("Image") == "postgres:15-alpine", "current database image declaration differs")
+        service_config = expanded["services"][service]
+        # Compose can render inherited values as explicit JSON null (not just
+        # omit the keys). An empty list is an explicit override, never inheritance.
+        # A non-null entrypoint suppresses the image CMD; without an explicit
+        # command this is outside the observed installation command contract.
+        _need(service_config.get("entrypoint") is None or service_config.get("command") is not None,
+              "explicit Compose entrypoint without explicit command requires separate review")
         for field, option in (("Cmd", "command"), ("Entrypoint", "entrypoint")):
-            desired = expanded["services"][service].get(option, image_info["Config"].get(field))
+            desired = service_config.get(option)
+            if desired is None:
+                desired = image_info["Config"].get(field)
             _need((desired is None or type(desired) is list and all(isinstance(v, str) for v in desired))
                   and config.get(field) == desired, "container command differs from reviewed Compose/image")
         expected = (("volume", "/var/lib/postgresql/data", volume["Mountpoint"], True) if service == "db" else
@@ -2745,6 +2799,12 @@ def _installation_runs_clear(root):
     _need(not names, "unresolved or unknown installation transaction requires review")
 
 
+def _installation_transaction_reserve(parent):
+    disk = os.fstatvfs(parent)
+    _need(disk.f_bavail * disk.f_frsize >= MIN_PRIVATE_FREE_BYTES + MAX_INSTALL_RECORD,
+          "insufficient installation transaction reserve")
+
+
 @contextlib.contextmanager
 def _installation_namespace(parent, *, create=False, owned_identity=None, owned_records=None):
     _need(type(create) is bool and (owned_identity is None or create and isinstance(owned_identity, str)
@@ -2754,9 +2814,7 @@ def _installation_namespace(parent, *, create=False, owned_identity=None, owned_
     _private_info(os.fstat(parent), directory=True)
     created = False
     if create:
-        disk = os.fstatvfs(parent)
-        _need(disk.f_bavail * disk.f_frsize >= MIN_PRIVATE_FREE_BYTES + MAX_INSTALL_RECORD,
-              "insufficient installation transaction reserve")
+        _installation_transaction_reserve(parent)
         try:
             os.mkdir(INSTALLATION_RUNS, mode=0o700, dir_fd=parent)
             created = True
@@ -7451,6 +7509,14 @@ def _installation_cleanup_originals(retention_id, source_sha, *, fetch=release.g
                                 _need(len(found) < maximum, "failed task inventory exceeds budget")
                                 found.add(entry.name)
                         return found
+                    # Distinguish exact missing namespace from unreadable/partial originals.
+                    # Absence is diagnostic only; never successful cleanup or resume authority.
+                    try:
+                        os.stat(INSTALLATION_RUNS, dir_fd=state, follow_symlinks=False)
+                    except FileNotFoundError:
+                        if not os.listdir(folders["maintenance"]):
+                            _installation_diagnostic_checkpoint("STOP_POST", "ORIGINALS_ABSENT")
+                        raise release.ReleaseContractError("cleanup transaction originals unavailable") from None
                     with _existing_installation_task_namespace(state) as namespace:
                         identities = names(namespace, 1)
                         _need(len(identities) == 1, "failed task requires one exact installation transaction")
@@ -8046,6 +8112,39 @@ def _installation_evidence_query_cli(argv, *, fetch=release.github_json):
     return _installation_evidence_readonly(argv[4], argv[2], fetch=fetch)
 
 
+def _installation_host_preflight_cli(argv, target_stream, *, fetch=release.github_json):
+    """Root-only finite read; canonical target bytes from stdin, no caller path or permit."""
+    _need(type(argv) is list and len(argv) == 5
+          and argv[0] == "installation-host-preflight"
+          and argv[1] == "--source-sha" and argv[3] == "--retention-id",
+          "unreviewed root preflight arguments")
+    source, retained = release.require_sha(argv[2]), _installation_task_id(argv[4])
+    token = _installation_diagnostic_begin("preflight", source, retained, False)
+    try:
+        _bootstrap_invocation(source)
+        _installation_diagnostic_checkpoint("HOST_PREFLIGHT", "API_BUDGET")
+        release.require_vm_api_budget(source, installation=True)
+        _installation_diagnostic_checkpoint("TARGET_EXCHANGE", "TARGET_VALIDATION")
+        raw = target_stream.read(65537)
+        _installation_snapshot_target(raw)
+        return _observe_installed_runtime(retained, fetch=fetch, include_configuration=True,
+            include_docker=True, include_systemd=True, include_filesystem=True,
+            include_prerequisites=True, include_application_binding=True, include_migrations=True,
+            include_effective_configuration=True, include_external_backup=True,
+            _snapshot_target=raw, _preflight_source_sha=source)
+    except (release.ReleaseContractError, ValueError, OSError, EOFError, TypeError, KeyError,
+            RecursionError, SyntaxError, tarfile.TarError):
+        state = _INSTALL_DIAGNOSTIC.get()
+        stage, check = state["current"]
+        return {"schemaVersion": 1, "kind": "sanq-install-host-preflight-observation",
+                "outcome": "BLOCKED", "sourceSha": source, "retentionId": retained,
+                "stage": stage, "check": check, "requiresHostRecheck": True,
+                "installationComplete": False, "canExecute": False, "readyToInstall": False,
+                "authorizedToMutateProduction": False, "restoreProven": False}
+    finally:
+        _INSTALL_DIAGNOSTIC.reset(token)
+
+
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
@@ -8062,9 +8161,10 @@ def main(argv=None):
         sub = commands.add_parser("installation-" + role, allow_abbrev=False)
         sub.add_argument("--source-sha", required=True)
         sub.add_argument("--retention-id", required=True)
-    query = commands.add_parser("installation-evidence-query", allow_abbrev=False)
-    query.add_argument("--source-sha", required=True)
-    query.add_argument("--retention-id", required=True)
+    for name in ("installation-evidence-query", "installation-host-preflight"):
+        query = commands.add_parser(name, allow_abbrev=False)
+        query.add_argument("--source-sha", required=True)
+        query.add_argument("--retention-id", required=True)
     supplied = sys.argv[1:] if argv is None else argv
     args = parser.parse_args(supplied)
     fetch = release.github_json
@@ -8072,6 +8172,10 @@ def main(argv=None):
         if args.command in ("installation-manual-submit", "installation-manual-run", "installation-manual-cleanup"):
             _need(list(supplied) == [args.command, "--source-sha", args.source_sha,
                   "--retention-id", args.retention_id], "manual task requires exact canonical operation argv")
+        if args.command == "installation-host-preflight":
+            result = _installation_host_preflight_cli(list(supplied), sys.stdin.buffer, fetch=fetch)
+            print(json.dumps(result, sort_keys=True, separators=(",", ":"), ensure_ascii=True))
+            return 0 if result["outcome"] == "READONLY_HOST_PREFLIGHT_OBSERVED" else 1
         if args.command == "installation-evidence-query":
             # Query never calls submit, run or cleanup; no success inference.
             result = _installation_evidence_query_cli(supplied, fetch=fetch)
