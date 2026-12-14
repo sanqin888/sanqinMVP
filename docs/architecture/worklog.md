@@ -1,5 +1,9 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-14 UTC — Runtime R6-G 现场回执与 R6-H 本地候选
+
+R6-F PR #3116 CI #7951 全绿、dev b337fd09，正式 main 13f69976 / CI #7956 / publish #20 与双 seal；R6-G3 Kit 613aece6… / RID ec85b53d… 五源/七材料/五组 20 文件验收 PASS。R6-G4 SYSTEMD 首次通过、FILESYSTEM 发现两个 sounds 0775，经操作者改 0755 后越过 FILESYSTEM/PREREQUISITES/APPLICATION_BINDING，MIGRATIONS BLOCKED。操作者 204 applied / 1 rolled-back、2 历史 checksum 原/改 Git 精确匹配与修正迁移 applied；MCP 只读核 AnalyticsEvent.id 无 default、UberItemChannelConfig 两旧列不存在。用户明确授权 R6-H：共享 release_contract.py 精确两组身份/修正证据、首装/正常 PLAN/rollback collector 接入，原历史、审批、Recovery 哈希不变，回归已编写。基于 origin/dev 创建 fix/runtime-fi-r6h-historical-migration-20261214；本地待审、未运行 CI、未推送、无 schema/SQL/数据库写入或新增权限。正式新材料和完整现场观察待验，R6-E/G5 未执行、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0R](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-14 UTC — R6-F CI #7950 外层拒绝消息断言修正（本地待审）
 
 PR #3116 / head 9ea8ac98，CI #7950 FAIL：Mac 262/262 PASS；Release 1875 tests/1 FAIL，同一旧负例已到达最终 scope 断言，实际固定外层消息 invalid recovery package scope。ReleaseContractError 继承 ValueError，scope 已有异常转换。仅修正外层精确消息断言，保留 builder 特定拒绝与规范恶意归档/receipt 校验；生产源码、CI、安全门禁不变。CPython 3.10 未执行；本地修正待审、未推送、未合并。PRODUCTION-NO-GO。

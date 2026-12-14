@@ -1,5 +1,9 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-14 UTC — R6-G3 CLOSED / R6-G4 MIGRATIONS BLOCKED / R6-H 本地候选
+
+R6-F 已合并 PR #3116 / CI #7951；正式 S 13f69976、CI #7956/publish #20 双 seal、Mac/VM 材料及 RID ec85b53d… Retain/读回通过，五组历史原件保留。R6-G4 越过 SYSTEMD，两个遗留 sounds 目录 0775 违反既有合同，经操作者规范为 0755 后越过 FILESYSTEM/PREREQUISITES/APPLICATION_BINDING，于 MIGRATIONS 阻断。204 applied / 1 rolled-back，两个历史 checksum 的原始/修改/修正 Git 对象与生产记录匹配，独立 pg_catalog 核相关结构收敛。用户批准 R6-H：release_contract.py 单一精确历史兼容 owner，首装/正常 PLAN/rollback current inventory 同规则；仅两组固定原始 checksum→准确修改版 blob+SHA256+长度且准确修正 applied 允许，使用时核三 Git blob 原字节，不归一化 history；其余严格相等、无 pending 首装、正常 SQL 审批、rollback 前缀/独立批准、fresh 原件核验与 Recovery 原历史摘要不变。五 bootstrap/九 helper/17+Manifest/32 kit、CLI/权限/协议/schema/时间额度门槛保持，无迁移。离线测试已编写未执行，实际完整 preflight、R6-E/G5 未验/未授权，PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0R](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-14 UTC — R6-D2 CLOSED / R6-D3 BLOCKED / R6-F 本地候选
 
 真实 R6 S=a2257fe7… / RID=2fc53226… 的 Retain 与独立读回 PASS、历史 Retention 12/12 保留；独立 Host Preflight 到 SYSTEMD 阻断（无事务/Attempt/维护）。Jammy 249 的 docker.socket active/running 与两 service 三个空 Exec 数组省略（--all 仍省略）确认。R6-F 同 owner 共用 R5-A typed-empty 证明规则及 Host 解析器：仅固定两个 service、三个 Hook 的准确对象/类型/空数组/原 show 读回补证，Socket 仅两种 active 子状态且 target 准确，门禁真实非空 Hook 不变。Recovery 原命令及输出保留在既有 v1 commands，新增窄只读 D-Bus 证据按序离线重放、不查询当前主机；旧完整原件保持可读。无需新增交付成员、权限、CLI、外部协议或 schema 字段。真实 Host 两对象及 6/6 typed-empty 查询已通过操作者只读取证；扩展历史兼容修复全调用链审计及 AWS/Compose/Jammy 组合回归已编写，CI、完整 D3 尚未验证，禁止覆盖旧正式材料，R6-E 未授权、G5 未验、restoreProven=false、PRODUCTION_NO-GO。详见 [FI-MAC-1B9 §0Q](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0q-2026-12-14-utc--r6-d-现场证据--r6-f-systemd-249-共享兼容修复)。
