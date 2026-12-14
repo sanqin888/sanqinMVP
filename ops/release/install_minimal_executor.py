@@ -1706,8 +1706,17 @@ def _docker_snapshot(application, compose_source, run, fetch):
                   "current application image differs from sealed digest or revision")
         else:
             _need(config.get("Image") == "postgres:15-alpine", "current database image declaration differs")
+        service_config = expanded["services"][service]
+        # Compose can render inherited values as explicit JSON null (not just
+        # omit the keys). An empty list is an explicit override, never inheritance.
+        # A non-null entrypoint suppresses the image CMD; without an explicit
+        # command this is outside the observed installation command contract.
+        _need(service_config.get("entrypoint") is None or service_config.get("command") is not None,
+              "explicit Compose entrypoint without explicit command requires separate review")
         for field, option in (("Cmd", "command"), ("Entrypoint", "entrypoint")):
-            desired = expanded["services"][service].get(option, image_info["Config"].get(field))
+            desired = service_config.get(option)
+            if desired is None:
+                desired = image_info["Config"].get(field)
             _need((desired is None or type(desired) is list and all(isinstance(v, str) for v in desired))
                   and config.get(field) == desired, "container command differs from reviewed Compose/image")
         expected = (("volume", "/var/lib/postgresql/data", volume["Mountpoint"], True) if service == "db" else

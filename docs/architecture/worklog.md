@@ -1,5 +1,9 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-14 UTC — Runtime R5 事故 / R6-A Compose null 继承修复
+
+**LOCAL_REVIEW_PENDING / R5_E2_TECHNICAL_SAFE_EXIT_PASS / PRODUCTION_NO-GO。** 基线 dev@c231915c，分支 `fix/runtime-fi-r6a-compose-command-inheritance-20261213`。R5 正式 S 5e3a52f7/RID 04c2e9c2… 单次 Attempt 已消耗，初始 manager context/target 通过后 HOST_PREFLIGHT/DOCKER 拒绝，StopPost ORIGINALS IO_ERROR；无安装事务/冻结/Challenge/工具写入/G5。操作者真实 Compose 5.0.2 / Docker 29.2.1 的八字段对比证实7项 null 继承被误拒；现役容器 ID/启动时间/策略、原18文件不变。R5-E2 已撤权并恢复 Nginx/Clover/APT、双锁与公网健康/首页 PASS，人工业务验收待补；保留失败身份和所有原件。R6-A 同安装器 owner 按缺键/null 继承，显式数组精确比较、非法类型拒绝、非 null entrypoint 无显式 command 保守阻断，增加四组回归测试；无依赖、schema、owner/依赖图、持久/外部协议及交付集合变化。MCP-workspace 无执行权限，未运行测试/CI，未推送；R6-B/C/D 及新正式发布/独立预检/现场授权待后续。restoreProven=false。详见 [FI-MAC-1B9 §0O](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-12 UTC — R5-C1 现场收口 / R5-D1 生产首用决议
 
 **R5_C1_SCOPED_PASS_CLOSED / FULL_LAB_INSTALL_PRECONDITION_WAIVED / G5_DEFERRED_NOT_RUN / LOCAL_REVIEW_PENDING / PRODUCTION_NO-GO。** 本地 docs/runtime-fi-r5d-production-first-use-20261212，dev@a010adb3。R5-A/B CI 与合并齐；G3 Lab 同版 systemd 249 实测 run/cleanup 初始 Context 均通过后空材料拒绝，6/6 Journal 保存、36/41+五项 D-Bus 类型空值、双锁/无事务/无运行进程通过。用户明确批准取消完整 Lab 前置并接受风险，G5 后置至同一生产维护窗、营业恢复前，未验非 PASS。独立业务控制、正式新 S/Kit/RID、快照/权限/单次 submit/真实 plan 及恢复授权不变；不重交 R4，不切换应用或迁移，D4 完整恢复 deferred、C1/CPython/R2 暂停、restoreProven=false。仅文档同步与生产只读/发布差异审计；无源码/依赖/owner/基线变化，未运行本批 CI，未提交/推送或现场写入。详见 [FI-MAC-1B9 §0N](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0n-2026-12-12-utc--r5-c1-验收与-r5-d-生产首用决议)。

@@ -1,5 +1,9 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-14 UTC — R5 生产 Docker 合同事故 / R6-A 本地修复
+
+R5 S=5e3a52f7 / RID=04c2e9c2… 正式任务通过初始 manager context/target exchange，HOST_PREFLIGHT/DOCKER 拒绝；未进入安装事务、冻结、快照或工具写入，StopPost ORIGINALS IO_ERROR。独立 Root 复现旧 L1711，真实 Compose 5.0.2 展开七个 null 字段、Docker 29.2.1 实际值匹配镜像默认值，worker 显式 command 匹配；原算法1/8，继承语义8/8。安全退出技术回执通过（四容器不变、18/18、撤权、原 Nginx/Clover/APT、双锁、公网健康/首页）；人工业务确认待补，历史失败身份不重交。R6-A 同 owner 最小修复缺键/null 继承，显式数组包括空列表严格比较，非 null entrypoint 且 command 缺省/null 需独立审阅、不推断默认 CMD；不放宽其他检查、权限/交付/事务/协议不变。离线回归已编写未运行。R6-B early cleanup 审阅、R6-C/D 完整独立只读预检前置方案待实施/批准；不以单项修复替代全部 Host Preflight。新 S/Kit/RID 与发布、现场独立授权仍必需，G5 未验、restoreProven=false、PRODUCTION_NO-GO。详见 [FI-MAC-1B9 §0O](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-12 UTC — R5-C1 现场验收及生产首用顺序（本地待审）
 
 R5-A/B 已合并 dev@a010adb3，CI #7931/#7933 SUCCESS；真实 G3 Lab run/cleanup 初次 Manager Context/空材料拒绝/Journal scoped PASS。用户明确批准取消完整 Lab 首装前置，将完整首装及 G5 后置于生产非营业维护窗口，接受停业与恢复风险。只改变验收地点与先后，不改变本合同的工具集合、来源、两锁、权限、事务/失败语义和时间预算；不视为生产执行授权。G5 需在 installer 恢复原应用/策略、清 marker 后仍有独立业务控制，真实 plan/status/show-plan/logs 通过后才单独审批恢复营业。不执行 apply/rollback 或应用迁移来凑验收。完整 Lab 首装 WAIVED 非 PASS，D4 全量隔离/恢复 deferred、restoreProven=false、PRODUCTION_NO-GO。新正式 S/Kit/RID/Attempt、新保护快照和冻结后 challenge、独立 AWS 见证/离机原件、准确 sudoers 与一次提交审批均保持。详见 [FI-MAC-1B9 §0N](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0n-2026-12-12-utc--r5-c1-验收与-r5-d-生产首用决议)；本节覆盖下文历史顺序。
