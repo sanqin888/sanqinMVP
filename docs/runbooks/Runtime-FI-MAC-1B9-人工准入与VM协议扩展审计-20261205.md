@@ -23,6 +23,11 @@
 - 8f32b948 R6-B 早期 cleanup：成功 StopPost 与失败 containment（manual/原认证）共用 _installation_cleanup_originals；明确不存在 namespace 且 maintenance 空仅诊断 ORIGINALS_ABSENT、仍拒绝。未知/部分原件保持阻断，不能作为成功或重提许可。R5-B 的固定诊断不改变此判断。
 - 以上为已定位源码调用/相关关键词的静态审计，未发现上述既有修复另一个需要同类生产源码改动的路径。远端 dev@391a1f79 与本地 HEAD 8f32b948 经 GitHub compare 显示远端领先三个提交但文件差异为空；保持现有未提交 R6-F 分支，不丢弃工作，推送前再核基线。无新架构、依赖、协议或安全边界变更。组合回归未运行，实际完整 D3、G5、restore 仍未验证。
 
+### R6-F CI #7949 失败与本地测试修正
+
+- PR #3116，head 78ccd4bfd079a51d1da29729ed9b333d89f73d1a；CI #7949（49231867041）失败。Mac CPython 3.14 lane 262/262 PASS；Release 1875 tests / 1 ERROR（1047.314s），失败为 test_installation_recovery_scope.test_missing_repeat_and_extra_duplicate_observations_are_rejected。API aggregate/build 因 ops-checks 前置失败而拒绝；CPython 3.10 lane 未执行。
+- R6-F 的严格 manager transcript 重放在 _installation_recovery_entries 构造归档时已拒绝重复 Systemd 记录（unused recovery manager observation），旧负例先调用合法生产 builder 构造非法归档，异常发生在旧 assertRaises 外。保留原缺失重复 Docker 观察的离线拒绝；明确重复 backup timer 记录，分别断言生产 builder 提前拒绝、独立构造自洽哈希和规范 USTAR/index/receipt 的恶意测试归档仍被真实离线 scope 拒绝。不 mock 验证器、不修改生产源码或弱化既有验证。测试修正本地待审，未执行新 CI，PR 尚未合并、生产 NO-GO。
+
 ## 0P. 2026-12-14 UTC — R6-A 合并 / R6-B/C 只读预检候选
 
 - R6-A [PR #3113](https://github.com/sanqin888/sanqinMVP/pull/3113)，head 6b0aa7b9ca20cd998eb083becacbc21647852b39，[CI #7941](https://github.com/sanqin888/sanqinMVP/actions/runs/49206534355) SUCCESS（4成功、6按范围跳过），dev 合并 1ecb4dbc6014766a84f14758245b834b1b3c4d04。仅源码/离线 CI，不宣称生产 Docker 后续检查通过。

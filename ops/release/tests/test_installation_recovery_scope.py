@@ -171,10 +171,45 @@ class InstallationRecoveryScopeTests(unittest.TestCase):
                     host["commands"].pop(index)
                     return
             self.fail("expected a repeated container observation")
-        for change in (missing, lambda host: host["commands"].append(copy.deepcopy(host["commands"][-1]))):
-            payload, receipt = self.change_host(change)
-            with self.assertRaises(ReleaseContractError):
-                self.audit(payload, receipt)
+        payload, receipt = self.change_host(missing)
+        with self.assertRaises(ReleaseContractError):
+            self.audit(payload, receipt)
+
+        # The R6-F manager transcript verifier rejects duplicate evidence
+        # during archive construction too, before the independent scope audit.
+        files, summary, raw = copy.deepcopy(self.base.capture)
+        value = json.loads(raw)
+        row = next(row for row in value["commands"]
+                   if row["argv"] == installer._systemd_args("sanq-backup.timer"))
+        value["commands"].append(copy.deepcopy(row))
+        raw = installer._json(value)
+        summary["hostObservations"].update(sha256=installer._hash(raw), bytes=len(raw))
+        with self.assertRaisesRegex(ReleaseContractError, "unused recovery manager observation"):
+            self.rebuild((files, summary, raw))
+
+        # Forge a canonical inert archive independently of the production
+        # builder so the consumer is tested even if an external archive has
+        # consistent outer hashes. Never mock or relax the verifier.
+        entries = installer._installation_recovery_members(self.base.payload())
+        entries[installer.RECOVERY_HOST_MEMBER] = raw
+        index = json.loads(entries["recovery-index.json"])
+        index["capture"] = summary
+        entries["recovery-index.json"] = installer._json(index)
+        output = io.BytesIO()
+        with tarfile.open(fileobj=output, mode="w", format=tarfile.USTAR_FORMAT) as archive:
+            for name, data in sorted(entries.items()):
+                member = tarfile.TarInfo(name)
+                member.size, member.mode = len(data), 0o600
+                member.uid = member.gid = member.mtime = 0
+                archive.addfile(member, io.BytesIO(data))
+        payload = output.getvalue()
+        installer._installation_recovery_verify(payload, entries)
+        intent, writers, identity = self.base.originals()
+        receipt = installer._installation_recovery_receipt(
+            payload, intent, writers, identity, installer._hash(installer._json(summary)))
+        installer._installation_recovery_receipt_value(receipt, payload, intent, writers, identity)
+        with self.assertRaisesRegex(ReleaseContractError, "unused recovery manager observation"):
+            self.audit(payload, receipt)
 
     def test_distinct_command_order_does_not_depend_on_json_container_key_order(self):
         self.base.observe()
