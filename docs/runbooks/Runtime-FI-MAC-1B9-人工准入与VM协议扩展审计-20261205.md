@@ -1,6 +1,27 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态（2026-12-14 UTC）：R5_SUBMIT_CONSUMED / R5_E2_TECHNICAL_SAFE_EXIT_PASS / R6_A_MERGED / R6_BC_LOCAL_REVIEW / R6_D_NOT_RUN / PRODUCTION_NO-GO。** 0P 为最新预检方案及实现；0N 的独立授权、冻结后快照、G5、恢复门禁保持。R4/R5 原件保留，不重交。
+> **当前状态（2026-12-14 UTC）：R6_D2_CLOSED / R6_D3_SYSTEMD_BLOCKED / R6_F_LOCAL_REVIEW / PRODUCTION_NO-GO。** 0Q 为最新现场及本地修复记录；0N 的独立授权、冻结后快照、G5、恢复门禁保持。全部历史原件保留，不重交。
+
+## 0Q. 2026-12-14 UTC — R6-D 现场证据 / R6-F Systemd 249 共享兼容修复
+
+- 操作者现场 R6-D1/D2：正式 S a2257fe7b37af33dec2785d08fd814f50fdd5bff，Kit bcc312937752691914aa9bca5166cb787227b8d02e760f541e2b5a47a2611b15，旧 Archive 8bd4d6c3d6ad1a942841c8cd7c81d47067c70f553bc4f445120ed60fe3323c84，RID 2fc53226c84c33f28efc0cb5ab97311622de88a9aa30928ab6d26acdd52a93b7。五源、七材料、Retain/四持久原件及权限、原三组 Retention 12/12 摘要读回通过；R5 Bootstrap 完整归档保留。maintenance 空、installation-runs absent、原 sudoers 语法通过、四业务容器 healthy、Clover dev tunnel running。未提交安装 Attempt。
+- D3：独立 AWS 目标与原 60 GiB 系统盘一致，原 target SHA256 0a45ff8a702f57f607fa38915ad6dcdb0f9f28404dd4b2f72049c3bbb12d4537，VM 私有交接校验通过。2026-12-14 06:36:52Z 开始独立 root preflight，返回 HOST_PREFLIGHT/SYSTEMD BLOCKED，所有授权位 false；前序 Runtime、配置、Docker 观察已到达下一检查，不宣称后续或最终复核成功。原件及 R6-D2 保持 CLOSED；不重交、不改 VM Bootstrap。
+- 真实 Jammy 249.11-0ubuntu3.23：docker.service active/running，docker.socket active/running 且 Triggers=docker.service，backup service inactive/dead、timer active/waiting、上次退出 status=0；四 unit loaded、无 reload/drop-in，vendor 路径及 root 单链接 0644 backup unit、旧封存 service SHA256 相符。两 service 的 ExecStartPre/ExecStartPost/ExecStopPost 在 show 中缺失，加 --all 仍缺。R5-A #3109 的相同症状只覆盖安装任务自身（保留修复），Host Systemd/门禁/Recovery 路径仍是独立严格文本解析，Socket 仅接受 listening。拒绝原因属于源码平台兼容缺口；本批不通过改变生产 unit 或将缺失猜为空来修复。
+- R6-F 在原安装器 owner 内收敛 Host 字段读取与 R5-A 的 typed-empty 证明规则。仅固定 docker.service、sanq-backup.service 的三个 Exec 空数组允许补证：精确 GetUnit/预构造 object path、固定 Service interface、签名 a(sasbttttuii) 及数组长度0、相同原始 show 读回；其他缺项/错对象/类型/非空/漂移/命令失败仍拒绝。完整 show 不加查询；复用原 root-only bounded client、固定环境/无 shell/同 deadline、原任务 InvocationID 与诊断检查。Socket 只接受 active/listening 或 active/running 且准确触发目标，仍完整核查磁盘、来源、权限、reload、DropInPaths 等。临时与永久门禁必须真实观察非空准确 deny/guard Hook，不接受空值代替。
+- Recovery Capture 保留实际 show/GetUnit/get-property/原文读回的准确 argv 与原始 stdout，沿用现有 schemaVersion=1/commands 成员、原预算/哈希/权限。原固定 show argv 不变，旧完整记录仍可按原合同读取；新增命令仅限上述窄只读证据。离线 validator 按 manager 子序列严格重放并拒绝缺失、重复、乱序、未消费、错误类型或非空补证，scope 继续重放全部已存证据和比较 baseline，不访问当前 PID1；不重写历史包。此为既有证据采集行为内的扩展，不新增持久字段/文件或外部协议。
+- 复审 maintenance_guard.py 的有效启动门禁查询（ExecStartPre 必须实际非空）、sanq_install.py 的 loaded status 两条非空命令与已定义 not-found 例外，二者无需新增空数组补证，不引入跨文件依赖/新交付件。继续静态复审 Filesystem/Prerequisites/Application Binding/Migrations/Effective Configuration/External Backup/Target Storage 的固定权限、格式/来源及资源门槛；未实际跑过后续检查，不预先放宽或宣称通过。
+- 基线从 origin/dev 创建本地 fix/runtime-fi-r6f-systemd-platform-20261214。新增/更新离线回归：现场形态 running socket/sparse show、准确 typed proof 与拒绝分支、共享 gates/handover、完整独立预检模型、Recovery 原始证明保留及离线重放。操作者补充真实 Host D-Bus 只读回执：docker_2eservice 与 sanq_2dbackup_2eservice 对象均精确匹配，ExecStartPre/ExecStartPost/ExecStopPost 共 6/6 返回 a(sasbttttuii) 0，探针正常完成。fixture 仍是模型，真实返回形态已核验，不代表新安装器完整预检或正式门禁交接通过。MCP-workspace 无测试执行权限，本批测试/CI/架构 scanner 未执行；未提交/推送或生产写入。真实固定 Host D-Bus 查询已取证；远端 CI 及用户控制 main、正式新 S/Kit/RID、完整独立 D3 仍必需。R6-E 未授权、G5 未验、restoreProven=false、PRODUCTION_NO-GO。历史所有事故原件保留。
+
+### R6-F 扩展审计：2026-12-07 至 14 的兼容修复及全部相关调用链
+
+- b02e43c8 Lightsail 系统盘：Mac 与 VM 的 _system_disk_attachment_matches 现有独立实现逐行相同；Mac target/check-target、manual/原认证 peer、AWS metadata 两处及 EvidenceReview 共用 Mac 谓词；VM target、完整 D3、正式 target exchange、storage capture/replay、replacement target 均调用 VM 谓词。保留跨交付边界的双端验证，既有双端真实 shape/反例测试，不合并为新交付模块。
+- 318367ff 历史 Release State：release.resolved_state_reason_matches 同时供安装配置（含 recovery scope）及 rollback plan 验证；release_task 状态时间解析使用 _release_state_utc。finalize_candidates 与 release_task 的严格新任务 completion reason 有意不接受历史例外，禁止将历史 reconciliation 误作本次成功；旧 controller 的基线 phase/SHA 检查不是完成权威。无需扩大旧例外。
+- 685d97c0 / 8cf26bac Jammy：Mac status 仅允许明确 not-found/inactive/dead 的窄字段省略，loaded 两个命令必须非空；VM 历史查询与 active run/cleanup 的 typed proof 共享 R6-F 核心，Host/gates/handover/capture/replay 共用读字段路径。maintenance_guard 必须观察实际非空 guard，不补空值。
+- 9fc1d0c8 GitHub API：release_contract.github_json 为安装、日常发布/回滚、runtime 来源验证的共享读取 owner；正式 retain/submit/intent、独立预检首尾与日常 arm 路径使用固定额度检查。CI/Mac、本地状态、事故 containment 与 MCP 账户保持各自边界；不把网络额度作为本地安全退出条件，不添加匿名回退或重试。新 Runtime 安装后才由其已交付版本实施日常路径；未实测配额总消耗。
+- 55a5998c Darwin TTY：唯一由 Python 直接轮询的 /dev/tty 在 sanq_install_manual_live_peer 使用 SelectSelector；sanq_deploy_manual 将 stdin 交 SSH，仅轮询子进程 pipe；sanq_deploy、sanq_install_live 亦只轮询 pipe，VM Linux 观察及帧 IO 不属于 Darwin /dev/tty 风险。保留原进程、期限和权限行为。
+- 1ecb4dbc Compose null：_docker_snapshot 同时供 preflight（含正式首装及重验）、recovery capture、离线 scope；migration_container 的明确 Entrypoint/Cmd 是独立固定执行合同，不适用继承。加强既有 R6-F 独立预检模型，使七个 null 字段、worker 显式命令、Jammy sparse/running 与 AWS 缺 isAttached 的原始 target 同时出现；核 recoveryInputsObserved、目标摘要、双额度门槛、容器与 target 原件不变、无事务/marker。此前各单项测试保留。
+- 8f32b948 R6-B 早期 cleanup：成功 StopPost 与失败 containment（manual/原认证）共用 _installation_cleanup_originals；明确不存在 namespace 且 maintenance 空仅诊断 ORIGINALS_ABSENT、仍拒绝。未知/部分原件保持阻断，不能作为成功或重提许可。R5-B 的固定诊断不改变此判断。
+- 以上为已定位源码调用/相关关键词的静态审计，未发现上述既有修复另一个需要同类生产源码改动的路径。远端 dev@391a1f79 与本地 HEAD 8f32b948 经 GitHub compare 显示远端领先三个提交但文件差异为空；保持现有未提交 R6-F 分支，不丢弃工作，推送前再核基线。无新架构、依赖、协议或安全边界变更。组合回归未运行，实际完整 D3、G5、restore 仍未验证。
 
 ## 0P. 2026-12-14 UTC — R6-A 合并 / R6-B/C 只读预检候选
 

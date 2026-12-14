@@ -1,5 +1,9 @@
 # Current 12-context dependency graph
 
+## 2026-12-14 UTC — Runtime R6-F Systemd 249 同 owner 修复
+
+Runtime/Ops 原 install_minimal_executor.py 内共用 R5-A typed-empty 证明规则和 Host 属性解析；固定两服务三 Hook 的窄 D-Bus 查询，Recovery v1 原始 commands 同步采集与离线校验，不增加 schema 字段、交付成员、CLI、sudoers、Mac/VM 协议、依赖包、跨上下文导入、owner、SCC 或兼容迁移路径。原 R6-D2 CLOSED、D3 SYSTEMD BLOCKED，历史原件保留；真实 Host 6/6 typed proof 只读取证通过，扩展历史兼容修复调用链静态审阅无依赖图变化。测试已编写但未执行，scanner/CI 未运行；生产 NO-GO。[FI-MAC-1B9 §0Q](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-14 UTC — Runtime R6-A MERGED / R6-B/C 本地候选
 
 R6-A #3113 CI #7941 SUCCESS、dev@1ecb4dbc。R6-B/C 仍为 Runtime/Ops 既有安装器 owner，新增直接 root 只读诊断入口（用户批准）、复用既有内部观察和内存采集；无新增业务上下文、跨上下文导入、依赖包、SCC、schema、固定交付成员、sudoers、Mac/VM 帧或持久合同；未改变 12-context 基线及兼容债务。R6-B/C scanner/CI 未运行，不授予生产执行许可。详见 [FI-MAC-1B9 §0P](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。

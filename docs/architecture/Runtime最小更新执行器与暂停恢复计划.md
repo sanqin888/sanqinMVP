@@ -1,5 +1,9 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
+## 2026-12-14 UTC — R6-D2 CLOSED / R6-D3 SYSTEMD BLOCKED / R6-F 本地修复
+
+R6-D1/D2 正式材料、Bootstrap、Retain 及历史原件读回通过；独立 D3 于 SYSTEMD 阻断，无安装事务、Attempt 或停业。R6-F 修复真实 systemd 249 socket 状态与空 Hook 文本省略，复用 R5-A 类型化空数组证明、门禁及原始 Recovery capture/replay；不放宽保护门禁，不改变生产配置。真实 Host 两服务对象及 6/6 typed proof 只读取证通过；扩展全调用链审计及组合回归已编写未运行、CI/远端交付待授权；正式新 S/Kit/RID 与完整独立 D3 仍必需。原 R6 材料及历史事故原件保留，不重交。R6-E 未授权、G5 未验、Lab 全首装 WAIVED 非 PASS、D4 deferred、C1/CPython/R2 暂停不取消、restoreProven=false、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0Q](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-14 UTC — R6-A 合并 / R6-B/C 本地审阅
 
 R6-A #3113 CI #7941 SUCCESS，dev@1ecb4dbc。用户批准既有权限/安全边界内前置完整独立只读 Host Preflight。R6-B 仅细分早期 StopPost ORIGINALS_ABSENT，仍非零拒绝；R6-C root 入口复用完整 host/target/storage 和 intent 前内存 recovery capture，禁止持久状态变化、无新增授权、始终不授予执行权限。R6-B/C 候选本地待审、CI 未运行。下一轮必须先审阅/CI/dev 合并、用户 main 晋级及正式新 S/Kit/RID、独立授权 provision/retain、R6-D 正常营业环境只读预检；通过后才重新准备独立维护窗、快照、业务隔离、临时权限、单次 Submit 等原门禁。预检不代替正式实时核验或 G5，不改完整 Lab WAIVED、D4 deferred/C1/CPython/R2 暂停，restoreProven=false、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0P](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。

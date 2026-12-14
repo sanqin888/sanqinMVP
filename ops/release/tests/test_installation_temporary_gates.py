@@ -8,6 +8,7 @@ from pathlib import Path
 from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 import install_minimal_executor as installer
+from test_installation_systemd import jammy_host_reader
 from release_contract import ReleaseContractError
 
 
@@ -125,6 +126,14 @@ class InstallationTemporaryGateTests(unittest.TestCase):
         self.fields["docker.socket"]["Triggers"] = "other.service"
         with self.assertRaises(ReleaseContractError):
             self.verify()
+
+    def test_sparse_empty_other_hooks_pass_but_missing_deny_hook_never_passes(self):
+        self.write()
+        sparse = jammy_host_reader(self.run_read)
+        self.assertTrue(installer._verify_temporary_gates(sparse)["denyGatePropertiesObserved"])
+        self.fields["docker.service"]["ExecStartPre"] = ""
+        with self.assertRaises(ReleaseContractError):
+            installer._verify_temporary_gates(sparse)
 
     def test_file_drift_during_loaded_observation_blocks(self):
         self.write()

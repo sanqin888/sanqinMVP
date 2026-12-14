@@ -8,6 +8,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import install_minimal_executor as installer
 import test_installation_owned_tool_writes as owned
+from test_installation_systemd import jammy_host_reader
 from release_contract import ReleaseContractError
 
 
@@ -91,6 +92,14 @@ class InstallationPermanentGateHandoverTests(unittest.TestCase):
         self.assertTrue(facts["requiresApplicationVerification"])
         self.assertTrue(facts["requiresInstalledGateApiVerification"])
         self.assertTrue(facts["restoreValidationDeferred"])
+        self.assert_fenced()
+
+    def test_jammy_sparse_manager_preserves_required_gates_through_handover(self):
+        self.manager.rows["docker.socket"]["SubState"] = "running"
+        with patch.object(self.manager, "observe_command", side_effect=jammy_host_reader(self.manager.observe_command)):
+            result = self.observe()
+        self.assertEqual(result["outcome"], "INSTALLATION_PERMANENT_GATES_LOADED_FENCED")
+        self.assertTrue(result["installationIntent"]["snapshotReview"]["permanentGatesLoaded"])
         self.assert_fenced()
 
     def test_old_tool_write_entry_does_not_replace_gates_or_do_second_reload(self):

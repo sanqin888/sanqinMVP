@@ -1,5 +1,9 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-14 UTC — Runtime R6-F Systemd 249 平台兼容与共享观察修复
+
+**R6_D2_CLOSED / R6_D3_SYSTEMD_BLOCKED / LOCAL_REVIEW_PENDING / PRODUCTION_NO-GO。** 本地 fix/runtime-fi-r6f-systemd-platform-20261214 基于最新 origin/dev。R6 正式 S a2257fe7…/RID 2fc53226… 五源/Retain/历史12原件/独立读回通过，D3 HOST_PREFLIGHT/SYSTEMD 拒绝，未创建事务/Attempt/维护。现场 249.11-0ubuntu3.23 的 socket active/running、两个 service 的三个空 Exec 数组省略，--all 无效；R5-A 只覆盖安装任务 context/history。原安装器 owner 内共享 typed-empty 证明与 Host 解析；精确单位/对象/属性/签名/空值/原 show 读回、两种合法 socket 状态，保留严格 gate 验证和原 deadline。Recovery v1 原始 argv/stdout 同步扩展、严格离线重放并保留旧完整记录；不改 schema 字段、依赖、owner、权限/交付/外部协议。新增离线回归覆盖预检、gates/handover、恢复原件及负例；操作者真实 Host 两对象及 6/6 typed-empty 查询 PASS。追加 12-07 至 14 八批兼容/cleanup 修复全调用链静态审计（详见 0Q），增强 AWS/Compose/Jammy 同时出现的完整独立预检回归，无需其他生产源码改动；MCP-workspace 无执行权限，测试/CI/scanner 未运行。未提交/推送/生产写入。R6-E 未授权、G5 未验、restoreProven=false。详见 [FI-MAC-1B9 §0Q](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-14 UTC — Runtime R6-B/C 早期失败诊断 / 独立只读 Host Preflight
 
 **LOCAL_REVIEW_PENDING / R6_A_MERGED / R6_D_NOT_RUN / PRODUCTION-NO-GO。** 基线 dev@1ecb4dbc6014766a84f14758245b834b1b3c4d04，本地 `fix/runtime-fi-r6bc-readonly-preflight-20261214`。R6-A #3113 CI #7941 SUCCESS 后合并。用户批准不放宽正式门禁的独立只读预检。R6-B 固定 namespace 缺失且 marker 空的 StopPost 原件阻断改 ORIGINALS_ABSENT，仍非零；R6-C root-only 精确 argv/有限 stdin target、五源/双锁/正式 seal/完整 host/storage 与内存 recovery capture 复用、最终来源/状态复核；只输出固定非权威摘要，不改 sudoers、协议、持久记录、业务 owner、依赖图或交付成员。增加隔离回归，MCP-workspace 未执行测试/CI，未推送。R6-D 真实新 S/Kit/RID 预检、单次安装/G5/恢复仍待独立授权与现场证据。restoreProven=false。详见 [FI-MAC-1B9 §0P](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
