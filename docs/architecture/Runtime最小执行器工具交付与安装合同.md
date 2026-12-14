@@ -1,5 +1,9 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-14 UTC — R6-A MERGED / R6-B/C 独立只读预检候选
+
+R6-A PR #3113 CI #7941 SUCCESS，合并 dev@1ecb4dbc；不等于生产复验。R6-B 同 owner 将明确事务 namespace absent 且 maintenance empty 的早期 cleanup 阻断细分为 ORIGINALS_ABSENT/CONTRACT_REJECTED，仍非零、无写入/containment 成功推断；未知/部分原件与原同代 containment 保持。经用户批准 R6-C 增加独立 root `installation-host-preflight --source-sha S --retention-id RID`，stdin 为原 canonical target 文件，不新增 sudoers/Mac 协议/权限/交付件；沿用固定 Bootstrap/正式 seal/retained/双锁/既有观察期限，复用完整观察链及 intent 前内存 recovery capture，最终基线/历史原件/namespace/来源与 API budget 复核。固定摘要不回显私有原件，不创建事务/marker/attempt/快照/持久恢复包或启动 manager；READONLY_HOST_PREFLIGHT_OBSERVED 不授予安装权，正式安装 fresh recheck 保持。R6-B/C 本地待审，测试已编写未运行，R6-D 新正式 S/Kit/RID 后现场预检尚未执行，G5 未验、restoreProven=false、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0P](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0p-2026-12-14-utc--r6-a-合并--r6-bc-只读预检候选)。
+
 ## 2026-12-14 UTC — R5 生产 Docker 合同事故 / R6-A 本地修复
 
 R5 S=5e3a52f7 / RID=04c2e9c2… 正式任务通过初始 manager context/target exchange，HOST_PREFLIGHT/DOCKER 拒绝；未进入安装事务、冻结、快照或工具写入，StopPost ORIGINALS IO_ERROR。独立 Root 复现旧 L1711，真实 Compose 5.0.2 展开七个 null 字段、Docker 29.2.1 实际值匹配镜像默认值，worker 显式 command 匹配；原算法1/8，继承语义8/8。安全退出技术回执通过（四容器不变、18/18、撤权、原 Nginx/Clover/APT、双锁、公网健康/首页）；人工业务确认待补，历史失败身份不重交。R6-A 同 owner 最小修复缺键/null 继承，显式数组包括空列表严格比较，非 null entrypoint 且 command 缺省/null 需独立审阅、不推断默认 CMD；不放宽其他检查、权限/交付/事务/协议不变。离线回归已编写未运行。R6-B early cleanup 审阅、R6-C/D 完整独立只读预检前置方案待实施/批准；不以单项修复替代全部 Host Preflight。新 S/Kit/RID 与发布、现场独立授权仍必需，G5 未验、restoreProven=false、PRODUCTION_NO-GO。详见 [FI-MAC-1B9 §0O](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。

@@ -1,5 +1,9 @@
 # Current 12-context dependency graph
 
+## 2026-12-14 UTC — Runtime R6-A MERGED / R6-B/C 本地候选
+
+R6-A #3113 CI #7941 SUCCESS、dev@1ecb4dbc。R6-B/C 仍为 Runtime/Ops 既有安装器 owner，新增直接 root 只读诊断入口（用户批准）、复用既有内部观察和内存采集；无新增业务上下文、跨上下文导入、依赖包、SCC、schema、固定交付成员、sudoers、Mac/VM 帧或持久合同；未改变 12-context 基线及兼容债务。R6-B/C scanner/CI 未运行，不授予生产执行许可。详见 [FI-MAC-1B9 §0P](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-12 UTC — R5-C1 验收及 R5-D 用户决议（本地待审）
 
 R5-A/B 已合并（#3109/#3110，CI #7931/#7933 SUCCESS），真实 Lab 初始 run/cleanup manager context、空材料拒绝、Journal 接收 scoped PASS。用户批准完整 Lab 首装前置 WAIVED、G5 移至生产首装后恢复营业前；未改变任何源码、owner/导入边/SCC、12-context 基线、兼容路径、固定交付/权限/持久协议或 CI。仅验证地点/顺序调整，不重开 D4、C1/CPython/R2，不标 restoreProven。独立业务控制及新正式材料/现场审批仍阻断生产。scanner/本批 CI 未运行。详见 [FI-MAC-1B9 §0N](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0n-2026-12-12-utc--r5-c1-验收与-r5-d-生产首用决议)。
