@@ -208,7 +208,9 @@ class InstallationRecoveryScopeTests(unittest.TestCase):
         receipt = installer._installation_recovery_receipt(
             payload, intent, writers, identity, installer._hash(installer._json(summary)))
         installer._installation_recovery_receipt_value(receipt, payload, intent, writers, identity)
-        with self.assertRaisesRegex(ReleaseContractError, "unused recovery manager observation"):
+        # The scope boundary deliberately translates ValueError (including
+        # ReleaseContractError) into its fixed external rejection message.
+        with self.assertRaisesRegex(ReleaseContractError, "^invalid recovery package scope$"):
             self.audit(payload, receipt)
 
     def test_distinct_command_order_does_not_depend_on_json_container_key_order(self):

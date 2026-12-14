@@ -1,5 +1,9 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-14 UTC — R6-F CI #7950 外层拒绝消息断言修正（本地待审）
+
+PR #3116 / head 9ea8ac98，CI #7950 FAIL：Mac 262/262 PASS；Release 1875 tests/1 FAIL，同一旧负例已到达最终 scope 断言，实际固定外层消息 invalid recovery package scope。ReleaseContractError 继承 ValueError，scope 已有异常转换。仅修正外层精确消息断言，保留 builder 特定拒绝与规范恶意归档/receipt 校验；生产源码、CI、安全门禁不变。CPython 3.10 未执行；本地修正待审、未推送、未合并。PRODUCTION-NO-GO。
+
 ## 2026-12-14 UTC — R6-F CI #7949 负例构造修正（本地待审）
 
 PR #3116 / head 78ccd4bf，CI #7949 FAIL：Mac 262/262 PASS；Release 1875 tests/1 ERROR，旧 Recovery 重复观察负例在 builder 被 R6-F 新严格校验提前拒绝、未进入旧断言。调整测试同时验证 builder 拒绝及独立构造规范且外层摘要自洽的恶意归档被 scope 拒绝，保留 Docker 缺失重复观察负例，不改生产源码/安全规则/CI。CPython3.10 尚未执行；本地修正待审、未推送、未合并。详见 FI-MAC-1B9 §0Q。PRODUCTION-NO-GO。

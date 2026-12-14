@@ -28,6 +28,11 @@
 - PR #3116，head 78ccd4bfd079a51d1da29729ed9b333d89f73d1a；CI #7949（49231867041）失败。Mac CPython 3.14 lane 262/262 PASS；Release 1875 tests / 1 ERROR（1047.314s），失败为 test_installation_recovery_scope.test_missing_repeat_and_extra_duplicate_observations_are_rejected。API aggregate/build 因 ops-checks 前置失败而拒绝；CPython 3.10 lane 未执行。
 - R6-F 的严格 manager transcript 重放在 _installation_recovery_entries 构造归档时已拒绝重复 Systemd 记录（unused recovery manager observation），旧负例先调用合法生产 builder 构造非法归档，异常发生在旧 assertRaises 外。保留原缺失重复 Docker 观察的离线拒绝；明确重复 backup timer 记录，分别断言生产 builder 提前拒绝、独立构造自洽哈希和规范 USTAR/index/receipt 的恶意测试归档仍被真实离线 scope 拒绝。不 mock 验证器、不修改生产源码或弱化既有验证。测试修正本地待审，未执行新 CI，PR 尚未合并、生产 NO-GO。
 
+### R6-F CI #7950 外层拒绝消息断言修正
+
+- PR #3116，head 9ea8ac9882787abb32a8de81502efcf3d59728a4；CI #7950（49234962753）失败。Mac 262/262 PASS；Release 1875 tests / 1 FAIL（918.488s），仍为 test_missing_repeat_and_extra_duplicate_observations_are_rejected，但已执行到离线 scope 最终断言：实际 invalid recovery package scope 与错误预期 unused recovery manager observation 不匹配。归档生成端的特定拒绝及独立规范归档/receipt 构造与外层摘要校验已通过。CPython 3.10 尚未运行，API aggregate/build 因前置失败阻断。
+- 复核 release_contract.ReleaseContractError(ValueError)、_installation_recovery_scope 的既有 ValueError catch 及 from None 固定对外错误。仅修正 consumer 断言为精确 ^invalid recovery package scope$，保留 builder 特定错误断言、缺失 Docker 观察负例及外部构造原件校验，不改生产源码、错误转换、安全门禁或 CI。MCP 无执行权限，修正本地待审，未推送、未合并、生产 NO-GO。
+
 ## 0P. 2026-12-14 UTC — R6-A 合并 / R6-B/C 只读预检候选
 
 - R6-A [PR #3113](https://github.com/sanqin888/sanqinMVP/pull/3113)，head 6b0aa7b9ca20cd998eb083becacbc21647852b39，[CI #7941](https://github.com/sanqin888/sanqinMVP/actions/runs/49206534355) SUCCESS（4成功、6按范围跳过），dev 合并 1ecb4dbc6014766a84f14758245b834b1b3c4d04。仅源码/离线 CI，不宣称生产 Docker 后续检查通过。
