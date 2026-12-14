@@ -1,5 +1,9 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
+## 2026-12-14 UTC — R6-G3 CLOSED / R6-G4 MIGRATIONS BLOCKED / R6-H 本地候选
+
+R6-G3 正式 S 13f69976 / RID ec85b53d… 五源、七材料、正式 Retain 及独立 20 文件读回 PASS。R6-G4 首次 SYSTEMD PASS，目录权限 0775 阻断经操作者 0755 规范后 FILESYSTEM/PREREQUISITES/APPLICATION_BINDING 首轮 PASS、MIGRATIONS BLOCKED；历史两 checksum 原件与后续修正、相关生产结构已只读取证。用户授权 R6-H 统一精确身份兼容判定及首装/正常 PLAN/rollback/recovery 全调用链审计，不改数据库历史或 SQL、不新增生产授权、声音退役后置。当前本地候选/CI 未运行；须审阅→PR/CI/dev→用户晋级 main/双 seal→新五源/Kit/RID/retain 独立验收→完整独立 Host Preflight（含最终复核），历史原件不覆盖。原 R6-E 单次授权、维护窗、冻结后快照、G5、D4 deferred/恢复门禁保持，restoreProven=false、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0R](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-14 UTC — R6-D2 CLOSED / R6-D3 SYSTEMD BLOCKED / R6-F 本地修复
 
 R6-D1/D2 正式材料、Bootstrap、Retain 及历史原件读回通过；独立 D3 于 SYSTEMD 阻断，无安装事务、Attempt 或停业。R6-F 修复真实 systemd 249 socket 状态与空 Hook 文本省略，复用 R5-A 类型化空数组证明、门禁及原始 Recovery capture/replay；不放宽保护门禁，不改变生产配置。真实 Host 两服务对象及 6/6 typed proof 只读取证通过；扩展全调用链审计及组合回归已编写未运行、CI/远端交付待授权；正式新 S/Kit/RID 与完整独立 D3 仍必需。原 R6 材料及历史事故原件保留，不重交。R6-E 未授权、G5 未验、Lab 全首装 WAIVED 非 PASS、D4 deferred、C1/CPython/R2 暂停不取消、restoreProven=false、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0Q](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。

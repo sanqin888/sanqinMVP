@@ -1,6 +1,29 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态（2026-12-14 UTC）：R6_D2_CLOSED / R6_D3_SYSTEMD_BLOCKED / R6_F_LOCAL_REVIEW / PRODUCTION_NO-GO。** 0Q 为最新现场及本地修复记录；0N 的独立授权、冻结后快照、G5、恢复门禁保持。全部历史原件保留，不重交。
+> **当前状态（2026-12-14 UTC）：R6_G3_CLOSED / R6_G4_MIGRATIONS_BLOCKED / R6_H_LOCAL_REVIEW / PRODUCTION_NO-GO。** 0R 为最新现场及本地修复记录；0N 的独立授权、冻结后快照、G5、恢复门禁保持。全部历史原件保留，不重交。
+
+## 0R. 2026-12-14 UTC — R6-G 现场验收 / R6-H 历史迁移兼容合同
+
+### 0R.1 现场证据与根因
+
+- R6-F PR #3116、CI #7951 SUCCESS、合并 dev b337fd09；正式 main S `13f699765db83942bc1d4cb89713e522b97023b6`，CI #7956 / publish #20（49357197100）与双 seal 已核验。Mac PACK/VERIFY/PLAN、VM 七材料与 Bootstrap 交接、正式 Retain 及独立读回通过。Kit SHA256 `613aece654af918f1adcf02b2672da40259b8e52e5f3b152d8c320e01d2a6408`；RID `ec85b53dc2a0e416e9cbe624793b810a592f3aa0ac4dec1175c3fcc6b14015bf`；五组 Retention/20 文件，旧 Archive、Target、历史原件保留。操作者 SSH 脚本初次 stdin 继承中断、无材料覆盖，改用 -n 和新交接目录后通过。
+- R6-G4 首次观察已越过 SYSTEMD，FILESYSTEM 拒绝。操作者独立确认两资源目录为 ubuntu:ubuntu 0775，用户认可该循环 MP3 为遗留功能；仓库只有 Web RO mount，移除所属组写权限的现场回执为 0755/0755 PASS，未删除/移动资源、未改 Compose。随后完整预检越过 FILESYSTEM（含 Gzip）、PREREQUISITES、APPLICATION_BINDING，2026-12-14T20:23:43Z 返回 HOST_PREFLIGHT/MIGRATIONS BLOCKED、RC1、全部授权位 false；maintenance 空、installation-runs absent。此前各项仅首次观察通过，完整重复复核仍未验。声音退役是独立后续任务，不混入首装。
+- 现役应用 `ff5be8d5f3fefe2b30861fe59c1b859e110ce3b8` 历史 Main CI #7127、publish #10、双 seal 和 main lineage 经独立查阅。现场精确 inventory/history 读取：204 SQL，205 历史行（204 applied / 1 rolled-back），无缺失/多余/重复 applied，恰有以下两笔 mismatch；未解决 failed 行无。旧历史 `20260905145500_add_order_user_stable_id` rolled-back checksum `3c9648da938290a7405fefa3a42616083d702dd93f620ac65c61bc3a0a6345bc` 保留，不改变状态。
+
+| Migration | 原始 Git blob / SQL SHA256 / bytes | 现役 Git blob / SQL SHA256 / bytes | 后续修正迁移及精确身份 |
+|---|---|---|---|
+| 20260220230352_add_loyalty_account_update_at | fdce723a203c8569aa06d64210cb0b3196adfc46 / 7c26172a4ce38470f8495ac48609a71e76affebdc672998258c95ae4d4baa553 / 1311 | b15fdc6ca6ba2f831554c9038f4127d9816ab6e3 / 2be4cd11b8833ac023f949b3b2ea262cdc8498182ca51668df7c2c5af6922acd / 1314 | 20260303200631_add_payment_total_cents：977fe5635a370a0aee5794b9dfe0fecd309e3479 / ecd3b316d096458832e9d91f0335d251030b2cb57dd0bc2ed9a7c35447098ce5 / 243 |
+| 20260403220018_add_uber_item_price_adjustment_percent | 183d432fe57e23fb810ce9b8171e95538ae7b0dd / 1c2c6fed81c684cad4a6fd5b226d062883442ae6dc78119d963fb4eadffd9b2e / 194 | 3269685ed1be943e5647116d6b8635c529a9fd63 / 606cb4497b95d91ae7bbacaf45e8118717ea3b2d77dd4a8b68df9d1dadff8ef5 / 193 | 20260403232838_revert_uber_item_price_adjustment_percent：1984f653786866b8702554c38f53c931466fe63f / b3e2541cdbba79efdfb25d93dd6867164b451573c242513cbdb50920a63ce9ff / 418 |
+
+- 操作者按真实 Git blob bytes 核验，两笔 DB checksum=原始 SQL SHA256、Image checksum=修改版 SHA256、Image Git blob=修改版，两笔后续修正均 applied 且 checksum 匹配。第一笔原 commit 39ed7048、修改 ec89b95f，增加 AnalyticsEvent.id DEFAULT gen_random_uuid() 并改变排版，后续 20260303200631 DROP DEFAULT；第二笔 be4813af、删除 d5c86652、恢复 87a1abbc，仅末尾换行符变化，后续 20260403232838 移除两列。修正原件从现役准确 S 读取、Git SHA1/SHA256/长度固定。MCP 只读 pg_catalog 独立确认 AnalyticsEvent.id UUID NOT NULL 无 default，LoyaltyAccount.updatedAt timestamp(3) NOT NULL，UberItemChannelConfig.id 存在且两个旧价格列不存在；不据此宣称全量 schema replay/全库一致或恢复证明。
+- 不改历史 SQL、数据库 history、schema、G5 或生产镜像。用户明确批准 R6-H 对精确历史身份兼容合同的修订与全调用链审计；生产写入及远端交付仍须独立批准。
+
+### 0R.2 本地候选与边界
+
+- `release_contract.py` 为单一 owner，固定两组方向性（旧 DB checksum → 已审阅修改版 inventory）及准确修正迁移。默认 SHA256 严格相等，只有完整 name/旧 checksum/新 blob SHA1、SHA256、长度及后续迁移同样精确 inventory+applied checksum 时才兼容；修正不得 pending/rolled-back/兼容替代。禁止按名称跳过、通用换行等价、第三版本或反向替代。独立 Git blob GET 对用到的三份原件分别核验编码、大小、Git SHA1、SHA256；无额外调用者输入、权威布尔或任意 fetch path。
+- 首装 `_installation_migration_consistency` 保留严格结构、重复、unknown、failed、完整应用集合/无 pending，先收集唯一 applied map 再按共享规则比较；`_installation_migration_source` 仍核完整 tree 与所有 blob，并核实际使用的历史六份原件。正常 `deployment_plan._validate_body` 同规则、applied prefix 与 pending SQL 精确审批不变，离线读取/回滚 review 只作结构/身份判断，不赋予来源或执行权；`collect_deployment_plan.collect/collect_rollback` 仍核现有源树、镜像、lineage、历史读回并在返回前独立核使用的历史原件。正常与回滚的 precheck、arm 前 fresh collect、两锁与完整原计划对比沿现有路径；回滚 target inventory 必须为当前 inventory 原字节身份前缀、额外已应用 SQL 仍须独立兼容审阅。旧 controller 的 Prisma status/deploy、安全门禁不改，未执行真实 Prisma status/deploy。
+- `migration_container.assert_applied_history` 仍比较全部旧行原值+精确批准增量；maintenance_guard、release_task、start/finalize 仍比较原计划、原历史及新鲜观察；Recovery host/capture/restore transcript 仍比较原始 history SHA256/行数，不需要也禁止将历史摘要归一化。原件字段、schemaVersion、plan ID 计算、审批、Mac/VM 协议、sudoers、CLI、预算、交付 17+Manifest/9 helper/5 bootstrap/32 kit 不变。release_contract 是已许可 Runtime 成员，其余三文件分别既有 bootstrap 与 helper，未新增 Runtime member；未新增业务上下文依赖。
+- 两笔异常同时使用时每次实际来源核验最多增加 6 个固定只读 GitHub blob GET；首装 baseline 内重复观察仍独立获取、不跨观察缓存，无异常不增加历史 GET，不提高现有 API admission floor 或 timeout。完整首装实际 300s host 观察时间、真实 API quota/网络延迟待现场验收，不能根据静态计数保证。CI 新增历史原件离线 fixture 与首装/forward/rollback、未知差异、缺修正、pending/原始历史保留回归，尚未运行。基于固定 origin/dev 创建本地分支 fix/runtime-fi-r6h-historical-migration-20261214；远端未推送。待审阅、CI、用户晋级新 main、正式双 seal/五源/Kit/RID、完整独立 Host Preflight；此前全部原件保留、不重交历史 Attempt。R6-E 未授权，G5 未验，D4 恢复验证 deferred，restoreProven=false / PRODUCTION_NO-GO。
 
 ## 0Q. 2026-12-14 UTC — R6-D 现场证据 / R6-F Systemd 249 共享兼容修复
 
