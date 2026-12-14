@@ -1,8 +1,12 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-14 UTC — Runtime R6-B/C 早期失败诊断 / 独立只读 Host Preflight
+
+**LOCAL_REVIEW_PENDING / R6_A_MERGED / R6_D_NOT_RUN / PRODUCTION-NO-GO。** 基线 dev@1ecb4dbc6014766a84f14758245b834b1b3c4d04，本地 `fix/runtime-fi-r6bc-readonly-preflight-20261214`。R6-A #3113 CI #7941 SUCCESS 后合并。用户批准不放宽正式门禁的独立只读预检。R6-B 固定 namespace 缺失且 marker 空的 StopPost 原件阻断改 ORIGINALS_ABSENT，仍非零；R6-C root-only 精确 argv/有限 stdin target、五源/双锁/正式 seal/完整 host/storage 与内存 recovery capture 复用、最终来源/状态复核；只输出固定非权威摘要，不改 sudoers、协议、持久记录、业务 owner、依赖图或交付成员。增加隔离回归，MCP-workspace 未执行测试/CI，未推送。R6-D 真实新 S/Kit/RID 预检、单次安装/G5/恢复仍待独立授权与现场证据。restoreProven=false。详见 [FI-MAC-1B9 §0P](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-14 UTC — Runtime R5 事故 / R6-A Compose null 继承修复
 
-**LOCAL_REVIEW_PENDING / R5_E2_TECHNICAL_SAFE_EXIT_PASS / PRODUCTION_NO-GO。** 基线 dev@c231915c，分支 `fix/runtime-fi-r6a-compose-command-inheritance-20261213`。R5 正式 S 5e3a52f7/RID 04c2e9c2… 单次 Attempt 已消耗，初始 manager context/target 通过后 HOST_PREFLIGHT/DOCKER 拒绝，StopPost ORIGINALS IO_ERROR；无安装事务/冻结/Challenge/工具写入/G5。操作者真实 Compose 5.0.2 / Docker 29.2.1 的八字段对比证实7项 null 继承被误拒；现役容器 ID/启动时间/策略、原18文件不变。R5-E2 已撤权并恢复 Nginx/Clover/APT、双锁与公网健康/首页 PASS，人工业务验收待补；保留失败身份和所有原件。R6-A 同安装器 owner 按缺键/null 继承，显式数组精确比较、非法类型拒绝、非 null entrypoint 无显式 command 保守阻断，增加四组回归测试；无依赖、schema、owner/依赖图、持久/外部协议及交付集合变化。MCP-workspace 无执行权限，未运行测试/CI，未推送；R6-B/C/D 及新正式发布/独立预检/现场授权待后续。restoreProven=false。详见 [FI-MAC-1B9 §0O](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+**R6_A_MERGED / R5_E2_TECHNICAL_SAFE_EXIT_PASS / PRODUCTION_NO-GO。** PR #3113 CI #7941 SUCCESS，dev@1ecb4dbc；历史本地基线 dev@c231915c，分支 `fix/runtime-fi-r6a-compose-command-inheritance-20261213`。R5 正式 S 5e3a52f7/RID 04c2e9c2… 单次 Attempt 已消耗，初始 manager context/target 通过后 HOST_PREFLIGHT/DOCKER 拒绝，StopPost ORIGINALS IO_ERROR；无安装事务/冻结/Challenge/工具写入/G5。操作者真实 Compose 5.0.2 / Docker 29.2.1 的八字段对比证实7项 null 继承被误拒；现役容器 ID/启动时间/策略、原18文件不变。R5-E2 已撤权并恢复 Nginx/Clover/APT、双锁与公网健康/首页 PASS，人工业务验收待补；保留失败身份和所有原件。R6-A 同安装器 owner 按缺键/null 继承，显式数组精确比较、非法类型拒绝、非 null entrypoint 无显式 command 保守阻断，增加四组回归测试；无依赖、schema、owner/依赖图、持久/外部协议及交付集合变化。MCP-workspace 无执行权限；后续已推送、CI SUCCESS 并合并 dev，R6-B/C/D 及新正式发布/独立预检/现场授权见上节。restoreProven=false。详见 [FI-MAC-1B9 §0O](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 
 ## 2026-12-12 UTC — R5-C1 现场收口 / R5-D1 生产首用决议
 

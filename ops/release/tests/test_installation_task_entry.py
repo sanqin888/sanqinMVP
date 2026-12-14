@@ -182,6 +182,59 @@ class InstallationTaskEntryTests(unittest.TestCase):
             return self.result
         self.assertEqual(self.enter(complete=complete)[0], 1)
 
+    def test_failed_cleanup_before_intent_reports_absence_without_success_or_writer_actions(self):
+        namespace = self.materials.state / "installation-runs"
+        marker = self.materials.state / "maintenance" / "active.json"
+        self.assertFalse(namespace.exists())
+        self.assertFalse(marker.exists())
+        for marker_present in (False, True):
+            if marker_present:
+                marker.write_bytes(b"unknown marker")
+                marker.chmod(0o600)
+            failures = []
+            def emit(state, event, reason):
+                if state is not None and event == "BLOCKED":
+                    failures.append((state["current"], reason))
+            with patch.dict(os.environ, {"SERVICE_RESULT": "exit-code", "EXIT_CODE": "exited", "EXIT_STATUS": "1"}), \
+                 patch.object(installer, "_installation_task_context", side_effect=self.manager), \
+                 patch.object(installer, "_installation_diagnostic_emit", side_effect=emit), \
+                 patch.object(installer, "_installation_writer_command") as writer:
+                rc = installer._installation_task_entry("cleanup", self.materials.identity, self.sha,
+                    fetch=self.materials.case.fetch)
+            self.assertEqual(rc, 1)
+            writer.assert_not_called()
+            expected = "ORIGINALS" if marker_present else "ORIGINALS_ABSENT"
+            self.assertEqual(failures, [(("STOP_POST", expected), "CONTRACT_REJECTED")])
+            self.assertFalse(namespace.exists())
+            self.assertEqual(marker.exists(), marker_present)
+            if marker_present:
+                self.assertEqual(marker.read_bytes(), b"unknown marker")
+
+    def test_host_preflight_cli_is_distinct_and_exact_root_only_read_boundary(self):
+        args = ["installation-host-preflight", "--source-sha", self.sha,
+                "--retention-id", self.materials.identity]
+        for supplied in (args + ["--host", "other"], args + args[1:],
+                         [args[0], *args[3:], *args[1:3]]):
+            with patch.object(installer, "_bootstrap_invocation") as bootstrap, self.assertRaises(ReleaseContractError):
+                installer._installation_host_preflight_cli(supplied, io.BytesIO(self.base.raw()))
+            bootstrap.assert_not_called()
+        with patch.object(installer, "_bootstrap_invocation", side_effect=ReleaseContractError("private")), \
+             patch.object(installer.release, "require_vm_api_budget") as budget, \
+             patch.object(installer, "_observe_installed_runtime") as observe:
+            result = installer._installation_host_preflight_cli(args, io.BytesIO(self.base.raw()))
+        self.assertEqual(result["outcome"], "BLOCKED")
+        self.assertIs(result["canExecute"], False)
+        budget.assert_not_called()
+        observe.assert_not_called()
+        with patch.object(sys, "stdin", io.TextIOWrapper(io.BytesIO(self.base.raw()))), \
+             contextlib.redirect_stdout(io.StringIO()) as stdout, \
+             patch.object(installer, "_installation_host_preflight_cli", return_value=result) as preflight, \
+             patch.object(installer, "_installation_task_submit") as submit:
+            self.assertEqual(installer.main(args), 1)
+        self.assertEqual(json.loads(stdout.getvalue()), result)
+        self.assertEqual(preflight.call_args.args[0], args)
+        submit.assert_not_called()
+
     def test_internal_role_parser_has_no_descriptor_host_or_path_override(self):
         args = ["installation-run", "--source-sha", self.sha, "--retention-id", self.materials.identity]
         with patch.object(installer, "_installation_task_entry", return_value=1) as entry:

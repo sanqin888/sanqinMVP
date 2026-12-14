@@ -1,5 +1,6 @@
 """Owned target/storage originals: disposable recovery archives, no production operations."""
 import copy
+import io
 import json
 import os
 import sys
@@ -10,6 +11,7 @@ from unittest.mock import patch
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_installation_recovery_retention as retention
 import test_installation_snapshot_storage as storage
+import test_installation_supervised_writers as supervised
 import install_minimal_executor as installer
 from release_contract import ReleaseContractError
 
@@ -45,6 +47,75 @@ class InstallationStorageRecoveryBindingTests(unittest.TestCase):
              patch.object(installer, "_installation_recovery_storage_capture", side_effect=captured), \
              patch.object(self.combined, "runtime_read", side_effect=runtime):
             return self.base.observe()
+
+    def readonly_preflight(self, source=None, raw=None):
+        materials = self.combined.materials
+        sha = "b" * 40
+        original_runtime = self.combined.runtime_read
+        def runtime(args):
+            if tuple(args) == installer.INSTALL_BLOCK_ARGS or args == installer._installation_storage_args(self.combined.docker.ids[3]):
+                return self.storage.observe_storage_command(args)
+            return original_runtime(args)
+        argv = ["installation-host-preflight", "--source-sha", source or sha,
+                "--retention-id", materials.identity]
+        with patch.object(installer, "_observe_installed_external_backup",
+                side_effect=lambda identity, **kwargs: installer._installation_host_preflight_cli(
+                    argv, io.BytesIO(self.storage.raw() if raw is None else raw), **kwargs)), \
+             patch.object(self.combined, "runtime_read", side_effect=runtime), \
+             patch.object(installer.release, "require_vm_api_budget") as budget:
+            result = self.combined.observe()
+        return result, budget
+
+    def test_independent_preflight_reuses_full_capture_under_locks_without_writes(self):
+        supervised.provision_bound_sources(self, self.combined.materials, "b" * 40)
+        original = installer._installation_recovery_storage_capture
+        captured = []
+        def checked(*args):
+            self.base.phase.gate.assert_locks_held()
+            captured.append(True)
+            return original(*args)
+        before = copy.deepcopy(self.combined.docker.containers)
+        with patch.object(installer, "_installation_recovery_storage_capture", side_effect=checked), \
+             patch.object(installer, "_write_installation_intent_locked", side_effect=AssertionError("intent")), \
+             patch.object(installer, "_installation_writer_command", side_effect=AssertionError("writer")), \
+             patch.object(installer, "_installation_task_submit", side_effect=AssertionError("submit")), \
+             patch.object(installer.os, "write", side_effect=AssertionError("write")), \
+             patch.object(installer.os, "fsync", side_effect=AssertionError("sync")), \
+             patch.object(installer.subprocess, "Popen", side_effect=AssertionError("spawn")):
+            result, budget = self.readonly_preflight()
+        self.assertEqual(result["outcome"], "READONLY_HOST_PREFLIGHT_OBSERVED")
+        self.assertTrue(result["recoveryInputsObserved"])
+        self.assertEqual(captured, [True])
+        self.assertEqual(budget.call_count, 2)
+        self.assertEqual(result["targetInputSha256"], installer._hash(self.storage.raw()))
+        for key in ("installationComplete", "canExecute", "readyToInstall", "restoreProven",
+                    "hostPreflightComplete", "authorizedToMutateProduction", "awsOriginAuthenticated"):
+            self.assertIs(result[key], False)
+        self.assertTrue(result["requiresHostRecheck"])
+        self.assertNotIn("ORIGINAL_TARGET_NOTE_NEVER_ECHO", json.dumps(result))
+        self.assertNotIn("docker", result)
+        self.assertEqual(before, self.combined.docker.containers)
+        self.assertFalse(self.base.phase.gate.namespace.exists())
+        self.assertFalse(self.base.phase.gate.marker.exists())
+        self.assertEqual(self.base.phase.actions, [])
+
+    def test_independent_preflight_blocks_bad_target_or_source_and_reports_fixed_stage(self):
+        supervised.provision_bound_sources(self, self.combined.materials, "b" * 40)
+        for kwargs, stage in (({"raw": b"{}"}, "TARGET_EXCHANGE"),
+                              ({"source": "f" * 40}, "HOST_PREFLIGHT")):
+            with self.subTest(kwargs=kwargs):
+                result, _ = self.readonly_preflight(**kwargs)
+                self.assertEqual(result["outcome"], "BLOCKED")
+                self.assertEqual(result["stage"], stage)
+                self.assertIs(result["canExecute"], False)
+        with patch.object(installer, "_docker_snapshot", side_effect=ReleaseContractError("private failure")):
+            result, _ = self.readonly_preflight()
+        self.assertEqual((result["stage"], result["check"]), ("HOST_PREFLIGHT", "DOCKER"))
+        self.assertEqual(result["outcome"], "BLOCKED")
+        self.assertNotIn("private failure", json.dumps(result))
+        self.assertFalse(self.base.phase.gate.namespace.exists())
+        self.assertFalse(self.base.phase.gate.marker.exists())
+        self.assertEqual(self.base.phase.actions, [])
 
     def audit(self, payload=None, receipt=None, *, required=True):
         return installer._installation_recovery_scope(
