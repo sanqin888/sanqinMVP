@@ -1,6 +1,14 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态（2026-12-12 UTC）：R5_A_B_MERGED / R5_C1_SCOPED_PASS_CLOSED / FULL_LAB_INSTALL_PRECONDITION_WAIVED / G5_DEFERRED_NOT_RUN / R5_D1_LOCAL_REVIEW / PRODUCTION_NO-GO。** 0N 为最新决议；R4 原件保留，不重交；B2 最小权限创建、正式冻结后快照、G5 和完整恢复仍未验。
+> **当前状态（2026-12-14 UTC）：R5_SUBMIT_CONSUMED / R5_DOCKER_ROOT_CAUSE_CONFIRMED / R5_E2_TECHNICAL_SAFE_EXIT_PASS / R6_A_LOCAL_REVIEW / PRODUCTION_NO-GO。** 0O 为最新事故与修复记录；0N 的独立授权、冻结后快照、G5、恢复门禁保持。R4/R5 原件保留，不重交。
+
+## 0O. 2026-12-14 UTC — R5 生产事故收口与 R6-A Compose 命令继承修复
+
+- 正式 main S `5e3a52f7542b23a8de87a17f93649947bff0780b`，RID `04c2e9c21dcfa2d2feac34ec3fc8a3d20baaec2c7d3ad1efc157d72954437c2f`。用户批准本轮单次提交及限定 Root 快照创建例外；该授权已用尽提交，不继承新轮。2026-12-14 03:15:58.489951Z Mac Attempt 持久化，03:16:12Z systemd run、03:16:23Z Target Exchange、03:16:49Z HOST_PREFLIGHT/DOCKER CONTRACT_REJECTED；同 invocation `d4718ff96e514111bdab89bafc0acf43`，03:17:11Z StopPost ORIGINALS IO_ERROR，submit 失败。R5-A 初次 manager context 与 R5-B 现场诊断有效；没有 Challenge/Offhost ACK/安装事务/Writer Freeze/工具写入/G5。
+- 独立 Root 只读复现 `_docker_snapshot` L1711（旧 S），静态拒绝原因 container command differs from reviewed Compose/image。Docker 29.2.1 / Compose 5.0.2；web/api/db 的 Cmd/Entrypoint、worker Entrypoint 共7项展开 JSON null，而实际与镜像默认值一致；worker 显式 Cmd 正常。旧 1/8、按继承语义 8/8。确认的是这八字段的根因，不代表后续 Docker/全部 Host Preflight 已通过。Cleanup 的缺少 installation-runs 与读取既有原件控制流一致，确切 IO_ERROR 子原因未独立验证；不把失败 StopPost 当作成功 containment。
+- R5-E2 经用户授权安全退出：failed unit 同 invocation/两 PID 0，双锁 idle，原 Runtime 18/18 字节相同、10新文件 absent、四原容器 ID/StartedAt/always 均不变。两临时 grants 撤销，冷缓存 evidence 返回 password required，backup grant 保留；原 Nginx 摘要 2fbddabdd452e3eb4f902eeefa20fbe5f1db0ec659d869dffc05a11041157d6c、维护 worker 排空；原 Clover tunnel 与 APT timers 恢复、backup timer active。Root 本地/Origin 3健康路径200、首页308；Mac 公网三路径及跟随重定向首页200；Mac Attempt 摘要 2f150a2d632b435663a6f30ad4eff748ad67a66753b3ddb9963849d08030fd59 未变。原件留 /root/sanq-r5-window-20261213/safe-exit-evidence；预维护快照 Sanq-AWS-FI-5e3a52f7-pre-20261213 available（非冻结后快照、非恢复证明）。技术安全退出 PASS；Admin/POS/会员/Clover实际业务人工验收待回执。未重置 failed unit、未重交、未恢复整机。
+- R6-A 本地候选：既有 Docker owner 按显式 null/缺键继承镜像默认值，非空 argv/空列表均保持严格覆盖，拒绝非法类型和实际值不一致；非 null entrypoint 且 command 缺省/null 的组合尚未取证，保守拒绝而非错误继承 CMD（Docker 官方 container-spec）。不改发布来源/镜像 digest/容器/挂载/权限/事务/协议/依赖/交付集合。增加四容器回归、漂移负例、显式空命令/入口覆盖和非法类型负例。CI 尚未运行。
+- 下一步 R6-B 审阅早期失败分类；R6-C/D 提议将现有完整只读 Host Preflight 前置为下一轮必验，新增入口/权限或失败处置合同须先明确授权。原正式安装必须 fresh recheck；不得为赶午夜跳过 CI、用户 main 晋级、新 S/Kit/RID、独立只读预检、保护快照、业务隔离及新授权。G5 未运行、D4 完整故障/恢复 deferred、restoreProven=false、PRODUCTION_NO-GO。
 
 ## 0N. 2026-12-12 UTC — R5-C1 验收与 R5-D 生产首用决议
 

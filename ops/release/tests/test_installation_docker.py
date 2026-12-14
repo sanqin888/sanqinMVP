@@ -119,6 +119,54 @@ class InstallationDockerTests(unittest.TestCase):
             self.containers[identifier]["Config"]["Image"] = "ghcr.io/sanqin888/" + image + "@sha256:" + "e" * 64
         self.assertEqual(len(self.snapshot()["containers"]), 4)
 
+    def test_compose_explicit_null_inherits_image_defaults_for_all_four_services(self):
+        # Compose 5.0.2 production renders seven inherited fields as JSON null.
+        for role in self.roles:
+            service = self.expanded["services"][role]
+            service.setdefault("command", None)
+            service["entrypoint"] = None
+        self.assertEqual(len(self.snapshot()["containers"]), 4)
+        for role, identifier in zip(self.roles, self.ids):
+            for field in ("Cmd", "Entrypoint"):
+                with self.subTest(role=role, field=field), \
+                     patch.dict(self.containers[identifier]["Config"], {field: ["unreviewed"]}), \
+                     self.assertRaises(ReleaseContractError):
+                    self.snapshot()
+
+    def test_empty_command_is_an_explicit_override_not_image_inheritance(self):
+        service = self.expanded["services"]["web"]
+        config = self.containers[self.ids[2]]["Config"]
+        with patch.dict(service, {"command": [], "entrypoint": None}):
+            with self.assertRaises(ReleaseContractError):
+                self.snapshot()
+            with patch.dict(config, {"Cmd": []}):
+                self.assertEqual(len(self.snapshot()["containers"]), 4)
+
+    def test_explicit_entrypoint_requires_explicit_command_and_exact_container_values(self):
+        service = self.expanded["services"]["web"]
+        config = self.containers[self.ids[2]]["Config"]
+        for entrypoint in ([], ["custom-entrypoint"]):
+            with self.subTest(entrypoint=entrypoint), patch.dict(service, {"entrypoint": entrypoint}), \
+                 patch.dict(config, {"Entrypoint": entrypoint}):
+                with patch.dict(service, {"command": None}), self.assertRaises(ReleaseContractError):
+                    self.snapshot()
+                with self.assertRaises(ReleaseContractError):
+                    self.snapshot()  # omitted command is also not independently reviewed
+                with patch.dict(service, {"command": ["custom-command"]}):
+                    with self.assertRaises(ReleaseContractError):
+                        self.snapshot()
+                    with patch.dict(config, {"Cmd": ["custom-command"]}):
+                        self.assertEqual(len(self.snapshot()["containers"]), 4)
+
+    def test_malformed_compose_command_values_do_not_fall_back_to_image(self):
+        service = self.expanded["services"]["web"]
+        for option in ("command", "entrypoint"):
+            for value in ("", "shell form", False, 0, {}, [1], [None]):
+                with self.subTest(option=option, value=value), \
+                     patch.dict(service, {"command": ["node", "default-main"], option: value}), \
+                     self.assertRaises(ReleaseContractError):
+                    self.snapshot()
+
     def test_engine_live_restore_swarm_platform_or_identity_errors_block(self):
         for changes in ({"LiveRestoreEnabled": True}, {"Swarm": {"LocalNodeState": "active"}},
                         {"OSType": "windows"}, {"Architecture": "aarch64"}, {"ID": ""},

@@ -1,5 +1,9 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
+## 2026-12-14 UTC — R5 生产失败 / R6-A 本地审阅
+
+R5 首装已消耗单次 Attempt；初始 manager context 和阶段诊断现场有效，Docker 命令继承合同错误已定位（Compose 5.0.2 null，旧1/8、正确继承8/8）；未创建安装事务、未冻结、未安装或 G5。R5-E2 技术安全退出通过，原应用和 Runtime 保持，业务人工确认待补。R6-A 同 owner 修复并加回归，CI 尚未运行；R6-B early cleanup 分类待审阅，R6-C/D 建议在下一次正式 Submit 之前完成完整独立只读 Host Preflight，新增入口/权限或事故合同变化须明确批准，不代替正式安装 fresh recheck。新 S/Kit/RID、发布和现场授权必需，不赶时间绕过门禁。R5/R4 失败原件保留，不重交；完整 Lab WAIVED 非 PASS，G5 未运行、D4 deferred、C1/CPython/R2 暂停不取消，restoreProven=false、PRODUCTION_NO-GO。详见 [FI-MAC-1B9 §0O](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-12 UTC — R5-C1 CLOSED / R5-D 生产首用（用户批准，本地待审）
 
 R5-A #3109 CI #7931、R5-B #3110 CI #7933 均 SUCCESS/合并 dev@a010adb3。G3 Lab 真实同版 systemd 249 run/cleanup 均通过初始 Manager Context，空 retained materials 预期拒绝；六条 Journal、36/41 与五项强类型空数组、双锁及无安装事务回执齐，R5-C1 SCOPED PASS/CLOSED。未执行完整首装、正常 clean StopPost 或 G5。
