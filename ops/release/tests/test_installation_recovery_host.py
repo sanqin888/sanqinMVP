@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_installation_recovery_retention as retention
+from test_installation_systemd import jammy_host_reader
 import install_minimal_executor as installer
 from release_contract import ReleaseContractError
 
@@ -75,6 +76,39 @@ class InstallationRecoveryHostTests(unittest.TestCase):
                 self.assertNotIn("/usr/bin/false", row["stdout"])
             if row["argv"][:len(installer.DOCKER)] == list(installer.DOCKER):
                 self.assertTrue(installer._docker_allowed(row["argv"]))
+
+    def test_sparse_manager_proofs_retained_raw_and_replayed_offline(self):
+        manager = self.base.phase.gate.manager
+        manager.rows["docker.socket"]["SubState"] = "running"
+        with patch.object(manager, "observe_command", side_effect=jammy_host_reader(manager.observe_command)):
+            self.observe()
+        raw = self.host_raw()
+        saved = self.saved()
+        with patch.object(installer.subprocess, "Popen", side_effect=AssertionError("live replay")):
+            value = installer._installation_recovery_host_value(raw, saved)
+            result = installer._installation_recovery_scope(self.base.payload(), self.base.receipt(),
+                *self.base.originals(), fetch=self.base.phase.gate.combined.fetch)
+        self.assertTrue(result["packageScopeReviewed"])
+        self.assertFalse(result["recoveryReady"])
+        rows = value["commands"]
+        proofs = [i for i, row in enumerate(rows) if installer._systemd_host_bus_allowed(row["argv"])]
+        self.assertEqual(len(proofs), 8)
+        for i in proofs:
+            self.assertTrue(rows[i]["stdout"].startswith(('o "', "a(sasbttttuii) 0")))
+        for change in ("missing", "duplicate", "nonempty", "reordered"):
+            bad = copy.deepcopy(value)
+            transcript = bad["commands"]
+            first, second = proofs[:2]
+            if change == "missing":
+                transcript.pop(second)
+            elif change == "duplicate":
+                transcript.insert(second, copy.deepcopy(transcript[second]))
+            elif change == "nonempty":
+                transcript[second]["stdout"] = "a(sasbttttuii) 1\n"
+            else:
+                transcript[first], transcript[second] = transcript[second], transcript[first]
+            with self.subTest(change=change), self.assertRaises(ReleaseContractError):
+                installer._installation_recovery_host_value(installer._json(bad), saved)
 
     def test_archive_index_hash_and_receipt_bind_host_bytes_without_new_file_record(self):
         self.observe()

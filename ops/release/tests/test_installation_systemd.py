@@ -14,6 +14,31 @@ import install_minimal_executor as installer
 from release_contract import ReleaseContractError
 
 
+# Jammy 249 production show omits empty Exec arrays even with --all.
+# Only the text shape is observed on the host; the typed bus responses below are fixtures.
+JAMMY_HOST_ARRAYS = ("ExecStartPre", "ExecStartPost", "ExecStopPost")
+JAMMY_HOST_OBJECTS = {
+    "docker.service": "/org/freedesktop/systemd1/unit/docker_2eservice",
+    "sanq-backup.service": "/org/freedesktop/systemd1/unit/sanq_2dbackup_2eservice",
+}
+
+
+def jammy_host_reader(dense):
+    def read(args):
+        for unit, path in JAMMY_HOST_OBJECTS.items():
+            if args == ["/usr/bin/busctl", "--system", "call", "org.freedesktop.systemd1",
+                        "/org/freedesktop/systemd1", "org.freedesktop.systemd1.Manager", "GetUnit", "s", unit]:
+                return 'o "' + path + '"\n'
+            for key in JAMMY_HOST_ARRAYS:
+                if args == ["/usr/bin/busctl", "--system", "get-property", "org.freedesktop.systemd1",
+                            path, "org.freedesktop.systemd1.Service", key]:
+                    return "a(sasbttttuii) 0\n"
+        raw = dense(args)
+        return "".join(line for line in raw.splitlines(keepends=True)
+                       if line.rstrip("\n") not in {key + "=" for key in JAMMY_HOST_ARRAYS})
+    return read
+
+
 class InstallationSystemdTests(unittest.TestCase):
     def setUp(self):
         self.base = docker.InstallationDockerTests(
@@ -82,6 +107,76 @@ class InstallationSystemdTests(unittest.TestCase):
         self.rows["sanq-backup.timer"].update(ActiveState="inactive", SubState="dead", UnitFileState="disabled")
         result = self.snapshot()
         self.assertEqual(result["units"]["sanq-backup.timer"]["ActiveState"], "inactive")
+
+    def test_jammy_running_socket_and_sparse_service_outputs_match_dense_facts(self):
+        self.rows["docker.socket"]["SubState"] = "running"
+        self.rows["docker.service"]["ExecStart"] = (
+            "{ path=/usr/bin/dockerd ; argv[]=/usr/bin/dockerd -H fd:// "
+            "--containerd=/run/containerd/containerd.sock ; ignore_errors=no ; "
+            "start_time=[Sat 2026-12-12 04:01:20 UTC] ; stop_time=[n/a] ; pid=754 ; code=(null) ; status=0/0 }")
+        self.rows["sanq-backup.service"]["UnitFileState"] = "static"
+        self.rows["sanq-backup.service"]["ExecStart"] = (
+            "{ path=/home/ubuntu/backup-db.sh ; argv[]=/home/ubuntu/backup-db.sh ; ignore_errors=no ; "
+            "start_time=[Sun 2026-12-13 08:30:16 UTC] ; stop_time=[Sun 2026-12-13 08:32:00 UTC] ; "
+            "pid=1148349 ; code=exited ; status=0 }")
+        expected = self.snapshot()
+        raw_read = jammy_host_reader(self.observe_command)
+        calls = []
+        def read(args):
+            calls.append(args)
+            return raw_read(args)
+        actual = installer._systemd_snapshot(self.backup, read)
+        self.assertEqual(actual, expected)
+        self.assertEqual(actual["units"]["docker.socket"]["SubState"], "running")
+        for unit in JAMMY_HOST_OBJECTS:
+            self.assertEqual(calls.count(installer._systemd_args(unit)), 2)
+            self.assertIn(installer._systemd_host_bus_get_unit_args(unit), calls)
+            for key in JAMMY_HOST_ARRAYS:
+                self.assertIn(installer._systemd_host_bus_property_args(unit, key), calls)
+        self.assertTrue(all(installer._systemd_allowed(args) for args in calls))
+
+    def test_jammy_sparse_requires_exact_typed_empty_proofs_and_stable_raw_readback(self):
+        dense = self.observe_command
+        sparse = jammy_host_reader(dense)
+        unit = "docker.service"
+        get_unit = installer._systemd_host_bus_get_unit_args(unit)
+        prop = installer._systemd_host_bus_property_args(unit, "ExecStartPre")
+        show = installer._systemd_args(unit)
+        for target, bad in ((get_unit, 'o "/org/freedesktop/systemd1/unit/foreign_2eservice"\n'),
+                            (prop, "a(sasbttttuii) 1\n"), (prop, "a(sb) 0\n"), (prop, "0\n")):
+            with self.subTest(target=target, bad=bad), self.assertRaises(ReleaseContractError):
+                installer._systemd_read_fields(unit, lambda args: bad if args == target else sparse(args))
+        for missing in ("ExecStart", "LoadState", "DropInPaths"):
+            def read(args):
+                self.assertEqual(args, show)
+                return "".join(line for line in sparse(args).splitlines(keepends=True)
+                               if not line.startswith(missing + "="))
+            with self.subTest(missing=missing), self.assertRaises(ReleaseContractError):
+                installer._systemd_read_fields(unit, read)
+        count = 0
+        def racing(args):
+            nonlocal count
+            raw = sparse(args)
+            if args == show:
+                count += 1
+                if count == 2:
+                    raw = raw.replace("UnitFileState=enabled", "UnitFileState=disabled")
+            return raw
+        with self.assertRaises(ReleaseContractError):
+            installer._systemd_read_fields(unit, racing)
+        self.assertEqual(count, 2)
+
+    def test_host_bus_allowlist_never_accepts_mutation_or_other_objects(self):
+        args = installer._systemd_host_bus_property_args("sanq-backup.service", "ExecStopPost")
+        self.assertTrue(installer._systemd_allowed(args))
+        for foreign in (args[:-1] + ["ExecStart"], args[:-1] + ["Environment"],
+                        args[:2] + ["set-property"] + args[3:],
+                        args[:4] + ["/org/freedesktop/systemd1/unit/foreign_2eservice"] + args[5:],
+                        args[:1] + ["--user"] + args[2:]):
+            self.assertFalse(installer._systemd_allowed(foreign))
+            with patch.object(installer.subprocess, "Popen") as spawn, self.assertRaises(ReleaseContractError):
+                installer._systemd_command(foreign, deadline=installer.time.monotonic() + 5)
+            spawn.assert_not_called()
 
     def test_loaded_state_reload_masking_and_unknown_dropins_block(self):
         row = self.rows["docker.service"]

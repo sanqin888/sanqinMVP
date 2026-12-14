@@ -1812,8 +1812,41 @@ def _systemd_args(unit):
     return [*SYSTEMCTL, "show", unit, "--no-pager", "--property=" + ",".join(_systemd_keys(unit))]
 
 
+# Fixed host service properties that Jammy may omit when the array is empty.
+SYSTEMD_HOST_EMPTY_ARRAYS = {
+    "ExecStartPre": "a(sasbttttuii)",
+    "ExecStartPost": "a(sasbttttuii)",
+    "ExecStopPost": "a(sasbttttuii)",
+}
+
+
+def _systemd_host_bus_object(unit):
+    _need(unit in ("docker.service", "sanq-backup.service"), "unreviewed host bus unit")
+    return "/org/freedesktop/systemd1/unit/" + unit.replace("-", "_2d").replace(".", "_2e")
+
+
+def _systemd_host_bus_get_unit_args(unit):
+    _systemd_host_bus_object(unit)
+    return [*INSTALL_TASK_BUS, "call", INSTALL_TASK_BUS_NAME,
+            "/org/freedesktop/systemd1", INSTALL_TASK_BUS_NAME + ".Manager", "GetUnit", "s", unit]
+
+
+def _systemd_host_bus_property_args(unit, key):
+    _need(key in SYSTEMD_HOST_EMPTY_ARRAYS, "unreviewed host bus property")
+    return [*INSTALL_TASK_BUS, "get-property", INSTALL_TASK_BUS_NAME,
+            _systemd_host_bus_object(unit), INSTALL_TASK_BUS_NAME + ".Service", key]
+
+
+def _systemd_host_bus_allowed(args):
+    return type(args) is list and any(
+        args == _systemd_host_bus_get_unit_args(unit)
+        or any(args == _systemd_host_bus_property_args(unit, key) for key in SYSTEMD_HOST_EMPTY_ARRAYS)
+        for unit in ("docker.service", "sanq-backup.service"))
+
+
 def _systemd_allowed(args):
-    return type(args) is list and any(args == _systemd_args(unit) for unit in SYSTEMD_UNITS)
+    return type(args) is list and (any(args == _systemd_args(unit) for unit in SYSTEMD_UNITS)
+                                   or _systemd_host_bus_allowed(args))
 
 
 def _systemd_command(args, *, deadline):
@@ -1881,20 +1914,50 @@ def _systemd_disk_snapshot(backup_source):
         os.close(root)
 
 
-def _systemd_loaded_units(run):
+def _systemd_complete_typed_arrays(fields, raw, missing, signatures, run, show_args,
+                                   get_unit_args, object_path, property_args, *, checkpoint=lambda _: None):
+    """Shared proof rule; callers retain their own fixed argv, deadline and identity checks."""
+    checkpoint("DBUS_OBJECT")
+    _need(run(get_unit_args) == 'o "' + object_path + '"\n', "systemd bus unit object differs")
+    for key, signature in signatures.items():
+        if key in missing:
+            checkpoint("DBUS_EMPTY_ARRAY")
+            _need(run(property_args(key)) == signature + " 0\n",
+                  "systemd bus property is not a typed empty array")
+    checkpoint("DBUS_READBACK")
+    _need(run(show_args) == raw, "systemd manager changed during bus observation")
+    return {**fields, **{key: "" for key in missing}}
+
+
+def _systemd_read_fields(unit, run):
+    """One host read path for preflight, gates, capture and offline replay."""
+    keys = _systemd_keys(unit)
+    raw = run(_systemd_args(unit))
+    _need(isinstance(raw, str) and 0 < len(raw.encode("utf-8")) <= 65536,
+          "systemd observation exceeds budget")
+    fields = {}
+    for line in raw.splitlines():
+        key, separator, value = line.partition("=")
+        _need(separator == "=" and key in keys and key not in fields,
+              "invalid or duplicate systemd property")
+        fields[key] = value
+    missing = set(keys) - set(fields)
+    if missing:
+        _need(unit.endswith(".service") and fields.get("LoadState") == "loaded"
+              and missing <= set(SYSTEMD_HOST_EMPTY_ARRAYS), "incomplete systemd properties")
+        fields = _systemd_complete_typed_arrays(fields, raw, missing, SYSTEMD_HOST_EMPTY_ARRAYS,
+            run, _systemd_args(unit), _systemd_host_bus_get_unit_args(unit),
+            _systemd_host_bus_object(unit), lambda key: _systemd_host_bus_property_args(unit, key))
+    _need(set(fields) == set(keys), "incomplete systemd properties")
+    return fields, raw
+
+
+def _systemd_loaded_units(run, *, normalize=None):
     units = {}
     for unit in SYSTEMD_UNITS:
-        keys = _systemd_keys(unit)
-        raw = run(_systemd_args(unit))
-        _need(isinstance(raw, str) and len(raw.encode("utf-8")) <= 65536,
-              "systemd observation exceeds budget")
-        fields = {}
-        for line in raw.splitlines():
-            key, separator, value = line.partition("=")
-            _need(separator == "=" and key in keys and key not in fields,
-                  "invalid or duplicate systemd property")
-            fields[key] = value
-        _need(set(fields) == set(keys), "incomplete systemd properties")
+        fields, raw = _systemd_read_fields(unit, run)
+        if normalize is not None:
+            fields = normalize(unit, fields, raw)
         _need(fields["LoadState"] == "loaded" and fields["NeedDaemonReload"] == "no"
               and fields["DropInPaths"] == ""
               and fields["UnitFileState"] in ("enabled", "disabled", "static", "indirect"),
@@ -1906,7 +1969,7 @@ def _systemd_loaded_units(run):
             _need((fields["ActiveState"], fields["SubState"]) == ("active", "running")
                   and bool(fields["ExecStart"]), "Docker service is not steadily running")
         elif unit == "docker.socket":
-            _need((fields["ActiveState"], fields["SubState"]) == ("active", "listening")
+            _need((fields["ActiveState"], fields["SubState"]) in (("active", "listening"), ("active", "running"))
                   and fields["Triggers"].split() == ["docker.service"], "Docker socket target or state differs")
         elif unit == "sanq-backup.timer":
             _need((fields["ActiveState"], fields["SubState"]) in (("active", "waiting"), ("inactive", "dead"))
@@ -3372,16 +3435,9 @@ def _verify_temporary_gates(run):
     before = _temporary_gate_files()
     units = {}
     for unit in INSTALL_DENY_DROPINS:
-        keys = _systemd_keys(unit)
-        raw = run(_systemd_args(unit))
-        _need(isinstance(raw, str) and len(raw.encode("utf-8")) <= 65536, "temporary gate properties exceed budget")
-        fields = {}
-        for line in raw.splitlines():
-            key, separator, value = line.partition("=")
-            _need(separator == "=" and key in keys and key not in fields, "invalid temporary gate properties")
-            fields[key] = value
+        fields, _ = _systemd_read_fields(unit, run)
         path = "/etc/systemd/system/" + unit + ".d/" + INSTALL_GATE_NAME
-        _need(set(fields) == set(keys) and fields["LoadState"] == "loaded"
+        _need(fields["LoadState"] == "loaded"
               and fields["NeedDaemonReload"] == "no" and fields["DropInPaths"].split() == [path],
               "temporary deny gate is not accurately loaded")
         fragments = ("/etc/systemd/system/" + unit,) if unit.startswith("sanq-") else (
@@ -3408,29 +3464,24 @@ def _temporary_gate_systemd_parity(baseline, run, files, *, _handover=None):
     else:
         _need(_handover["original"] == files, "handover lost original temporary gates")
         files = _installation_handover_gate_files(_handover)
-    def normalized(args):
-        raw = run(args)
-        _need(isinstance(raw, str) and len(raw.encode("utf-8")) <= 65536, "manager parity output exceeds budget")
-        unit = args[3]
+    def normalized(unit, fields, raw):
         if _handover is not None and unit in DROPINS:
             _handover["effectivePropertiesSha256"][unit] = _hash(raw.encode("utf-8"))
-        lines = []
-        for line in raw.splitlines():
-            key, sep, value = line.partition("=")
-            if unit in INSTALL_DENY_DROPINS and key == "DropInPaths":
-                expected = "/etc/systemd/system/" + unit + ".d/" + INSTALL_GATE_NAME
-                _need(sep == "=" and value.split() == [expected], "loaded deny path changed")
-                line = "DropInPaths="
-            elif _handover is not None and unit in DROPINS and key == "NeedDaemonReload":
-                _need(sep == "=" and value in ("no", "yes")
-                      and (not _handover["reloaded"] or value == "no"), "handover manager reload is unresolved")
-                line = "NeedDaemonReload=no"
-            elif unit in ("docker.service", "sanq-backup.service") and key == "ExecStartPre":
-                _need(_installation_loaded_gate_command(value, _handover), "loaded denial changed")
-                line = "ExecStartPre="
-            lines.append(line)
-        return "\n".join(lines)
-    units = _systemd_loaded_units(normalized)
+        fields = dict(fields)
+        if unit in INSTALL_DENY_DROPINS:
+            expected = "/etc/systemd/system/" + unit + ".d/" + INSTALL_GATE_NAME
+            _need(fields["DropInPaths"].split() == [expected], "loaded deny path changed")
+            fields["DropInPaths"] = ""
+        if _handover is not None and unit in DROPINS:
+            value = fields["NeedDaemonReload"]
+            _need(value in ("no", "yes") and (not _handover["reloaded"] or value == "no"),
+                  "handover manager reload is unresolved")
+            fields["NeedDaemonReload"] = "no"
+        if unit in ("docker.service", "sanq-backup.service"):
+            _need(_installation_loaded_gate_command(fields["ExecStartPre"], _handover), "loaded denial changed")
+            fields["ExecStartPre"] = ""
+        return fields
+    units = _systemd_loaded_units(run, normalize=normalized)
     projection = {unit: {**{key: fields[key] for key in SYSTEMD_KEYS},
                          "effectivePropertiesSha256": _hash(_json(fields))}
                   for unit, fields in units.items()}
@@ -4039,7 +4090,7 @@ def _installation_recovery_host_capture(capture, baseline, run, systemd_run, *, 
     allowed = _installation_recovery_host_commands(baseline[2])
     def observe(client, args):
         nonlocal total
-        _need(type(args) is list and tuple(args) in allowed,
+        _need(type(args) is list and (tuple(args) in allowed or _systemd_host_bus_allowed(args)),
               "unreviewed recovery host observation")
         raw = client(args)
         _need(type(raw) is str and 0 < len(raw.encode("utf-8")) <= MAX_HOST_OUTPUT,
@@ -4058,7 +4109,7 @@ def _installation_recovery_host_capture(capture, baseline, run, systemd_run, *, 
     units = _systemd_loaded_units(manager_run)
     _need(all(_hash(_json(fields)) == baseline[3]["units"][unit]["effectivePropertiesSha256"]
               for unit, fields in units.items()), "recovery loaded units changed during raw capture")
-    _need({tuple(row["argv"]) for row in commands} == allowed,
+    _need({tuple(row["argv"]) for row in commands if not _systemd_host_bus_allowed(row["argv"])} == allowed,
           "recovery host observation inventory differs")
     raw = _json({"schemaVersion": 1, "kind": "sanq-minimal-executor-recovery-host",
                  "applicationSha": baseline[1][1]["applicationSha"], "docker": baseline[2],
@@ -4101,11 +4152,22 @@ def _installation_recovery_host_value(raw, saved):
     observed = set()
     for row in rows:
         _need(type(row) is dict and set(row) == {"argv", "stdout"} and type(row["argv"]) is list
-              and all(type(part) is str for part in row["argv"]) and tuple(row["argv"]) in allowed
+              and all(type(part) is str for part in row["argv"])
+              and (tuple(row["argv"]) in allowed or _systemd_host_bus_allowed(row["argv"]))
               and type(row["stdout"]) is str and 0 < len(row["stdout"].encode("utf-8")) <= MAX_HOST_OUTPUT,
               "invalid recovery host command or output")
-        observed.add(tuple(row["argv"]))
+        if not _systemd_host_bus_allowed(row["argv"]):
+            observed.add(tuple(row["argv"]))
     _need(observed == allowed and _json(value) == raw, "incomplete or noncanonical recovery host observations")
+    # Replay the exact ordered manager subsequence, including any typed-empty proof.
+    # No extra/missing/reordered proof or live host read is allowed; dense v1 originals still work.
+    manager_rows = iter(row for row in rows if _systemd_allowed(row["argv"]))
+    def replay_manager(args):
+        row = next(manager_rows, None)
+        _need(row is not None and row["argv"] == args, "recovery manager observation order differs")
+        return row["stdout"]
+    _systemd_loaded_units(replay_manager)
+    _need(next(manager_rows, None) is None, "unused recovery manager observation")
     return value
 
 
@@ -7162,20 +7224,13 @@ def _installation_task_complete_empty_properties(fields, raw, retention_id, *, d
     invocation = fields["InvocationID"]
     _need(re.fullmatch(r"[a-f0-9]{32}", invocation) is not None and invocation != "0" * 32,
           "installation bus query requires a loaded manager generation")
-    object_path = _installation_task_bus_object(retention_id)
-    _installation_diagnostic_checkpoint("MANAGER_CONTEXT", "DBUS_OBJECT")
-    observed = _bounded_host_client(_installation_task_bus_get_unit_args(retention_id), deadline=deadline)
-    _need(observed == 'o "' + object_path + '"\n', "installation bus unit object differs")
-    for key, signature in INSTALL_TASK_EMPTY_ARRAYS.items():
-        if key in missing:
-            _installation_diagnostic_checkpoint("MANAGER_CONTEXT", "DBUS_EMPTY_ARRAY")
-            value = _bounded_host_client(_installation_task_bus_property_args(retention_id, key),
-                                         deadline=deadline)
-            _need(value == signature + " 0\n", "installation bus property is not a typed empty array")
-    _installation_diagnostic_checkpoint("MANAGER_CONTEXT", "DBUS_READBACK")
-    _need(_bounded_host_client(_installation_task_show_args(retention_id), deadline=deadline) == raw
-          and time.monotonic() < deadline, "installation manager changed during bus observation")
-    return {**fields, **{key: "" for key in missing}}
+    result = _systemd_complete_typed_arrays(fields, raw, missing, INSTALL_TASK_EMPTY_ARRAYS,
+        lambda args: _bounded_host_client(args, deadline=deadline), _installation_task_show_args(retention_id),
+        _installation_task_bus_get_unit_args(retention_id), _installation_task_bus_object(retention_id),
+        lambda key: _installation_task_bus_property_args(retention_id, key),
+        checkpoint=lambda check: _installation_diagnostic_checkpoint("MANAGER_CONTEXT", check))
+    _need(time.monotonic() < deadline, "installation manager changed during bus observation")
+    return result
 
 
 def _installation_task_exec_matches(raw, args):

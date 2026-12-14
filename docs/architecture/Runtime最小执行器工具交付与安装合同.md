@@ -1,5 +1,9 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-14 UTC — R6-D2 CLOSED / R6-D3 BLOCKED / R6-F 本地候选
+
+真实 R6 S=a2257fe7… / RID=2fc53226… 的 Retain 与独立读回 PASS、历史 Retention 12/12 保留；独立 Host Preflight 到 SYSTEMD 阻断（无事务/Attempt/维护）。Jammy 249 的 docker.socket active/running 与两 service 三个空 Exec 数组省略（--all 仍省略）确认。R6-F 同 owner 共用 R5-A typed-empty 证明规则及 Host 解析器：仅固定两个 service、三个 Hook 的准确对象/类型/空数组/原 show 读回补证，Socket 仅两种 active 子状态且 target 准确，门禁真实非空 Hook 不变。Recovery 原命令及输出保留在既有 v1 commands，新增窄只读 D-Bus 证据按序离线重放、不查询当前主机；旧完整原件保持可读。无需新增交付成员、权限、CLI、外部协议或 schema 字段。真实 Host 两对象及 6/6 typed-empty 查询已通过操作者只读取证；扩展历史兼容修复全调用链审计及 AWS/Compose/Jammy 组合回归已编写，CI、完整 D3 尚未验证，禁止覆盖旧正式材料，R6-E 未授权、G5 未验、restoreProven=false、PRODUCTION_NO-GO。详见 [FI-MAC-1B9 §0Q](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0q-2026-12-14-utc--r6-d-现场证据--r6-f-systemd-249-共享兼容修复)。
+
 ## 2026-12-14 UTC — R6-A MERGED / R6-B/C 独立只读预检候选
 
 R6-A PR #3113 CI #7941 SUCCESS，合并 dev@1ecb4dbc；不等于生产复验。R6-B 同 owner 将明确事务 namespace absent 且 maintenance empty 的早期 cleanup 阻断细分为 ORIGINALS_ABSENT/CONTRACT_REJECTED，仍非零、无写入/containment 成功推断；未知/部分原件与原同代 containment 保持。经用户批准 R6-C 增加独立 root `installation-host-preflight --source-sha S --retention-id RID`，stdin 为原 canonical target 文件，不新增 sudoers/Mac 协议/权限/交付件；沿用固定 Bootstrap/正式 seal/retained/双锁/既有观察期限，复用完整观察链及 intent 前内存 recovery capture，最终基线/历史原件/namespace/来源与 API budget 复核。固定摘要不回显私有原件，不创建事务/marker/attempt/快照/持久恢复包或启动 manager；READONLY_HOST_PREFLIGHT_OBSERVED 不授予安装权，正式安装 fresh recheck 保持。R6-B/C 本地待审，测试已编写未运行，R6-D 新正式 S/Kit/RID 后现场预检尚未执行，G5 未验、restoreProven=false、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0P](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0p-2026-12-14-utc--r6-a-合并--r6-bc-只读预检候选)。
