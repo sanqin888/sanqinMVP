@@ -1,5 +1,9 @@
 # Runtime 最小更新执行器实现方案
 
+## 2026-12-14 UTC — R6-H 历史迁移一致性合同（本地待审）
+
+R6-G3 CLOSED，R6-G4 从 SYSTEMD 到 FILESYSTEM（现场两 sounds 目录 0755 修复）后，首轮观察越过 PREREQUISITES/APPLICATION_BINDING，在 MIGRATIONS 两笔历史 SQL checksum 不符被拒。现场 204/204 applied、1 rolled-back，原/改 Git 原件与 DB/Image 精确匹配，后续纠正 applied 且 checksum 匹配，MCP 只读核相关列/默认值。用户授权同 owner 固定两组方向性身份兼容：release_contract.py 复用到首装 _installation_migration_consistency/source、deployment_plan._validate_body 与 collect/collect_rollback；每次使用的旧/新/修正三 blob 完整读回、其他历史严格相等，原始历史/计划 hash、pending SQL 审批、回滚目标前缀、恢复摘要不改。无生产新操作、schema/迁移/权限/CLI/交付清单变化。CI/完整现场预检及 G5 未验，真实额度/300s 仍待验，PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0R](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-14 UTC — R6-F Systemd 平台兼容修复（本地待审）
 
 真实 R6-D3 HOST_PREFLIGHT/SYSTEMD BLOCKED；已完成的 R6-D2 及历史原件保持。此处更新下文历史 D2-5 的 socket/属性观察约束：docker.socket 仅接受 active/listening 或 active/running 且准确 Triggers；Host 两个固定 service 的三个被省略 Exec 空数组仅允许经固定 GetUnit、准确 D-Bus 类型空值及原 show 读回补证，不允许推定缺项为空。复用 R5-A typed-empty 规则、固定 root client/原期限、所有已有门禁。Recovery v1 commands 保留原始 show 与补证的准确 argv/stdout，按序离线验证，不重写原件或改变 schema 字段。已编写回归，未运行测试/CI；真实 Host 两对象及 6/6 typed proof 已只读取证通过；AWS/Compose/Jammy 组合回归已编写未运行，正式新材料及完整独立 D3 仍待验。无生产写入/停业/安装授权，G5 未验、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0Q](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。

@@ -16,7 +16,7 @@ from typing import Any
 
 from release_contract import (
     REPOSITORY, RUN_URL_PATTERN, ReleaseContractError, checked_digest, require_sha,
-    resolved_state_reason_matches,
+    resolved_state_reason_matches, historical_migration_matches,
 )
 
 RUNTIME_FILES = ("docker-compose.yml", "ops/verify-runtime-readiness.sh")
@@ -243,10 +243,13 @@ def _validate_body(body: Any) -> None:
         _require(row["state"] in ("applied", "rolled-back"),
                  "failed or unknown migration history")
         if row["state"] == "applied":
-            _require(name not in applied and name in inventory
-                     and row["sha256"] == inventory[name]["sha256"],
+            _require(name not in applied and name in inventory,
                      "applied migration missing, modified or duplicated")
             applied[name] = row["sha256"]
+    for name, checksum in applied.items():
+        _require(checksum == inventory[name]["sha256"]
+                 or historical_migration_matches(name, inventory, applied),
+                 "applied migration missing, modified or duplicated")
     names = list(inventory)
     _require(set(names[:len(applied)]) == set(applied),
              "migration history is not a complete source prefix")

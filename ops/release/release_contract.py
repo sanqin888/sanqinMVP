@@ -8,6 +8,8 @@ This script has no Docker pull, deployment, environment edit or database action.
 from __future__ import annotations
 
 import argparse
+import base64
+import binascii
 import contextlib
 import datetime as dt
 import hashlib
@@ -79,6 +81,82 @@ def resolved_state_reason_matches(state: dict[str, Any]) -> bool:
         and state["previous"] == "a84b72007e6b4e82c981101e56c897355757c0ff"
         and state["updatedAt"] == "2026-10-10T02:13:24.806537+00:00"
     )
+
+
+# R6-H: exact historical migration identities independently matched on production
+# 2026-12-14. Each tuple is (Git blob SHA1, SQL SHA256, byte count).
+# These are not name-only exceptions, general whitespace equivalence or mutable
+# database history. See the FI-MAC-1B9 R6-H evidence and convergence review.
+_HISTORICAL_MIGRATIONS = (
+    ("20260220230352_add_loyalty_account_update_at",
+     ("fdce723a203c8569aa06d64210cb0b3196adfc46",
+      "7c26172a4ce38470f8495ac48609a71e76affebdc672998258c95ae4d4baa553", 1311),
+     ("b15fdc6ca6ba2f831554c9038f4127d9816ab6e3",
+      "2be4cd11b8833ac023f949b3b2ea262cdc8498182ca51668df7c2c5af6922acd", 1314),
+     "20260303200631_add_payment_total_cents",
+     ("977fe5635a370a0aee5794b9dfe0fecd309e3479",
+      "ecd3b316d096458832e9d91f0335d251030b2cb57dd0bc2ed9a7c35447098ce5", 243)),
+    ("20260403220018_add_uber_item_price_adjustment_percent",
+     ("183d432fe57e23fb810ce9b8171e95538ae7b0dd",
+      "1c2c6fed81c684cad4a6fd5b226d062883442ae6dc78119d963fb4eadffd9b2e", 194),
+     ("3269685ed1be943e5647116d6b8635c529a9fd63",
+      "606cb4497b95d91ae7bbacaf45e8118717ea3b2d77dd4a8b68df9d1dadff8ef5", 193),
+     "20260403232838_revert_uber_item_price_adjustment_percent",
+     ("1984f653786866b8702554c38f53c931466fe63f",
+      "b3e2541cdbba79efdfb25d93dd6867164b451573c242513cbdb50920a63ce9ff", 418)),
+)
+
+
+def _migration_identity(item):
+    return (item["gitBlobSha"], item["sha256"], item["bytes"])
+
+
+def historical_migration_matches(name, inventory, applied):
+    """Pure predicate over already structurally validated, unique mappings.
+
+    No evidence normalization, SQL execution, authority or caller-controlled
+    exceptions. The corrective migration must itself be an exact applied row,
+    not pending/rolled back or another compatibility exception.
+    """
+    if name not in inventory or name not in applied:
+        return False
+    for key, original, modified, followup, correction in _HISTORICAL_MIGRATIONS:
+        if key == name:
+            return (applied[name] == original[1]
+                    and _migration_identity(inventory[name]) == modified
+                    and followup in inventory and followup in applied
+                    and _migration_identity(inventory[followup]) == correction
+                    and applied[followup] == correction[1])
+    return False
+
+
+def verify_historical_migration_objects(inventory, applied, fetch):
+    """Reauthenticate only used historical exceptions against fixed Git blobs.
+
+    Caller independently binds the complete image inventory to its exact source
+    tree and rejects all other mismatches. Offline plan readers use the same
+    pinned predicate; no raw history is rewritten or remote authority inferred.
+    """
+    for name, original, modified, _, correction in _HISTORICAL_MIGRATIONS:
+        if name not in applied or name not in inventory or applied[name] == inventory[name]["sha256"]:
+            continue
+        if not historical_migration_matches(name, inventory, applied):
+            raise ReleaseContractError("unreviewed historical migration mismatch")
+        for blob_sha, checksum, size in (original, modified, correction):
+            blob = fetch(f"/repos/{REPOSITORY}/git/blobs/{blob_sha}")
+            if (type(blob) is not dict or blob.get("sha") != blob_sha
+                    or type(blob.get("size")) is not int or blob["size"] != size
+                    or blob.get("encoding") != "base64"
+                    or not isinstance(blob.get("content"), str)
+                    or len(blob["content"]) > 2 * 2097152):
+                raise ReleaseContractError("historical migration blob identity differs")
+            try:
+                raw = base64.b64decode("".join(blob["content"].split()), validate=True)
+            except (ValueError, binascii.Error) as exc:
+                raise ReleaseContractError("historical migration blob encoding differs") from exc
+            if (len(raw) != size or hashlib.sha256(raw).hexdigest() != checksum
+                    or hashlib.sha1(b"blob " + str(size).encode() + b"\0" + raw).hexdigest() != blob_sha):
+                raise ReleaseContractError("historical migration blob bytes differ")
 
 
 def require_positive_int(value: Any, name: str) -> int:

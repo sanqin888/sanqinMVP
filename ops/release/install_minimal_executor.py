@@ -2448,18 +2448,21 @@ def _installation_migration_consistency(inventory, history):
         migrations[name] = item
     _need(list(migrations) == sorted(migrations), "installation migrations are not in source order")
     _need(type(history) is list and 0 < len(history) <= 20000, "installation migration history exceeds budget")
-    applied = set()
+    applied = {}
     for row in history:
         _need(type(row) is dict and set(row) == {"name", "sha256", "state"}
               and isinstance(row["name"], str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,199}", row["name"])
               and isinstance(row["sha256"], str) and re.fullmatch(r"[a-f0-9]{64}", row["sha256"])
               and row["state"] in ("applied", "rolled-back"), "installation migration history is unresolved")
         if row["state"] == "applied":
-            _need(row["name"] in migrations and row["name"] not in applied
-                  and row["sha256"] == migrations[row["name"]]["sha256"],
+            _need(row["name"] in migrations and row["name"] not in applied,
                   "installation applied migration is missing, modified or duplicated")
-            applied.add(row["name"])
-    _need(applied == set(migrations), "tool installation cannot have pending migrations")
+            applied[row["name"]] = row["sha256"]
+    for name, checksum in applied.items():
+        _need(checksum == migrations[name]["sha256"]
+              or release.historical_migration_matches(name, migrations, applied),
+              "installation applied migration is missing, modified or duplicated")
+    _need(set(applied) == set(migrations), "tool installation cannot have pending migrations")
     return {"inventorySha256": _hash(_json(inventory)), "historySha256": _hash(_json(history)),
             "migrationCount": len(migrations), "historyRows": len(history),
             "rolledBackRows": sum(row["state"] == "rolled-back" for row in history),
@@ -2505,6 +2508,9 @@ def _installation_migration_source(source_sha, inventory, history, *, fetch=rele
         raw = base64.b64decode("".join(blob["content"].split()), validate=True)
         _need(len(raw) == item["bytes"] and _object(raw) == item["gitBlobSha"]
               and _hash(raw) == item["sha256"], "migration source blob bytes differ")
+    release.verify_historical_migration_objects(
+        {item["name"]: item for item in inventory},
+        {row["name"]: row["sha256"] for row in history if row["state"] == "applied"}, fetch)
     return {**consistency, "sourceSha": source_sha, "treeSha": tree_sha,
             "gitMigrationObjectsMatched": True, "applicationReleaseAuthenticated": False}
 

@@ -351,6 +351,9 @@ def collect(target_sha: str, *, controller=None, run=command, fetch=None,
     raw = contract.create_plan(current=before, candidate=candidate, runtime_pins=runtime_pins,
                                inventory=inventory, history=history, pending=pending,
                                backup=backup, environment=environment, created_at=now_utc())
+    release.verify_historical_migration_objects(
+        {item["name"]: item for item in inventory},
+        {row["name"]: row["sha256"] for row in history if row["state"] == "applied"}, fetch)
     after, files_after, environment_after = _snapshot(controller, run)
     _need(before == after and installed == files_after and environment == environment_after
           and history == _history(controller, run), "current baseline changed; prepare again")
@@ -425,6 +428,9 @@ def collect_rollback(*, controller=None, run=command, fetch=None, cache_images=T
         candidate=candidate, runtime_pins=pins, inventory=current_inventory, history=history,
         pending=[], backup=backup, environment=environment, created_at=now_utc(),
         target_inventory=target_inventory)
+    release.verify_historical_migration_objects(
+        {item["name"]: item for item in current_inventory},
+        {row["name"]: row["sha256"] for row in history if row["state"] == "applied"}, fetch)
     _need(_snapshot(controller, run) == (before, installed, environment)
           and _private_bytes(controller.STATE, 0, maximum=16384) == state_raw
           and _history(controller, run) == history and _backup(controller) == backup
