@@ -1,5 +1,9 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-17 UTC — R6-H6-3 CLOSED / R6-H6-4 DEADLINE BLOCKED / R6-I 本地候选
+
+R6-H PR #3118 CI #7957 SUCCESS，正式 S 3f75fabc / CI #7962 / publish #21 双 seal、Mac/VM 材料 RID 81e29e8f… Retain 与六组24文件独立读回通过。独立预检第三轮最终复核在 MIGRATIONS 超时，前两轮完整 Snapshot 与内存 Recovery Capture 已通过；现场诊断346.85s / 1270 GET / 334.47s 网络。用户批准 R6-I：release_contract.py 同 owner 任务内精确 Git Blob 认证复用（2048对象/32MiB/单2MiB）、每次消费者身份与摘要校验仍执行，动态 Commit/Tree/CI/Seal/lineage/host/DB 原样新鲜复核。既有各阶段300s 与日常1800s 内 fetch 前后及 quota 约束、HTTP timeout 取剩余与15s较小值；不改变 systemd 或快照等待，不将正常预算传给事故清理。独立预检交互 stderr 有界固定进度、stdout/原件/权限/CLI/交付清单不变。离线容量及负例已编写未执行，完整预检/R6-E/G5 尚未验收，PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0S](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-14 UTC — R6-G3 CLOSED / R6-G4 MIGRATIONS BLOCKED / R6-H 本地候选
 
 R6-F 已合并 PR #3116 / CI #7951；正式 S 13f69976、CI #7956/publish #20 双 seal、Mac/VM 材料及 RID ec85b53d… Retain/读回通过，五组历史原件保留。R6-G4 越过 SYSTEMD，两个遗留 sounds 目录 0775 违反既有合同，经操作者规范为 0755 后越过 FILESYSTEM/PREREQUISITES/APPLICATION_BINDING，于 MIGRATIONS 阻断。204 applied / 1 rolled-back，两个历史 checksum 的原始/修改/修正 Git 对象与生产记录匹配，独立 pg_catalog 核相关结构收敛。用户批准 R6-H：release_contract.py 单一精确历史兼容 owner，首装/正常 PLAN/rollback current inventory 同规则；仅两组固定原始 checksum→准确修改版 blob+SHA256+长度且准确修正 applied 允许，使用时核三 Git blob 原字节，不归一化 history；其余严格相等、无 pending 首装、正常 SQL 审批、rollback 前缀/独立批准、fresh 原件核验与 Recovery 原历史摘要不变。五 bootstrap/九 helper/17+Manifest/32 kit、CLI/权限/协议/schema/时间额度门槛保持，无迁移。离线测试已编写未执行，实际完整 preflight、R6-E/G5 未验/未授权，PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0R](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。

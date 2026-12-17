@@ -1,5 +1,9 @@
 # Current 12-context dependency graph
 
+## 2026-12-17 UTC — Runtime R6-I 同 owner 来源观察性能
+
+release_contract.py 复用现有 Runtime/Ops 来源 owner 的精确 Git Blob 内存缓存及 per-request deadline；install_minimal_executor.py、release_task.py、maintenance_guard.py 沿既有 import/fetch port 使用。无新生产模块、跨上下文依赖、SCC、schema、历史原件字段、权限或固定交付成员；独立 Recovery/StopPost 保持原边界，交互式预检 stderr 非协议。R6-H6-3 CLOSED、R6-H6-4 deadline blocked，R6-I 用户已授权本地实施；scanner/CI 未运行，生产 NO-GO。详见 [FI-MAC-1B9 §0S](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-14 UTC — Runtime R6-H 同 owner 历史迁移兼容合同
 
 在现有 release_contract.py owner 固定两组精确历史迁移身份及只读 Git blob 证明；首装 install_minimal_executor.py 与日常 deployment_plan.py / collect_deployment_plan.py 复用既有 release_contract import，无新模块、跨上下文导入、依赖包、业务 schema、SCC、权限、CLI、持久原件字段、交付成员或 Mac/VM 协议。maintenance_guard/release_task/Recovery 保持原计划/原历史摘要与授权门禁，兼容只在已验证的迁移身份判断，不归一化事实。R6-G3 CLOSED / R6-G4 MIGRATIONS BLOCKED，用户授权 R6-H 本地候选；scanner/CI 未运行，生产 NO-GO。详见 [FI-MAC-1B9 §0R](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。

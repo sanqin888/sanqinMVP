@@ -159,11 +159,8 @@ def check_rollback(identity: str, *, approval: str, controller=None,
         return value
     if fetch is None:
         fetch = guard.release.github_json
-    def bounded_fetch(path):
-        remaining()
-        value = fetch(path)
-        remaining()
-        return value
+    bounded_fetch = guard.release.bounded_source_fetch(
+        guard.release.immutable_blob_fetch(fetch), remaining)
     with job._locked_directory() as root, storage.preparation_lock():
         job._no_pending(root)
         storage.check_maintenance_clear(guard.MAINTENANCE_DIR)
@@ -253,12 +250,8 @@ def run_task(identity: str, *, approval=None, rollback_approval=None, run=collec
     def bounded(args, **kwargs):
         kwargs["timeout"] = min(kwargs.get("timeout", 60), remaining())
         return run(args, **kwargs)
-    original_fetch = fetch
-    def bounded_fetch(path):
-        remaining()
-        value = original_fetch(path)  # Fixed GitHub transport has its own 15s timeout.
-        remaining()
-        return value
+    bounded_fetch = guard.release.bounded_source_fetch(
+        guard.release.immutable_blob_fetch(fetch), remaining)
     if observe is None and not rollback:
         observe = lambda target, **kwargs: collector.collect(
             target, controller=controller, run=bounded, fetch=bounded_fetch, **kwargs)
@@ -279,7 +272,7 @@ def run_task(identity: str, *, approval=None, rollback_approval=None, run=collec
               "target is already the current release")
         remaining()
         kwargs = {"controller": controller, "run": bounded, "observe": observe,
-                  "fetch": bounded_fetch, "now": now}
+                  "fetch": bounded_fetch, "now": now, "source_remaining": remaining}
         if rollback:
             frozen = guard._freeze_rollback_for_plan_locked(root, jobs_root, identity, rollback_approval, **kwargs)
         else:

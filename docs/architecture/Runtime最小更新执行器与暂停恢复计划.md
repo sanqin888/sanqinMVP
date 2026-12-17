@@ -1,5 +1,9 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
+## 2026-12-17 UTC — R6-H6 现场截止时间阻断 / R6-I 本地候选
+
+R6-H 正式 S 3f75fabc/RID 81e29e8f… Mac、VM Retain 六组24文件通过；现场两完整 Snapshot 及 Recovery Capture 通过，第三轮 MIGRATIONS deadline 耗尽，346.85s/1270 GET；无事务/维护/Attempt。用户授权 R6-I 共享精确 Blob 内存复用、统一既有阶段预算、交互 stderr 进度及正常/回滚/Recovery 调用链复审，原安全门禁/历史原件/审批/时间限额不放宽。当前本地候选，CI 未运行；下一步仍为审阅→PR/CI/dev→用户 main/双 seal→新正式五源/Kit/RID→独立完整 Host Preflight。历史六组原件不覆盖、不复用旧 Attempt；R6-E 未授权、G5 未验、完整 Lab WAIVED 非 PASS、D4 deferred，C1/CPython/R2 暂停不取消，restoreProven=false、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0S](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-14 UTC — R6-G3 CLOSED / R6-G4 MIGRATIONS BLOCKED / R6-H 本地候选
 
 R6-G3 正式 S 13f69976 / RID ec85b53d… 五源、七材料、正式 Retain 及独立 20 文件读回 PASS。R6-G4 首次 SYSTEMD PASS，目录权限 0775 阻断经操作者 0755 规范后 FILESYSTEM/PREREQUISITES/APPLICATION_BINDING 首轮 PASS、MIGRATIONS BLOCKED；历史两 checksum 原件与后续修正、相关生产结构已只读取证。用户授权 R6-H 统一精确身份兼容判定及首装/正常 PLAN/rollback/recovery 全调用链审计，不改数据库历史或 SQL、不新增生产授权、声音退役后置。当前本地候选/CI 未运行；须审阅→PR/CI/dev→用户晋级 main/双 seal→新五源/Kit/RID/retain 独立验收→完整独立 Host Preflight（含最终复核），历史原件不覆盖。原 R6-E 单次授权、维护窗、冻结后快照、G5、D4 deferred/恢复门禁保持，restoreProven=false、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0R](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。

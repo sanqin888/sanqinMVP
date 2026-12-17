@@ -164,11 +164,45 @@ def _installation_diagnostic_emit(state, event, reason):
         pass
 
 
+def _preflight_progress(state, event, *, position=None, total=None):
+    """Advisory interactive stderr only; never part of the protocol or authorization."""
+    try:
+        if (state is None or state["role"] != "preflight" or os.geteuid() != 0
+                or sys.platform != "linux" or not sys.stderr.isatty()
+                or ROOT != Path("/opt/sanq/install-bootstrap") / state["source"]):
+            return
+        stage, check = state["current"]
+        if check not in _INSTALL_DIAGNOSTIC_CHECKS.get(stage, ()):
+            return
+        if event == "BLOBS":
+            if (check != "MIGRATIONS" or type(position) is not int or type(total) is not int
+                    or not 0 < position <= total <= 10000):
+                return
+            suffix = f" blobs verified={position}/{total}"
+        elif event in ("ENTER", "BLOCKED", "DEADLINE", "OBSERVED"):
+            suffix = " " + event
+        else:
+            return
+        # Bound total output including repeated snapshots and large inventories.
+        count = state.get("progressLines", 0)
+        if count >= 160 and event not in ("BLOCKED", "DEADLINE", "OBSERVED"):
+            return
+        state["progressLines"] = count + 1
+        print(f"[{stage}] {check}{suffix}", file=sys.stderr, flush=True)
+    except Exception:
+        pass
+
+
 def _installation_diagnostic_checkpoint(stage, check):
     state = _INSTALL_DIAGNOSTIC.get()
     if state is None or check not in _INSTALL_DIAGNOSTIC_CHECKS.get(stage, ()):
         return
+    previous = state["current"]
     state["current"] = (stage, check)
+    if state["role"] == "preflight":
+        if previous != state["current"]:
+            _preflight_progress(state, "ENTER")
+        return
     # Repeated ownership/manager rechecks must not flood the journal.
     if stage not in state["seen"]:
         state["seen"].add(stage)
@@ -884,6 +918,14 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
     target = _installation_snapshot_target(_snapshot_target) if _snapshot_target is not None else None
     channel_identity = (_installation_snapshot_fds(*_snapshot_channel) if _snapshot_channel is not None else None)
     deadline = time.monotonic() + 300
+    # All nested reviews share only immutable, content-verified blob bytes.
+    # The closure tracks the existing phase deadline, including its explicit
+    # resets after operator exchanges. Dynamic publication and host reads stay fresh.
+    remaining = lambda: deadline - time.monotonic()
+    fetch = release.bounded_source_fetch(release.immutable_blob_fetch(fetch), remaining)
+    def check_api_budget():
+        with release.source_request_budget(remaining):
+            return release.require_vm_api_budget(value["sourceSha"], installation=True)
     run = lambda args: _docker_command(args, deadline=deadline)
     storage_original = None
     tool_progress = None
@@ -1024,7 +1066,7 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
             _need(_recovery_namespace_snapshot(folders) == captured[1]["privateNamespace"],
                   "preflight private namespace changed")
             _installation_diagnostic_checkpoint("HOST_PREFLIGHT", "API_BUDGET")
-            release.require_vm_api_budget(value["sourceSha"], installation=True)
+            check_api_budget()
             _installation_diagnostic_checkpoint("HOST_PREFLIGHT", "BASELINE_RECHECK")
             _need(review_transition(kit, value["sourceSha"], old, value["currentArchiveSourceSha"], fetch=fetch) == review
                   and snapshot() == before and _retained_contents(root, identity) == (kit, old, value),
@@ -1037,6 +1079,7 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
             source_check()
             _need(time.monotonic() < deadline, "independent preflight deadline expired")
             # Only fixed summary fields leave this root process; no raw facts or permit.
+            _preflight_progress(_INSTALL_DIAGNOSTIC.get(), "OBSERVED")
             return {"schemaVersion": 1, "kind": "sanq-install-host-preflight-observation",
                     "outcome": "READONLY_HOST_PREFLIGHT_OBSERVED", "sourceSha": value["sourceSha"],
                     "retentionId": identity, "targetInputSha256": target["targetInputSha256"],
@@ -1404,7 +1447,7 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                     raise release.ReleaseContractError("FENCE_UNCONFIRMED: review snapshot input and retained installation evidence") from None
             # Check fresh authenticated headroom before any durable intent or fence.
             _installation_diagnostic_checkpoint("HOST_PREFLIGHT", "API_BUDGET")
-            release.require_vm_api_budget(value["sourceSha"], installation=True)
+            check_api_budget()
             with _installation_application_ownership(application_progress):
                 _installation_diagnostic_checkpoint("INSTALLATION_INTENT", "OWNERSHIP")
                 result["installationIntent"] = _write_installation_intent_locked(
@@ -1449,6 +1492,8 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                 result["snapshotStorageBoundToIntent"] = True
         if source_check is not None:
             source_check()
+        if not _record_intent:
+            _need(time.monotonic() < deadline, "Host observation deadline exhausted")
         return result
 
 
@@ -2499,7 +2544,7 @@ def _installation_migration_source(source_sha, inventory, history, *, fetch=rele
         expected[name] = (release.require_sha(row.get("sha", "")), row["size"])
     _need(expected == {item["name"]: (item["gitBlobSha"], item["bytes"]) for item in inventory},
           "migration source set differs from supplied inventory")
-    for item in inventory:
+    for position, item in enumerate(inventory, 1):
         blob = fetch(PREFIX + "/git/blobs/" + item["gitBlobSha"])
         _need(type(blob) is dict and blob.get("sha") == item["gitBlobSha"]
               and type(blob.get("size")) is int and blob["size"] == item["bytes"]
@@ -2508,6 +2553,8 @@ def _installation_migration_source(source_sha, inventory, history, *, fetch=rele
         raw = base64.b64decode("".join(blob["content"].split()), validate=True)
         _need(len(raw) == item["bytes"] and _object(raw) == item["gitBlobSha"]
               and _hash(raw) == item["sha256"], "migration source blob bytes differ")
+        if position % 50 == 0 or position == len(inventory):
+            _preflight_progress(_INSTALL_DIAGNOSTIC.get(), "BLOBS", position=position, total=len(inventory))
     release.verify_historical_migration_objects(
         {item["name"]: item for item in inventory},
         {row["name"]: row["sha256"] for row in history if row["state"] == "applied"}, fetch)
@@ -8194,9 +8241,14 @@ def _installation_host_preflight_cli(argv, target_stream, *, fetch=release.githu
             include_effective_configuration=True, include_external_backup=True,
             _snapshot_target=raw, _preflight_source_sha=source)
     except (release.ReleaseContractError, ValueError, OSError, EOFError, TypeError, KeyError,
-            RecursionError, SyntaxError, tarfile.TarError):
+            RecursionError, SyntaxError, tarfile.TarError) as error:
         state = _INSTALL_DIAGNOSTIC.get()
         stage, check = state["current"]
+        deadline_error = isinstance(error, release.ReleaseContractError) and error.args in (
+            ("GitHub source observation deadline exhausted",),
+            ("Host observation deadline exhausted",), ("Host observation timed out",),
+            ("independent preflight deadline expired",))
+        _preflight_progress(state, "DEADLINE" if deadline_error else "BLOCKED")
         return {"schemaVersion": 1, "kind": "sanq-install-host-preflight-observation",
                 "outcome": "BLOCKED", "sourceSha": source, "retentionId": retained,
                 "stage": stage, "check": check, "requiresHostRecheck": True,
