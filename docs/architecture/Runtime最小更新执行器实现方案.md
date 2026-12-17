@@ -1,5 +1,9 @@
 # Runtime 最小更新执行器实现方案
 
+## 2026-12-17 UTC — R6-I 来源认证性能与阶段预算（本地待审）
+
+R6-H 正式材料交接已关闭；实际完整独立预检前两轮及内存 Recovery Capture 通过，第三轮 MIGRATIONS Host observation deadline exhausted。346.85s/1270 GET/334.47s 网络，非 checksum 阻断。用户批准同 owner 单次调用内精确 Blob 复用（固定 repo+SHA1、原编码、验证后只存四字段、2048对象/32MiB/单2MiB、饱和原路径重读），动态发布及 DB/host 事实继续实时观察，首装6轮 migration 验证不删除；300s阶段闭包约束 fetch/HTTP/阶段 quota，日常 check-rollback/run_task 同 owner bounded fetch，standalone collector 原边界保留，独立事故清理不继承正常预算。交互式独立预检 stderr 固定阶段及 Blob 校验计数，原 stdout/权限/持久原件/交付成员不变。HTTP socket timeout 非强制整段墙钟截止，迟到结果拒绝；离线容量与负例未运行，正式完整现场及 G5 待验，PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0S](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-14 UTC — R6-H 历史迁移一致性合同（本地待审）
 
 R6-G3 CLOSED，R6-G4 从 SYSTEMD 到 FILESYSTEM（现场两 sounds 目录 0755 修复）后，首轮观察越过 PREREQUISITES/APPLICATION_BINDING，在 MIGRATIONS 两笔历史 SQL checksum 不符被拒。现场 204/204 applied、1 rolled-back，原/改 Git 原件与 DB/Image 精确匹配，后续纠正 applied 且 checksum 匹配，MCP 只读核相关列/默认值。用户授权同 owner 固定两组方向性身份兼容：release_contract.py 复用到首装 _installation_migration_consistency/source、deployment_plan._validate_body 与 collect/collect_rollback；每次使用的旧/新/修正三 blob 完整读回、其他历史严格相等，原始历史/计划 hash、pending SQL 审批、回滚目标前缀、恢复摘要不改。无生产新操作、schema/迁移/权限/CLI/交付清单变化。CI/完整现场预检及 G5 未验，真实额度/300s 仍待验，PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0R](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。

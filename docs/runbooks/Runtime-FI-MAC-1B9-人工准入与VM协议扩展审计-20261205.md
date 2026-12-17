@@ -1,6 +1,22 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态（2026-12-14 UTC）：R6_G3_CLOSED / R6_G4_MIGRATIONS_BLOCKED / R6_H_LOCAL_REVIEW / PRODUCTION_NO-GO。** 0R 为最新现场及本地修复记录；0N 的独立授权、冻结后快照、G5、恢复门禁保持。全部历史原件保留，不重交。
+> **当前状态（2026-12-17 UTC）：R6_H6_3_CLOSED / R6_H6_4_DEADLINE_BLOCKED / R6_I_LOCAL_REVIEW / PRODUCTION_NO-GO。** 0S 为最新现场及本地修复记录；0N 的独立授权、冻结后快照、G5、恢复门禁保持。全部历史原件保留，不重交。
+
+## 0S. 2026-12-17 UTC — R6-H6 现场证据 / R6-I 来源观察性能与预算
+
+### 0S.1 已发生事实
+
+- R6-H PR #3118 / CI #7957 SUCCESS，dev e95719d4，正式 main 3f75fabcc618825b6c3ed1f5de4866f25b5ac824 / CI #7962 / publish #21（49438416233）及双 seal 已核。Mac 5/5 Bootstrap、PACK/VERIFY/PLAN PASS，Kit 1c95fa5ebf1deb6139a64ef05d938a5b867f90ffe84ae30fc14b6a4c28770adf / RID 81e29e8fbb734fdfa70544abd45adf8045988e9f286f98dde4f4d4a68284798e，VM 七材料/旧 Bootstrap 保留、Retain/独立读回通过，六组24文件，原五组20文件 SHA256 不变；旧 Archive 与 Target 不变。R6-H6-3 CLOSED，未建立安装事务或消耗 Attempt。
+- 17:03:59Z–17:09:49Z 正式独立 Host Preflight 返回 MIGRATIONS/BLOCKED、RC1。之后操作者保持原300s预算的只读诊断：第1、2完整 Snapshot 均通过（含 R6-H 历史迁移匹配、Effective Configuration、External Backup、Target Storage），269.87s 到 Recovery Capture，271.96s 到最终 Baseline Recheck，287.81s 第3轮 MIGRATIONS，首次 migration source GET 完成后第2次 inventory Docker 只读命令在 L1612 被拒：Host observation deadline exhausted。总346.85s，GitHub GET 1270（1158 Blob、9 Tree、103 other），网络334.47s（295.93 Blob、3.74 Tree、34.80 other），其余12.38s；初始 quota 4929/5000。不是新 checksum 阻断。maintenance 空、installation-runs absent、业务容器 healthy；没有持久 Recovery 归档、正式安装成功或 restore 证明。
+- 已授权 R6-I；不重复执行旧失败预检。既有 `_observe_installed_runtime` 内3轮 Snapshot、每轮 migration 2次读取及204当前+6历史 Blob（4与当前重合），完整独立预检预计1260次 migration Blob 读取调用，最多206个不同对象；仅此项网络复用理论节约1054次 GET，现场0.255s/Blob 对应约269s，非新版本实测结果。正式初始 intent/gate/writer/freeze 前后还有多次完整复核，不能只优化独立 CLI。
+
+### 0S.2 本地候选、同 owner 内部原子改动
+
+- `release_contract.py` 内提供固定仓库/精确40小写十六进制 Git Blob path 的 invocation-local 内存复用：先实际 fetch，核 response SHA1、正整数长度、base64及 Git 对象原字节哈希；仅保存四字段原编码不可变序列化字节，hit 返回独立对象。上限2048对象/32MiB编码记录/单对象2MiB；饱和不缓存、走原认证，不缓存异常或无效响应。每个现有消费者仍按期望大小/Git SHA1/SHA256（适用时）及原 source/manifest/inventory 规则重新检查，不归一化历史或将缓存提升为授权。仅Blob新缓存，Commit/Tree/CI/Seal/lineage/contents等仍真实重读；既有单次 proof 内部局部去重及新鲜前后括号不变。无持久缓存、跨任务或新依赖。
+- `install_minimal_executor._observe_installed_runtime` 持有同一次观察/完整首装调用的 Blob cache 和当前阶段 deadline 闭包；原各300s deadline 显式 reset 仍有效，快照交互 1800s 及安装 systemd Start 7200s/StopPost 900s 保持。每次 fetch 前后检查 deadline，实际 urllib socket timeout=min(15s,剩余)，阶段内 quota 原认证请求亦受约束；独立观察结束仍须未过期。网络 socket timeout 并非 DNS/慢速响应的强制整段硬截止，迟到结果不得成为成功、不得启动后续请求；不新增线程、进程、signal 或重试。初始 bootstrap/admission 在既有阶段外仍按原单请求15s，不扩大权限。
+- 日常 `release_task.check_rollback/run_task` 复用 owner 的 bounded fetch 和独立 invocation cache；既有 rollback 300s、日常1800s 执行预算、systemd Start 2100s/StopPost 900s 不变。两个 locked freeze stage 的 quota 通过当前剩余时间约束原权威 require_vm_api_budget（不注入替代成功结果），context 在进入 arm 前结束。Standalone plan/rollback collector 主要检查 tree 与六历史原件、SQL review 逐项读取，未发现与首装相同的全清单重复 Blob 下载；不人为新增300s限制或重复 cache。正常任务下游经原 fetch port 共享 cache/预算；Recovery capture/scope 在线调用继承现有阶段 port，离线恢复原件验证仍用自身 fetch、原历史摘要、原 transcript 及原字段；不缓存动态状态或替换任何恢复证明。
+- 事故 containment 和独立 StopPost 不使用正常观察的过期 fetch/预算/cache，不增加配额准入、时间或状态门槛；原有安全退出及异常保留不变。任务既有 local bounded runner 及 best-effort/独立 StopPost 分工不重设计。独立 root preflight 仅交互式 stderr 固定 checkpoint 及每50份/末尾迁移 Blob 验证计数，最多160条常规消息+终态，stdout 原 JSON/退出码不变；不输出路径/身份/原 SQL/PAT/错误原文。正式 task 继续原非阻塞 journal 与协议，cleanup 不新增进度 I/O。进度提示不是通过或权限。
+- 新增 offline cache/transport/deadline/进度负例与完整独立 Host Preflight 204迁移/205历史/两精确兼容对象/六轮新鲜观察模拟 GET 0.26s 的容量级回归；原动态证据/数据库漂移拒绝测试保留。MCP-workspace 未运行测试/CI，模拟性能及生产尚未验证。保持17+Manifest、九helper、五bootstrap、32 Kit、三dropin、权限、CLI、schema/协议/迁移/恢复原件不变。新分支 fix/runtime-fi-r6i-source-observation-budget-20261217，等待本地审阅、PR/CI、用户晋级 main、双 seal、新材料及完整独立生产预检。R6-E未授权、G5未验、恢复D4 deferred、restoreProven=false / PRODUCTION-NO-GO。
 
 ## 0R. 2026-12-14 UTC — R6-G 现场验收 / R6-H 历史迁移兼容合同
 

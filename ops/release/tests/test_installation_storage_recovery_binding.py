@@ -132,6 +132,69 @@ class InstallationStorageRecoveryBindingTests(unittest.TestCase):
         self.assertFalse(self.base.phase.gate.namespace.exists())
         self.assertFalse(self.base.phase.gate.marker.exists())
 
+    def test_capacity_204_sql_with_historical_drift_fits_shared_300s_observation_budget(self):
+        # Production shape: 204 applied SQL, two historical originals, six
+        # fresh migration observations. Each simulated remote GET costs 0.26s.
+        import test_historical_migration_contract as historical
+        from test_source_observation_budget import blob
+        from collections import Counter
+
+        fixture = historical.HistoricalMigrationContractTests()
+        fixture.setUp()
+        combined = self.combined
+        supervised.provision_bound_sources(self, combined.materials, "b" * 40)
+        inventory = copy.deepcopy(fixture.inventory)
+        history = copy.deepcopy(fixture.history)
+        routes = copy.deepcopy(fixture.objects)
+        commit_path = installer.PREFIX + "/git/commits/" + combined.git.sha
+        tree_path = installer.PREFIX + "/git/trees/" + combined.git.tree + "?recursive=1"
+        routes[commit_path] = {"sha": combined.git.sha, "tree": {"sha": combined.git.tree}}
+        for index in range(200):
+            raw = f"SELECT {index}; -- ordinary R6-I fixture\n".encode()
+            path, value = blob(raw)
+            row = {"name": f"20261001000000_model_{index:04d}", "bytes": len(raw),
+                   "gitBlobSha": value["sha"], "sha256": installer._hash(raw)}
+            inventory.append(row)
+            history.append({"name": row["name"], "sha256": row["sha256"], "state": "applied"})
+            routes[path] = value
+        inventory.sort(key=lambda row: row["name"])
+        routes[tree_path] = {**historical.fixtures.git_tree(inventory), "sha": combined.git.tree}
+        combined.git.inventory = inventory
+        combined.base.base.database["history"] = history
+        # The storage fixture reads database identity, not migration SQL.
+        original_fetch = combined.fetch
+        clock = [100.0]
+        counts = Counter()
+
+        def fetch(path):
+            clock[0] += 0.26
+            counts[path] += 1
+            if path in routes:
+                return copy.deepcopy(routes[path])
+            return original_fetch(path)
+
+        with patch.object(installer.time, "monotonic", side_effect=lambda: clock[0]), \
+             patch.object(combined, "fetch", side_effect=fetch), \
+             patch.object(installer, "_write_installation_intent_locked", side_effect=AssertionError("intent")), \
+             patch.object(installer.subprocess, "Popen", side_effect=AssertionError("unmodeled host read")):
+            result, quota = self.readonly_preflight()
+        self.assertEqual(result["outcome"], "READONLY_HOST_PREFLIGHT_OBSERVED")
+        self.assertTrue(result["recoveryInputsObserved"])
+        self.assertFalse(result["canExecute"])
+        self.assertEqual(quota.call_count, 2)
+        self.assertEqual(len(inventory), 204)
+        self.assertEqual(len(history), 205)
+        self.assertEqual(sum(args == installer._installation_inventory_args(combined.docker.ids[0])
+                             for args in combined.calls), 6)
+        blobs = [path for path in routes if "/git/blobs/" in path]
+        self.assertEqual(len(blobs), 206)
+        self.assertTrue(all(counts[path] == 1 for path in blobs))
+        self.assertEqual(counts[commit_path], 6)
+        self.assertEqual(counts[tree_path], 6)
+        self.assertLess(clock[0] - 100.0, 300)
+        self.assertFalse(self.base.phase.gate.namespace.exists())
+        self.assertFalse(self.base.phase.gate.marker.exists())
+
     def test_independent_preflight_blocks_bad_target_or_source_and_reports_fixed_stage(self):
         supervised.provision_bound_sources(self, self.combined.materials, "b" * 40)
         for kwargs, stage in (({"raw": b"{}"}, "TARGET_EXCHANGE"),

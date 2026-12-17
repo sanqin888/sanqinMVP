@@ -1,5 +1,9 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-17 UTC — Runtime R6-H6 现场与 R6-I 本地候选
+
+R6-H PR #3118 CI #7957 SUCCESS，main 3f75fabc CI #7962/publish #21 双 seal；Kit 1c95fa5e… RID 81e29e8f… Mac 5/5、VM 七材料、Retain 六组24文件通过。正式预检 MIGRATIONS BLOCKED，诊断346.85s/1270 GET（1158 Blob），334.47s网络；两完整 Snapshot/内存 Recovery Capture 已越过，第三轮第2次 inventory 读取前 deadline 耗尽。用户授权 R6-I：同 owner 精确 Blob 有界内存复用、共享阶段 deadline 约束 fetch/实际HTTP/arm quota，首装/正常/回滚/Recovery 全链复审，独立预检交互 stderr 固定进度，原动态证据/安全退出/时间限额/权限/原件/交付成员不变。新增离线容量204 SQL/205历史及 cache/transport/progress 回归，未执行；分支 fix/runtime-fi-r6i-source-observation-budget-20261217 本地待审、未推送，NO MIGRATION REQUIRED、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0S](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-14 UTC — Runtime R6-G 现场回执与 R6-H 本地候选
 
 R6-F PR #3116 CI #7951 全绿、dev b337fd09，正式 main 13f69976 / CI #7956 / publish #20 与双 seal；R6-G3 Kit 613aece6… / RID ec85b53d… 五源/七材料/五组 20 文件验收 PASS。R6-G4 SYSTEMD 首次通过、FILESYSTEM 发现两个 sounds 0775，经操作者改 0755 后越过 FILESYSTEM/PREREQUISITES/APPLICATION_BINDING，MIGRATIONS BLOCKED。操作者 204 applied / 1 rolled-back、2 历史 checksum 原/改 Git 精确匹配与修正迁移 applied；MCP 只读核 AnalyticsEvent.id 无 default、UberItemChannelConfig 两旧列不存在。用户明确授权 R6-H：共享 release_contract.py 精确两组身份/修正证据、首装/正常 PLAN/rollback collector 接入，原历史、审批、Recovery 哈希不变，回归已编写。基于 origin/dev 创建 fix/runtime-fi-r6h-historical-migration-20261214；本地待审、未运行 CI、未推送、无 schema/SQL/数据库写入或新增权限。正式新材料和完整现场观察待验，R6-E/G5 未执行、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0R](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
