@@ -859,7 +859,7 @@ def freeze_for_plan(identity: str, *, controller=None, run=collector.command,
 
 
 def _freeze_for_plan_locked(root: int, jobs_root: int, identity: str, *, controller=None, run=collector.command,
-                    observe=None, fetch=None, now=collector.now_utc) -> dict:
+                    observe=None, fetch=None, now=collector.now_utc, source_remaining=None) -> dict:
     """Maintenance stage body; caller holds job and plan locks."""
     job._root_operator()
     identity = storage._plan_id(identity)
@@ -893,7 +893,8 @@ def _freeze_for_plan_locked(root: int, jobs_root: int, identity: str, *, control
               "originalContainers": containers, "backupUnits": backups,
               "phase": "ARMED", "createdAt": started, "updatedAt": observed_at,
               "errorCode": None, "canExecute": False}
-    release.require_vm_api_budget(original["candidate"]["sourceSha"])
+    with release.source_request_budget(source_remaining or (lambda: 15)):
+        release.require_vm_api_budget(original["candidate"]["sourceSha"])
     return _arm_and_freeze_locked(root, record, controller, paired, run, now)
 
 
@@ -949,7 +950,7 @@ def freeze_rollback_for_plan(identity: str, approval: str, *, controller=None,
 
 def _freeze_rollback_for_plan_locked(root, jobs_root, identity, approval, *, controller=None,
                                     run=collector.command, observe=None, fetch=None,
-                                    now=collector.now_utc) -> dict:
+                                    now=collector.now_utc, source_remaining=None) -> dict:
     job._root_operator()
     identity = storage._plan_id(identity)
     if controller is None:
@@ -999,7 +1000,8 @@ def _freeze_rollback_for_plan_locked(root, jobs_root, identity, approval, *, con
               "phase": "ARMED", "createdAt": started, "updatedAt": observed_at,
               "errorCode": None, "canExecute": False,
               "rollback": {"release": target, "approvalSha256": approval}}
-    release.require_vm_api_budget(target["sourceSha"])
+    with release.source_request_budget(source_remaining or (lambda: 15)):
+        release.require_vm_api_budget(target["sourceSha"])
     return _arm_and_freeze_locked(root, record, controller, paired, run, now,
                                   verify_baseline=verify_baseline)
 

@@ -11,6 +11,7 @@ import argparse
 import base64
 import binascii
 import contextlib
+import contextvars
 import datetime as dt
 import hashlib
 import json
@@ -53,6 +54,83 @@ IMAGE_MEDIA_TYPES = {
 
 class ReleaseContractError(ValueError):
     """Invalid or incomplete published-release evidence."""
+
+
+# Per-call transport budget, never a global task permit. Cleanup calls outside
+# this scope retain their original independent transport and manager deadlines.
+_SOURCE_BUDGET = contextvars.ContextVar("release_source_budget", default=())
+_SOURCE_BLOB_LIMIT = 2048
+_SOURCE_BLOB_BYTES = 32 * 1024 * 1024
+_SOURCE_BLOB_MAX = 2 * 1024 * 1024
+
+
+def _source_timeout():
+    remaining = min((check() for check in _SOURCE_BUDGET.get()), default=15)
+    if remaining <= 0:
+        raise ReleaseContractError("GitHub source observation deadline exhausted")
+    return min(15, remaining)
+
+
+@contextlib.contextmanager
+def source_request_budget(remaining):
+    """Nest existing stage deadlines, not new authority or a cleanup deadline."""
+    token = _SOURCE_BUDGET.set((*_SOURCE_BUDGET.get(), remaining))
+    try:
+        _source_timeout()
+        yield
+        _source_timeout()
+    finally:
+        _SOURCE_BUDGET.reset(token)
+
+
+def bounded_source_fetch(fetch, remaining):
+    def bounded(path):
+        with source_request_budget(remaining):
+            return fetch(path)
+    return bounded
+
+
+def immutable_blob_fetch(fetch):
+    """One invocation's bounded memory reuse of exact, authenticated Git blobs.
+
+    No tree/commit/ref/status/CI/lineage/contents caching here. Keep original
+    encoding and return isolated copies; every consumer still checks its own
+    expected size, Git identity and SHA256. No cached error, disk or global state.
+    Saturation falls back to a fresh read, never to weaker validation.
+    """
+    values = {}
+    used = 0
+    pattern = re.compile(r"/repos/" + re.escape(REPOSITORY) + r"/git/blobs/([a-f0-9]{40})")
+
+    def cached(path):
+        nonlocal used
+        _source_timeout()
+        match = pattern.fullmatch(path)
+        if match is not None and path in values:
+            result = json.loads(values[path])
+        else:
+            result = fetch(path)
+            if match is not None and type(result) is dict:
+                size, encoded = result.get("size"), result.get("content")
+                if (result.get("sha") == match[1] and result.get("encoding") == "base64"
+                        and type(size) is int and 0 < size <= _SOURCE_BLOB_MAX
+                        and isinstance(encoded, str) and len(encoded) <= 2 * _SOURCE_BLOB_MAX):
+                    try:
+                        raw = base64.b64decode("".join(encoded.split()), validate=True)
+                        if (len(raw) == size and hashlib.sha1(
+                                b"blob " + str(size).encode() + b"\0" + raw).hexdigest() == match[1]):
+                            # Only retain the four fields consumed by the existing
+                            # source validators, with the original content encoding.
+                            record = json.dumps({key: result[key] for key in
+                                ("sha", "size", "encoding", "content")}, ensure_ascii=True).encode()
+                            if len(values) < _SOURCE_BLOB_LIMIT and used + len(record) <= _SOURCE_BLOB_BYTES:
+                                values[path] = record
+                                used += len(record)
+                    except (ValueError, binascii.Error):
+                        pass  # Original validator rejects malformed bytes.
+        _source_timeout()
+        return result
+    return cached
 
 
 def require_sha(value: str) -> str:
@@ -380,8 +458,10 @@ def _github_response(path: str, *, token: str | None = None, payload: Any = None
         request.add_unredirected_header("Authorization", f"Bearer {token}")
     try:
         opener = build_opener(ProxyHandler({}), _RejectGitHubRedirect()).open if vm else urlopen
-        with opener(request, timeout=15) as response:
-            return json.load(response), response.headers
+        with opener(request, timeout=_source_timeout()) as response:
+            value = json.load(response)
+            _source_timeout()
+            return value, response.headers
     except HTTPError as exc:
         if exc.code in (403, 429) and (exc.headers or {}).get("X-RateLimit-Remaining") == "0":
             raise ReleaseContractError("GitHub release API primary rate limit exhausted") from None
