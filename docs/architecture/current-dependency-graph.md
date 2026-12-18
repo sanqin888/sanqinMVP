@@ -1,8 +1,8 @@
 # Current 12-context dependency graph
 
-## 2026-12-18 UTC — Runtime R6-E5-F1/F2 同 owner 比较与失败诊断
+## 2026-12-18 UTC — Runtime R6-E5-F1/F2 已合并、F3 隔离实验候选
 
-F1 已合并 dev f324a05b（CI #7969 SUCCESS）：首装 installer 内存内精确比较 owned reload 的 ExecStart 静态内容与清零历史；F2 在同一 StopPost owner 复用既有原件/来源/manager/两锁复核及 journal，部分库存只读分类仍非零，不增加清理权限。静态审阅无新模块、跨上下文依赖、SCC、依赖包、业务 schema、持久原件格式、CLI、sudoers、Mac/VM 协议、交付成员或兼容路径；F2 本地候选，scanner/CI 未运行，生产 NO-GO。详见 [FI-MAC-1B9 §0T](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+F1 已合并 dev f324a05b（CI #7969 SUCCESS）：首装 installer 内存内精确比较 owned reload 的 ExecStart 静态内容与清零历史；F2 在同一 StopPost owner 复用既有原件/来源/manager/两锁复核及 journal，部分库存只读分类仍非零，不增加清理权限。静态审阅无新模块、跨上下文依赖、SCC、依赖包、业务 schema、持久原件格式、CLI、sudoers、Mac/VM 协议、交付成员或兼容路径；F2 PR #3123 / CI #7971 SUCCESS / dev 36aec92b；F3 从该基线仅新增工程实验脚本/测试及独立 hosted workflow，依赖方向为实验 → 现有 Runtime/Ops owner（仅调用比较与证据解析原语），不由生产 owner 反向加载或进入固定交付清单，无新增业务 context、SCC 或运行依赖。F3 scanner/CI 及真实实验未运行，生产 NO-GO。详见 [FI-MAC-1B9 §0T](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 
 ## 2026-12-17 UTC — Runtime R6-I 同 owner 来源观察性能
 
