@@ -1,6 +1,10 @@
 # Current 12-context dependency graph
 
-## 2026-12-18 UTC — Runtime R6-E5-F1/F2 已合并、F3 隔离实验候选
+## 2026-12-18 UTC — Runtime R6-E5-F4 源码链与现场门禁审阅
+
+F3 已完成 [PR #3124](https://github.com/sanqin888/sanqinMVP/pull/3124) / [CI #7973](https://github.com/sanqin888/sanqinMVP/actions/runs/50346102166) 10/10 SUCCESS / [real-systemd lab](https://github.com/sanqin888/sanqinMVP/actions/runs/50346102376) job 155311001858 SUCCESS，dev `96e382f3ff9cf7559fb8c3ca4422a1e165b0ab94`；精确 Jammy 249.11-0ubuntu3.23/Python3.10.12 两合成服务真实 reset、同代静态投影、实际 deny gate 与 argv drift 负例 PASS。仅 scoped 原语，不证明生产唯一根因/全四单元/全首装/G5/恢复。 F4 仅中文文档审阅，安装器/旧业务/日常发布 owner 不变；7次 pre-freeze 完整复核、独立后置预算、真实 G5 及原应用自启动后台写入均沿既有边界，未引入新模块、跨上下文依赖、SCC、包/schema、持久字段、协议、CLI、sudoers、CI 或固定交付集合。不把风险处置/材料审阅提升为执行授权；下一轮现场门禁见 [FI-MAC-1B9 §0T.5](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。本批 scanner/CI 未运行、生产 NO-GO。
+
+## 2026-12-18 UTC — Runtime R6-E5-F1/F2 已合并、F3 历史隔离实验候选
 
 F1 已合并 dev f324a05b（CI #7969 SUCCESS）：首装 installer 内存内精确比较 owned reload 的 ExecStart 静态内容与清零历史；F2 在同一 StopPost owner 复用既有原件/来源/manager/两锁复核及 journal，部分库存只读分类仍非零，不增加清理权限。静态审阅无新模块、跨上下文依赖、SCC、依赖包、业务 schema、持久原件格式、CLI、sudoers、Mac/VM 协议、交付成员或兼容路径；F2 PR #3123 / CI #7971 SUCCESS / dev 36aec92b；F3 从该基线仅新增工程实验脚本/测试及独立 hosted workflow，依赖方向为实验 → 现有 Runtime/Ops owner（仅调用比较与证据解析原语），不由生产 owner 反向加载或进入固定交付清单，无新增业务 context、SCC 或运行依赖。F3 scanner/CI 及真实实验未运行，生产 NO-GO。详见 [FI-MAC-1B9 §0T](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 

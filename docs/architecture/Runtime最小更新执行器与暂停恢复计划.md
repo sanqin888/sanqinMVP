@@ -1,6 +1,10 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
-## 2026-12-18 UTC — R6-E5 生产事故技术退出 / F1、F2 已合并 / F3 本地候选
+## 2026-12-18 UTC — R6-E5-F4 最终全链路准入审计（本地文档待审）
+
+F3 已完成 [PR #3124](https://github.com/sanqin888/sanqinMVP/pull/3124) / [CI #7973](https://github.com/sanqin888/sanqinMVP/actions/runs/50346102166) 10/10 SUCCESS / [real-systemd lab](https://github.com/sanqin888/sanqinMVP/actions/runs/50346102376) job 155311001858 SUCCESS，dev `96e382f3ff9cf7559fb8c3ca4422a1e165b0ab94`；精确 Jammy 249.11-0ubuntu3.23/Python3.10.12 两合成服务真实 reset、同代静态投影、实际 deny gate 与 argv drift 负例 PASS。仅 scoped 原语，不证明生产唯一根因/全四单元/全首装/G5/恢复。 F4 基于此 dev 复核全部实际调用链、旧生产基线与后续阶段，未改代码、未执行本地测试或生产安装。明确 7轮完整 snapshot 与 writer freeze/Recovery retention 共用初始300s（历史独立117s/3轮不是全阶段证明），晋级前建议聚焦计时/容量审查或明确接受可用性风险，不擅改 deadline；G5 真实 plan 会拉取候选 digest、运行隔离探针和持久 plan，需独立授权，未 apply 的 RELEASE_INCOMPLETE 可是正确观察。实际后台 worker/订单/对账写入不由 Nginx 503 停止；新窗口必须独立证实外围控制与排空/受控写入保持至 G5，核备份时效/新保护快照/定时冲突、新正式双 seal/五源码/Kit/RID、全预检和独立一次提交/冻结后见证。1h 人工声明不等于技术硬截止，不自动恢复营业。仅源链审阅完成，现场准入未通过（PRODUCTION-NO-GO）。既往完整 Lab WAIVED 非 PASS、G5 未验、D4 deferred、restoreProven=false、C1/CPython/R2 暂停不取消。详见 [FI-MAC-1B9 §0T.5](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-18 UTC — R6-E5 生产事故技术退出 / F1、F2 已合并 / F3 历史候选记录
 
 R6-I PR #3120 / dev 0092e247；正式 main d3acff2389f0804d3c5effd40ea2dd6405011a64（CI run 50140103973 / publish run 50148834768），新 Kit 6672e2de… / RID 0ce41055… 与独立完整 Host Preflight 117s/RC0 已由操作者观察。正式单次 E5 失败于已持久化 intent/marker 及加载三临时 gates 后的 HOST_PREFLIGHT/SYSTEMD，StopPost ORIGINALS 同时失败（缺 writers/task-originals）；Attempt 已消耗，不重交。未进入 Writer Freeze/Challenge/工具写入/G5。I3 精确归档并撤回三 gates/两 grants/事务原件，旧 17 文件字节与 canonical Manifest 18/18、10 新文件 absent、原四容器未变；I5 08:12Z 恢复原 Nginx/Clover/APT，备份 timer 保持 active，公网 health/ready/menu/API 四项 200，首页 308 的跟随结果及人工业务回执待补，不以其宣称完整营业验收。Google Drive 现场额外读取校验经用户豁免，原保护快照 available（非冻结后快照，非恢复证明）。
 

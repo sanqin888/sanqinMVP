@@ -1,6 +1,10 @@
 # SanQ 项目持续工作日志
 
-## 2026-12-18 UTC — Runtime R6-E5-F3 精确版本真实 PID1 scoped 实验（本地候选）
+## 2026-12-18 UTC — Runtime R6-E5-F4 最终全链路准入审计（本地待审）
+
+F3 已完成 [PR #3124](https://github.com/sanqin888/sanqinMVP/pull/3124) / [CI #7973](https://github.com/sanqin888/sanqinMVP/actions/runs/50346102166) 10/10 SUCCESS / [real-systemd lab](https://github.com/sanqin888/sanqinMVP/actions/runs/50346102376) job 155311001858 SUCCESS，dev `96e382f3ff9cf7559fb8c3ca4422a1e165b0ab94`；精确 Jammy 249.11-0ubuntu3.23/Python3.10.12 两合成服务真实 reset、同代静态投影、实际 deny gate 与 argv drift 负例 PASS。仅 scoped 原语，不证明生产唯一根因/全四单元/全首装/G5/恢复。 从最新 dev 创建 docs/runtime-r6-f4-final-admission-audit；对照 AGENTS/CI/架构/安装合同、Mac 单次 Attempt 到同代 VM run/StopPost、原七次 snapshot 四单元 gate、writer freeze/recovery、challenge/operator 独立见证/offhost ACK、27工具文件、永久 gates、原 ID 启动/策略、preclear receipt/clean audit 与 G5。明确初段共享300s 尚无满链真实余量；不延长预算，建议聚焦容量审查或独立风险接受。核 G5 prepare 保存与拉取/探针副作用及未 apply 的正确 status；后台处理/定时/供应商写入独立控制、实际窗时限语义、备份/主线/新材料/现场逐项独立批准。MCP 17:51:47Z 四容器原 App ff5be8d5… 健康（只读采样）。NO MIGRATION REQUIRED；仅五文档、无代码或依赖图/权限/合同改变，无本地 lint/build/test、未提交/推送、未生产写入；F4_SOURCE_CHAIN_AUDITED / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO，非全 Lab/完整安装/G5/restore PASS。详见 [FI-MAC-1B9 §0T.5](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-18 UTC — Runtime R6-E5-F3 精确版本真实 PID1 scoped 实验（历史本地候选，最终合并见 F4）
 
 F3 本地分支 `test/runtime-r6-f3-systemd249-lab` 仅新增 GitHub-hosted Jammy 22.04 的独立 scoped 实验、四项离线 guard 回归与文档。真实 PID1、精确 systemd 包/manager 249.11-0ubuntu3.23 与系统 Python 3.10.12 是运行前提；仅三个合成 unit 与其固定 drop-in（/run），复用 F1 比较、typed-empty 证明与既有 service gate 原字节；核前后同代、两服务实际历史 reset、完整服务字段投影、真实启动拒绝及静态 argv drift 拒绝。独立 PR workflow 不改标准 CI、生产代码、交付成员或主机状态。当前未运行真实实验及 CI；版本/实际行为不符 fail closed，不能把本实验、离线 F1/F2 CI 或既往完整 Lab 豁免当成全首装/G5/恢复证明。 分支基线 dev 36aec92b；不安装/降级 systemd，不使用 AWS、生产 VM、正式首装/恢复凭据，不调整普通 CI 检查；NO MIGRATION REQUIRED、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0T.4](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 
