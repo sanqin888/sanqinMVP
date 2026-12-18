@@ -47,6 +47,25 @@ class DiagnosticTransportTests(unittest.TestCase):
         self.assertNotIn(b"fixture-secret", payload)
         self.assertEqual((stdout.getvalue(), stderr.getvalue()), ("", ""))
 
+    def test_normal_budget_diagnostic_is_fixed_bounded_and_advisory(self):
+        stdout, stderr = io.StringIO(), io.StringIO()
+        with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):
+            installer._installation_budget_diagnostic("TOOL_WRITE", "PROGRESS",
+                started=1000.0, deadline=1900.0, now=1250.0, position=9)
+            installer._installation_budget_diagnostic("TOOL_WRITE", "PROGRESS",
+                started=1000.0, deadline=1900.0, now=1250.0, position=8)
+            installer._installation_budget_diagnostic("private", "START",
+                started=1000.0, deadline=1900.0, now=1250.0)
+        self.send.assert_called_once()
+        payload = self.send.call_args.args[0]
+        self.assertIn(b"stage=TOOL_WRITE event=PROGRESS elapsedMs=250000 remainingMs=650000 toolItems=9/27", payload)
+        self.assertLessEqual(len(payload), 512)
+        self.assertEqual((stdout.getvalue(), stderr.getvalue()), ("", ""))
+        self.send.side_effect = BlockingIOError()
+        installer._installation_budget_diagnostic("COMPLETION", "START",
+            started=1000.0, deadline=1300.0, now=1000.0)
+        self.assertEqual(self.send.call_count, 2)
+
     def test_partial_original_observation_uses_only_fixed_bounded_blocked_labels(self):
         token = installer._installation_diagnostic_begin("cleanup", manager.SHA, manager.RETENTION, True)
         try:

@@ -1,6 +1,10 @@
 # SanQ 项目持续工作日志
 
-## 2026-12-18 UTC — Runtime R6-E5-F5 首装阶段容量审查（本地待审）
+## 2026-12-18 UTC — Runtime R6-E5-F6 有界阶段预算一致性修复（本地待审）
+
+F5 [PR #3126](https://github.com/sanqin888/sanqinMVP/pull/3126) head `735f8a42d183570d4e4022a7e8de0b47f885d41c` / [CI #7977](https://github.com/sanqin888/sanqinMVP/actions/runs/50362504365) SUCCESS（4 成功、6 按范围跳过；Mac 3.14.10、Release 默认及 3.10、Runtime、C1 离线均成功），squash dev `2936eaa1085cbd6465fcbe25b341adf2daf2ce58`。 用户批准 F6 方案 A：正式初段600s、独立只读预检300s不变；工具阶段固定900s（含目录、初末及外层复核），每项最多300s且不超过阶段余量。正常任务入口共享7200s上限，manager 子预算最多30s，源读取/主机命令/正常持久化边界与阶段统一，阶段切换拒绝迟到结果；两次人工等待各1800s上限并受总余量约束，完成阶段及最终身份检查不接受逾期成功。原 systemd Start7200/StopPost900、Mac client10000、人工批准窗口、全部复核、独立 containment/StopPost 与一次性授权不变。正常阶段受限 journal `SANQ_INSTALL_BUDGET` 固定标签/elapsedMs/remainingMs，工具9/18/27进度，仅诊断。已开始的同步文件系统调用可能延迟完成；不当作撤销，保留部分/未知原件并拒绝下一正常操作，不自动重试。 本地分支 `fix/runtime-r6-f6-stage-deadlines`；容量模型非实测，新增近边界、单项与总预算、晚复核、completion、独立清理与定长诊断的离线回归，未运行本地 lint/build/test 或 CI。无新依赖、跨上下文边、SCC、业务 schema、CLI、持久原件字段、权限、协议、CI workflow 或交付成员；NO MIGRATION REQUIRED。F6_LOCAL_REVIEW / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO；完整 Lab WAIVED 非 PASS，G5/D4/restore 未验证，历史 Attempt 不复用。详见 [FI-MAC-1B9 §0T.7](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-18 UTC — Runtime R6-E5-F5 首装阶段容量审查（已合并 dev，历史记录）
 
 F4 已完成 [PR #3125](https://github.com/sanqin888/sanqinMVP/pull/3125) / [CI #7975](https://github.com/sanqin888/sanqinMVP/actions/runs/50356309528) SUCCESS（1 scope 成功、9 纯文档按范围跳过），squash dev `88e64096a7b7d17098c1ba9a80990c5fcfa348bd`。 基于该 dev，F5 源码推导正式7轮初段、27工具项的92–94次本地完整上下文复核（含920–940次同代 manager 检查），300s 仅3.19–3.26s/次且不含额外写入。独立 manager +30s 并未统一限制在阶段 remaining，后续 reset 不构成硬墙钟证明。三个现有 complete manual fixture 容量模型定义（初段43s/轮、工具3.0/3.5s/次），未运行，非现场 benchmark。建议 F6 单独批准初段600s（只读预检仍300s）、工具900s/每项至多300s并贯穿阶段/总预算，保留全部复核及独立 containment/StopPost、Start7200、StopPost900、client10000、1800人工协议及单次授权。建议值非实测，未改变生产限额或合同。 分支 `audit/runtime-r6-f5-stage-budget`；变更仅 `ops/release/tests/test_installation_manual_task.py` 和四份相关文档；不运行本地 lint/build/test、无新远端/生产动作。NO MIGRATION REQUIRED / PRODUCTION_NO-GO。详见 [FI-MAC-1B9 §0T.6](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 

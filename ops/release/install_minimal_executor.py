@@ -120,6 +120,28 @@ _INSTALL_DIAGNOSTIC_CHECKS = {
 }
 _INSTALL_DIAGNOSTIC = contextvars.ContextVar("install_diagnostic", default=None)
 
+# Only the fresh owned observer binds this callback, for normal mutations
+# and manager rechecks. It carries no permit and is not used by StopPost or
+# failure containment. A private synchronous syscall may finish late: the
+# next normal operation must then reject, never retry or undo its effect.
+_INSTALL_NORMAL_DEADLINE = contextvars.ContextVar("install_normal_deadline", default=None)
+
+
+def _installation_normal_check():
+    current = _INSTALL_NORMAL_DEADLINE.get()
+    if current is not None:
+        deadline = current()
+        _need(time.monotonic() < deadline, "normal installation phase deadline expired")
+        return deadline
+    return None
+
+
+def _installation_normal_manager_deadline():
+    phase = _installation_normal_check()
+    leaf = time.monotonic() + 30
+    return min(phase, leaf) if phase is not None else leaf
+
+
 
 def _installation_diagnostic_begin(role, source, retained, manual):
     # Identity inputs are syntax checked only; even a logged role is not admission.
@@ -137,6 +159,35 @@ def _installation_diagnostic_send(payload):
     """One nonblocking native journal datagram; no CLI, stdout/stderr or file fallback."""
     with socket.socket(socket.AF_UNIX, socket.SOCK_DGRAM | socket.SOCK_NONBLOCK) as client:
         client.sendto(payload, "/run/systemd/journal/socket")
+
+
+def _installation_budget_diagnostic(stage, event, *, started, deadline, now, position=None):
+    """Fixed advisory timing only; never an installation observation or permit."""
+    try:
+        state = _INSTALL_DIAGNOSTIC.get()
+        if (state is None or state["role"] not in ("run", "manual-run") or os.geteuid() != 0
+                or sys.platform != "linux" or ROOT != Path("/opt/sanq/install-bootstrap") / state["source"]
+                or stage not in ("INITIAL", "FROZEN_CONTEXT", "CHALLENGE_WAIT", "ACK_WAIT",
+                                 "TOOL_WRITE", "GATE_HANDOVER", "GATE_API",
+                                 "APPLICATION_RESTART", "POLICY_RESTORE", "COMPLETION")
+                or event not in ("START", "BOUNDARY", "PROGRESS")
+                or (event == "PROGRESS") != (position is not None)
+                or (position is not None and (stage != "TOOL_WRITE" or type(position) is not int
+                                              or position not in (9, 18, 27)))):
+            return
+        elapsed = min(7200000, max(0, int((now - started) * 1000)))
+        remaining = min(7200000, max(0, int((deadline - now) * 1000)))
+        payload = (
+            "MESSAGE=SANQ_INSTALL_BUDGET role=" + state["role"] + " stage=" + stage
+            + " event=" + event + " elapsedMs=" + str(elapsed) + " remainingMs=" + str(remaining)
+            + ("" if position is None else " toolItems=" + str(position) + "/27")
+            + " source=" + state["source"] + " retention=" + state["retained"]
+            + "\nSYSLOG_IDENTIFIER=sanq-install-diagnostic\nPRIORITY=6\n"
+        ).encode("ascii")
+        if len(payload) <= 512:
+            _installation_diagnostic_send(payload)
+    except Exception:
+        pass
 
 
 def _installation_diagnostic_emit(state, event, reason):
@@ -873,7 +924,7 @@ def _installed_runtime_snapshot(old, old_sha):
 
 
 def _observe_installed_runtime(identity, *, fetch=release.github_json, include_configuration=False, include_docker=False, include_systemd=False,
-                               include_filesystem=False, include_prerequisites=False, include_application_binding=False, include_migrations=False, include_effective_configuration=False, include_external_backup=False, _record_intent=False, _load_deny_gates=False, _save_writers=False, _freeze_writers=False, _retain_recovery=False, _snapshot_channel=None, _snapshot_target=None, _retain_snapshot_review=False, _confirm_offhost_index=False, _write_tools=False, _handover_gates=False, _verify_gate_api=False, _verify_application=False, _restore_policies=False, _complete_installation=False, _task_source_sha=None, _task_application_progress=None, _manual_task=False, _preflight_source_sha=None):
+                               include_filesystem=False, include_prerequisites=False, include_application_binding=False, include_migrations=False, include_effective_configuration=False, include_external_backup=False, _record_intent=False, _load_deny_gates=False, _save_writers=False, _freeze_writers=False, _retain_recovery=False, _snapshot_channel=None, _snapshot_target=None, _retain_snapshot_review=False, _confirm_offhost_index=False, _write_tools=False, _handover_gates=False, _verify_gate_api=False, _verify_application=False, _restore_policies=False, _complete_installation=False, _task_source_sha=None, _task_application_progress=None, _manual_task=False, _preflight_source_sha=None, _task_deadline=None):
     """Private staged observer; writes require complete fresh observations, never a CLI permit."""
     _installation_diagnostic_checkpoint("HOST_PREFLIGHT", "SWITCHES")
     _need(all(type(flag) is bool for flag in (include_configuration, include_docker, include_systemd,
@@ -918,7 +969,34 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
     capture_storage = _record_intent or _preflight_source_sha is not None
     target = _installation_snapshot_target(_snapshot_target) if _snapshot_target is not None else None
     channel_identity = (_installation_snapshot_fds(*_snapshot_channel) if _snapshot_channel is not None else None)
-    deadline = time.monotonic() + 300
+    # The run adapter owns the process-wide normal deadline; direct private
+    # owned models retain a finite ceiling too. Read-only preflight stays 300s.
+    now = time.monotonic()
+    _need(_task_deadline is None or (_record_intent and type(_task_deadline) in (int, float)
+          and now < _task_deadline <= now + INSTALL_TASK_START_SECONDS),
+          "invalid installation task deadline")
+    task_end = (_task_deadline if _task_deadline is not None else
+                now + INSTALL_TASK_START_SECONDS if _record_intent else None)
+    deadline = min(now + 600, task_end) if _record_intent else now + 300
+    phase_started, phase_label = now, "INITIAL"
+    if _record_intent:
+        _installation_budget_diagnostic(phase_label, "START", started=phase_started, deadline=deadline, now=now)
+
+    def check_phase():
+        _need(time.monotonic() < deadline, "normal installation phase deadline expired")
+
+    def next_phase(seconds=300, *, label="FROZEN_CONTEXT"):
+        nonlocal deadline, phase_started, phase_label
+        now = time.monotonic()
+        _need(now < deadline, "normal installation phase deadline expired before transition")
+        _installation_budget_diagnostic(phase_label, "BOUNDARY", started=phase_started, deadline=deadline, now=now)
+        now = time.monotonic()
+        _need(now < deadline, "normal installation phase deadline expired before transition")
+        deadline = min(now + seconds, task_end)
+        phase_started, phase_label = now, label
+        _installation_budget_diagnostic(phase_label, "START", started=phase_started, deadline=deadline, now=now)
+        check_phase()
+
     # All nested reviews share only immutable, content-verified blob bytes.
     # The closure tracks the existing phase deadline, including its explicit
     # resets after operator exchanges. Dynamic publication and host reads stay fresh.
@@ -984,6 +1062,9 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
     _need(isinstance(identity, str) and re.fullmatch(r"[a-f0-9]{64}", identity), "invalid retention identity")
     _installation_diagnostic_checkpoint("HOST_PREFLIGHT", "RETAINED_MATERIALS")
     with _installation_application_ownership(application_progress), _private_session() as folders, _private_directory(folders["installations"], identity) as root, contextlib.ExitStack() as source_stack:
+        if _record_intent:
+            token = _INSTALL_NORMAL_DEADLINE.set(lambda: deadline)
+            source_stack.callback(_INSTALL_NORMAL_DEADLINE.reset, token)
         _idle_for_materials(folders)
         kit, old, value = _retained_contents(root, identity)
         bound_source = _task_source_sha if _task_source_sha is not None else _preflight_source_sha
@@ -1231,9 +1312,11 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
             def review_snapshot(check_owned, intent, writers, installation_id, payload, receipt, *, persist_snapshot=None, persist_offhost=None, complete_installation=None):
                 nonlocal deadline, tool_progress, gate_handover
                 try:
-                    def fresh_context():
-                        nonlocal deadline
-                        deadline = time.monotonic() + 300
+                    def fresh_context(*, reset=True, label="FROZEN_CONTEXT"):
+                        if reset:
+                            next_phase(label=label)
+                        else:
+                            check_phase()
                         check_owned()
                         frozen_recheck()
                         _recovery_private_matches(folders, capture)
@@ -1243,6 +1326,7 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                         _need(scope["packageScopeReviewed"] is True and time.monotonic() < deadline,
                               "snapshot review context budget expired")
                         check_owned()
+                        check_phase()
                     _need((complete_installation is not None) == _complete_installation
                           and (complete_installation is None or callable(complete_installation)),
                           "completion is outside this owned flow")
@@ -1264,13 +1348,17 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                             _installation_record_value(intent, installation_id))["facts"]
                         _need(_json(bound) == _json(before[10]), "snapshot target no longer matches original intent")
                         request = _snapshot_content_request(request, bound)
+                        next_phase(MAX_SNAPSHOT_REVIEW_SECONDS, label="CHALLENGE_WAIT")
                         response = _installation_snapshot_exchange(request, *_snapshot_channel,
-                            deadline=time.monotonic() + MAX_SNAPSHOT_REVIEW_SECONDS,
+                            deadline=deadline,
                             _request_sent=lambda: sent_times.append(_snapshot_utc_now()))
                     else:
+                        next_phase(MAX_SNAPSHOT_REVIEW_SECONDS, label="CHALLENGE_WAIT")
                         response = _installation_snapshot_exchange(request, *_snapshot_channel,
-                            deadline=time.monotonic() + MAX_SNAPSHOT_REVIEW_SECONDS)
+                            deadline=deadline)
                     received_at = _snapshot_utc_now() if target is not None else None
+                    # Only an on-time live reply can transition out of the wait.
+                    next_phase()
                     _installation_diagnostic_checkpoint("SNAPSHOT_REVIEW", "EVIDENCE_VALIDATION")
                     value = _installation_snapshot_reply_value(response, request)
                     supplied = value["evidence"]
@@ -1295,7 +1383,7 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                         manual_identity = None
                     _need(_installation_snapshot_fds(*_snapshot_channel) == channel_identity,
                           "snapshot review descriptors changed during wait")
-                    fresh_context()
+                    fresh_context(reset=False)
                     if target is not None:
                         _need(len(sent_times) == 1, "snapshot challenge output was not confirmed complete")
                         reviewed = _installation_snapshot_content_value(response, request, bound,
@@ -1317,16 +1405,18 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                                 _need(_installation_snapshot_fds(*_snapshot_channel) == channel_identity,
                                       "off-host confirmation channel changed")
                                 sent_times = []
+                                next_phase(MAX_SNAPSHOT_REVIEW_SECONDS, label="ACK_WAIT")
                                 ack = _installation_snapshot_index_exchange(transfer, *_snapshot_channel,
-                                    deadline=time.monotonic() + MAX_SNAPSHOT_REVIEW_SECONDS,
+                                    deadline=deadline,
                                     _request_sent=lambda: sent_times.append(_snapshot_utc_now()))
                                 ack_received = _snapshot_utc_now()
+                                next_phase()
                                 _need(len(sent_times) == 1
                                       and _installation_snapshot_fds(*_snapshot_channel) == channel_identity,
                                       "off-host output or channel ownership changed")
                                 _installation_diagnostic_checkpoint("OFFHOST_ACK", "DURABLE_ACK")
                                 _snapshot_index_ack_value(ack, transfer)
-                                fresh_context()
+                                fresh_context(reset=False)
                                 offhost_raw = _snapshot_offhost_record_bytes(transfer, ack, record, payload, receipt,
                                     intent, writers, installation_id, request_sent_at=sent_times[0], reply_received_at=ack_received)
                                 confirmed = persist_offhost(offhost_raw)
@@ -1342,21 +1432,29 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                                         review["currentRuntimeSourceSha"], before[0][0], fetch=fetch)
                                     fresh_context()
                                     _need(callable(frozen_local_recheck), "tool writes lack this owned frozen context")
+                                    next_phase(900, label="TOOL_WRITE")
+                                    tool_deadline = deadline
                                     with _installation_tool_directories(before[0][1]) as directories:
                                         names = {parts: set(os.listdir(fd)) for parts, fd in directories.items()}
                                         _need(all(not any(name.startswith(".sanq-install-") for name in members)
                                                   for members in names.values()), "installation has pending tool files")
                                         tool_progress = {"original": before[0], "plan": plan, "targets": targets,
                                             "names": names, "completed": {}, "active": None}
-                                        deadline = time.monotonic() + 300
                                         def write_context():
+                                            check_phase()
                                             check_owned()
                                             frozen_local_recheck()
                                             _recovery_private_matches(folders, capture)
                                             _recovery_retention_matches(folders, capture)
                                             check_owned()
+                                            check_phase()
                                         write_context()
                                         for row in plan["operations"]:
+                                            # The leaf includes the outer post-write check. It
+                                            # cannot extend the original fixed 900s stage.
+                                            check_phase()
+                                            deadline = min(tool_deadline, time.monotonic() + 300)
+                                            check_phase()
                                             path = row["path"]
                                             parts = Path(path).parts
                                             parent = directories[parts[:-1]]
@@ -1371,6 +1469,13 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                                                 if written["changed"] else prior[1])
                                             tool_progress["active"] = None
                                             write_context()
+                                            check_phase()
+                                            deadline = tool_deadline
+                                            position = len(tool_progress["completed"])
+                                            if position in (9, 18, 27):
+                                                _installation_budget_diagnostic(phase_label, "PROGRESS", started=phase_started,
+                                                    deadline=tool_deadline, now=time.monotonic(), position=position)
+                                            check_phase()
                                         files = _installation_tool_progress_check(tool_progress)
                                         _need(set(files) == set(INSTALL_TOOL_PATHS), "installation tool write set is incomplete")
                                     fresh_context()
@@ -1381,8 +1486,8 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                                         "installationComplete": False, "recoveryReady": False, "canExecute": False}
                                     if _handover_gates:
                                         _installation_diagnostic_checkpoint("GATE_HANDOVER", "PERMANENT_GATES")
+                                        next_phase(label="GATE_HANDOVER")
                                         gate_handover = _installation_gate_handover_begin()
-                                        deadline = time.monotonic() + 300
                                         write_context()
                                         for unit in DROPINS:
                                             gate_handover["active"] = unit
@@ -1394,7 +1499,7 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                                         _installation_daemon_reload(deadline=deadline)
                                         gate_handover["reloaded"] = True
                                         write_context()
-                                        fresh_context()
+                                        fresh_context(label="GATE_API")
                                         gate_result = {**tool_result, "outcome": "PERMANENT_GATES_LOADED_FENCED",
                                             "permanentGatesLoaded": True, "permanentGatePropertiesObserved": True,
                                             "permanentGateFiles": _installation_handover_gate_files(gate_handover),
@@ -1416,14 +1521,14 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                                                     "identity": installation_id, "docker": before[2], "started": {},
                                                     "requireHealthy": False, "attempted": False, "containmentAttempted": False,
                                                     "binding": None, "health": {}, "restoredPolicies": set()})
-                                                deadline = time.monotonic() + 300
+                                                next_phase(label="APPLICATION_RESTART")
                                                 application = _start_saved_installation_application(application_progress,
                                                     run=run, check_context=write_context,
                                                     bind_application=lambda: _installation_restarted_binding(before[2], before[6], run),
                                                     deadline=deadline)
                                                 fresh_context()
                                                 if _restore_policies:
-                                                    deadline = time.monotonic() + 300
+                                                    next_phase(label="POLICY_RESTORE")
                                                     _installation_diagnostic_checkpoint("POLICY_RESTORE", "RESTORE_AND_READINESS")
                                                     policies = _restore_saved_installation_policies(application_progress,
                                                         run=run, check_context=write_context, deadline=deadline)
@@ -1431,11 +1536,10 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                                                     facts = {**api_result, **application, **policies}
                                                     if complete_installation is not None:
                                                         _installation_diagnostic_checkpoint("COMPLETION", "PREPARED_RECORD")
-                                                        completion_deadline = time.monotonic() + 300
+                                                        next_phase(label="COMPLETION")
+                                                        completion_deadline = deadline
                                                         def completion_context():
-                                                            _need(time.monotonic() < completion_deadline, "completion deadline expired")
-                                                            fresh_context()
-                                                            _need(time.monotonic() < completion_deadline, "completion context deadline expired")
+                                                            fresh_context(reset=False)
                                                         completed = complete_installation(facts, completion_context, completion_deadline)
                                                         return {**facts, **completed}
                                                     return facts
@@ -1501,6 +1605,11 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                 result["snapshotStorageBoundToIntent"] = True
         if source_check is not None:
             source_check()
+        if _record_intent:
+            check_phase()
+            _installation_budget_diagnostic(phase_label, "BOUNDARY", started=phase_started,
+                deadline=deadline, now=time.monotonic())
+            check_phase()
         if not _record_intent:
             _need(time.monotonic() < deadline, "Host observation deadline exhausted")
         return result
@@ -2886,12 +2995,14 @@ def _installation_record_write(root, name, raw, installation_id):
           "unprivileged or unreviewed installation record write")
     _private_info(os.fstat(root), directory=True)
     _installation_record_validate(name, raw, installation_id)
+    _installation_normal_check()
     fd = os.open(name, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=root)
     try:
         before = os.fstat(fd)
         _private_info(before)
         remaining = memoryview(raw)
         while remaining:
+            _installation_normal_check()
             count = os.write(fd, remaining)
             _need(count > 0, "short installation record write")
             remaining = remaining[count:]
@@ -2946,6 +3057,7 @@ def _installation_namespace(parent, *, create=False, owned_identity=None, owned_
     created = False
     if create:
         _installation_transaction_reserve(parent)
+        _installation_normal_check()
         try:
             os.mkdir(INSTALLATION_RUNS, mode=0o700, dir_fd=parent)
             created = True
@@ -3103,6 +3215,7 @@ def _installation_owned_run(namespace, identity, *, saved_writers=None, recovery
 
 def _write_installation_intent_locked(folders, retention_id, observation, *, recheck, load_gates=None, save_writers=None, freeze_writers=None, retain_recovery=None, recovery_namespace=None, snapshot_review=None, retain_snapshot_review=False, confirm_offhost_index=False, complete_installation=False, task_source_sha=None, task_source_check=None, manual=False):
     """Private observer continuation only; no CLI or externally imported approval."""
+    _installation_normal_check()
     _need(os.geteuid() == 0, "installation intent requires root")
     _need(snapshot_review is None or retain_recovery is not None, "snapshot wait requires recovery persistence")
     _need(type(retain_snapshot_review) is bool and (not retain_snapshot_review or snapshot_review is not None),
@@ -3128,22 +3241,25 @@ def _write_installation_intent_locked(folders, retention_id, observation, *, rec
     if task_source_sha is not None:
         task_source_check()
         task_context = _installation_task_context(task_source_sha, retention_id, "run",
-            deadline=time.monotonic() + 30, **({"manual": True} if manual else {}))
+            deadline=_installation_normal_manager_deadline(), **({"manual": True} if manual else {}))
         _need(type(task_context) is dict and task_context.get("managerContextObserved") is True
               and task_context.get("sourceSha") == task_source_sha
               and task_context.get("retentionId") == retention_id and task_context.get("role") == "run"
               and task_context.get("admissionMode") == (MANUAL_SNAPSHOT_METHOD if manual else None),
               "installation task run context unavailable")
         task_source_check()
+        _installation_normal_check()
     def task_check():
+        _installation_normal_check()
         if task_context is not None:
             task_source_check()
             with _installation_diagnostic_nested():
                 _installation_diagnostic_checkpoint("MANAGER_CONTEXT", "GENERATION_RECHECK")
                 current = _installation_task_context(task_source_sha, retention_id, "run",
-                    deadline=time.monotonic() + 30, **({"manual": True} if manual else {}))
+                    deadline=_installation_normal_manager_deadline(), **({"manual": True} if manual else {}))
                 _need(current == task_context, "installation task manager generation changed")
             task_source_check()
+        _installation_normal_check()
         return task_context
     original_recheck = recheck
     def guarded_recheck():
@@ -3168,12 +3284,14 @@ def _write_installation_intent_locked(folders, retention_id, observation, *, rec
                 if recovery_namespace is not None:
                     _recovery_namespace_owned(state, folders, owned_namespace, recovery_namespace)
             state_matches()
+            _installation_normal_check()
             with _installation_namespace(state, create=True, owned_identity=identity, owned_records=owned_records) as (namespace, created):
                 owned_namespace = namespace
                 if recovery_namespace is not None:
                     _need(created == (recovery_namespace["installationNamespace"] is None),
                           "installation namespace creation differs from captured absence")
                     state_matches()
+                _installation_normal_check()
                 with _private_directory(namespace, identity, create=True, exclusive=True) as root:
                     initial = _directory_identity(os.fstat(root))
                     recheck()
@@ -3401,6 +3519,7 @@ def _temporary_gate_directory(parent, unit, *, create=False):
     name = unit + ".d"
     created = False
     if create:
+        _installation_normal_check()
         try:
             os.mkdir(name, mode=0o755, dir_fd=parent)
             created = True
@@ -3413,6 +3532,7 @@ def _temporary_gate_directory(parent, unit, *, create=False):
     try:
         if created:
             _installed_info(os.fstat(fd), directory=True)
+            _installation_normal_check()
             os.fchmod(fd, 0o755)
         before, path = os.fstat(fd), os.stat(name, dir_fd=parent, follow_symlinks=False)
         check(before)
@@ -3474,15 +3594,19 @@ def _write_temporary_gate_files():
     root = _systemd_root()
     try:
         for unit, raw in INSTALL_DENY_DROPINS.items():
+            _installation_normal_check()
             with _temporary_gate_directory(root, unit, create=True) as directory:
+                _installation_normal_check()
                 fd = os.open(INSTALL_GATE_NAME, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
                              0o644, dir_fd=directory)
                 try:
                     _installed_info(os.fstat(fd))
+                    _installation_normal_check()
                     os.fchmod(fd, 0o644)
                     _need(stat.S_IMODE(os.fstat(fd).st_mode) == 0o644, "temporary gate file mode differs")
                     remaining = memoryview(raw)
                     while remaining:
+                        _installation_normal_check()
                         count = os.write(fd, remaining)
                         _need(count > 0, "short temporary gate write")
                         remaining = remaining[count:]
@@ -3494,6 +3618,7 @@ def _write_temporary_gate_files():
                           "temporary gate replaced during readback")
                 finally:
                     os.close(fd)
+        _installation_normal_check()
         return {"files": _temporary_gate_files(), "startupFenceConfirmed": False, "canExecute": False}
     finally:
         os.close(root)  # Preserve every partial file/directory; never roll back on failure.
@@ -4583,6 +4708,7 @@ def _installation_recovery_directory(parent, *, create=False):
     _need(type(create) is bool and (not create or os.geteuid() == 0), "unprivileged recovery directory creation")
     _private_info(os.fstat(parent), directory=True)
     if create:
+        _installation_normal_check()
         os.mkdir("recovery", mode=0o700, dir_fd=parent)  # Exclusive; never adopt a previous directory.
     fd = os.open("recovery", os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW, dir_fd=parent)
     try:
@@ -4639,12 +4765,14 @@ def _installation_recovery_write(root, name, raw):
     _need(0 < len(raw) <= maximum, "recovery output exceeds budget")
     disk = os.fstatvfs(root)
     _need(disk.f_bavail * disk.f_frsize >= MIN_PRIVATE_FREE_BYTES + len(raw), "insufficient recovery storage reserve")
+    _installation_normal_check()
     fd = os.open(name, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=root)
     try:
         before = os.fstat(fd)
         _private_info(before)
         remaining = memoryview(raw)
         while remaining:
+            _installation_normal_check()
             count = os.write(fd, remaining)
             _need(count > 0, "short recovery write")
             remaining = remaining[count:]
@@ -5646,12 +5774,14 @@ def _snapshot_review_write(root, raw):
     disk = os.fstatvfs(root)
     _need(disk.f_bavail * disk.f_frsize >= MIN_PRIVATE_FREE_BYTES + len(raw),
           "insufficient snapshot review storage reserve")
+    _installation_normal_check()
     fd = os.open(SNAPSHOT_REVIEW_FILE, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=root)
     try:
         before = os.fstat(fd)
         _private_info(before)
         remaining = memoryview(raw)
         while remaining:
+            _installation_normal_check()
             count = os.write(fd, remaining)
             _need(count > 0, "short snapshot review write")
             remaining = remaining[count:]
@@ -6001,12 +6131,14 @@ def _snapshot_offhost_record_write(root, raw):
     disk = os.fstatvfs(root)
     _need(disk.f_bavail * disk.f_frsize >= MIN_PRIVATE_FREE_BYTES + len(raw),
           "insufficient snapshot off-host storage reserve")
+    _installation_normal_check()
     fd = os.open(SNAPSHOT_OFFHOST_FILE, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600, dir_fd=root)
     try:
         before = os.fstat(fd)
         _private_info(before)
         remaining = memoryview(raw)
         while remaining:
+            _installation_normal_check()
             count = os.write(fd, remaining)
             _need(count > 0, "short snapshot off-host write")
             remaining = remaining[count:]
@@ -6422,6 +6554,7 @@ def _write_installation_tool_member(parent, path, before, after, *, expected_ide
     if before == after:
         context()
         original_matches()
+        _need(time.monotonic() < deadline, "installation tool verification deadline expired")
         return {"path": path, "outcome": "TOOL_FILE_UNCHANGED_VERIFIED", "changed": False,
                 "sha256": _hash(after), "canExecute": False}
     disk = os.fstatvfs(parent)
@@ -6432,6 +6565,7 @@ def _write_installation_tool_member(parent, path, before, after, *, expected_ide
         _need(time.monotonic() < deadline, "installation tool write deadline expired")
         fd = os.open(temporary, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_NONBLOCK,
                      0o600, dir_fd=parent)
+        _need(time.monotonic() < deadline, "installation tool write deadline expired")
         os.fchown(fd, PRIVATE_OWNER_UID, PRIVATE_GROUP_GID)
         offset = 0
         while offset < len(after):
@@ -6440,6 +6574,7 @@ def _write_installation_tool_member(parent, path, before, after, *, expected_ide
             _need(type(count) is int and 0 < count <= min(65536, len(after) - offset),
                   "installation tool write made no progress")
             offset += count
+        _need(time.monotonic() < deadline, "installation tool write deadline expired")
         os.fchmod(fd, mode)
         os.fsync(fd)
         info = os.fstat(fd)
@@ -6462,9 +6597,11 @@ def _write_installation_tool_member(parent, path, before, after, *, expected_ide
         _need(expected == _installed_fingerprint(os.fstat(fd))
               == _installed_fingerprint(os.stat(temporary, dir_fd=parent, follow_symlinks=False)),
               "installation tool temporary changed before publication")
+        _need(time.monotonic() < deadline, "installation tool write deadline expired before publication")
         if before is None:
             os.link(temporary, name, src_dir_fd=parent, dst_dir_fd=parent, follow_symlinks=False)
             os.fsync(parent)
+            _need(time.monotonic() < deadline, "installation tool publication sync exceeded deadline")
             os.unlink(temporary, dir_fd=parent)
         else:
             os.replace(temporary, name, src_dir_fd=parent, dst_dir_fd=parent)
@@ -6475,6 +6612,7 @@ def _write_installation_tool_member(parent, path, before, after, *, expected_ide
         context()
         _need(_installation_tool_member_read(parent, path) == (after, identity),
               "installation tool changed after context recheck")
+        _need(time.monotonic() < deadline, "installation tool verification deadline expired")
         return {"path": path, "outcome": "TOOL_FILE_DURABLE", "changed": True,
                 "sha256": _hash(after), "bytes": len(after), "identity": list(identity),
                 "fileDurable": True, "canExecute": False}
@@ -6672,6 +6810,7 @@ def _replace_installation_permanent_gate(unit, progress, *, check_context, deadl
                 _need(time.monotonic() < deadline, "permanent gate deadline expired")
                 fd = os.open(INSTALL_GATE_PENDING, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_NONBLOCK,
                              0o600, dir_fd=directory)
+                _need(time.monotonic() < deadline, "permanent gate deadline expired")
                 os.fchown(fd, PRIVATE_OWNER_UID, PRIVATE_GROUP_GID)
                 remaining = memoryview(raw)
                 while remaining:
@@ -6679,6 +6818,7 @@ def _replace_installation_permanent_gate(unit, progress, *, check_context, deadl
                     count = os.write(fd, remaining)
                     _need(type(count) is int and 0 < count <= len(remaining), "permanent gate write made no progress")
                     remaining = remaining[count:]
+                _need(time.monotonic() < deadline, "permanent gate deadline expired")
                 os.fchmod(fd, 0o644)
                 os.fsync(fd)
                 staged, staged_facts = _installation_gate_leaf(directory, INSTALL_GATE_PENDING)
@@ -6688,6 +6828,7 @@ def _replace_installation_permanent_gate(unit, progress, *, check_context, deadl
                 _need(time.monotonic() < deadline and _installation_gate_leaf(directory, INSTALL_GATE_NAME) == (old, original)
                       and _installation_gate_leaf(directory, INSTALL_GATE_PENDING) == (raw, staged_facts),
                       "permanent gate changed before publication")
+                _need(time.monotonic() < deadline, "permanent gate deadline expired before publication")
                 os.replace(INSTALL_GATE_PENDING, INSTALL_GATE_NAME, src_dir_fd=directory, dst_dir_fd=directory)
                 os.fsync(directory)
                 actual, facts = _installation_gate_leaf(directory, INSTALL_GATE_NAME)
@@ -6696,6 +6837,7 @@ def _replace_installation_permanent_gate(unit, progress, *, check_context, deadl
                 check_context()
                 _need(time.monotonic() < deadline and _installation_gate_leaf(directory, INSTALL_GATE_NAME) == (raw, facts),
                       "permanent gate changed after publication")
+                _need(time.monotonic() < deadline, "permanent gate verification deadline expired")
                 return facts
             except BaseException:
                 raise release.ReleaseContractError("GATE_HANDOVER_UNCONFIRMED: preserve gates and installation evidence") from None
@@ -7065,6 +7207,7 @@ def _clear_owned_installation_marker(root, intent, identity, *, check_context, m
               == _installed_fingerprint(actual)
               and _installation_record_read(root, "active.json", identity) == expected,
               "final owned marker changed before unlink")
+        _need(time.monotonic() < deadline, "completion deadline expired before unlink")
         os.unlink("active.json", dir_fd=root)
         mark_cleared()
         os.fsync(root)
@@ -7076,7 +7219,7 @@ def _clear_owned_installation_marker(root, intent, identity, *, check_context, m
         os.close(fd)
 
 
-def _complete_installation(retention_id, target, *, input_fd, output_fd, fetch=release.github_json, task_source_sha=None, task_application_progress=None, manual=False):
+def _complete_installation(retention_id, target, *, input_fd, output_fd, fetch=release.github_json, task_source_sha=None, task_application_progress=None, manual=False, task_deadline=None):
     """Fresh owned complete flow; neither disk receipts nor old progress authorize replay."""
     _need(type(manual) is bool, "invalid completion admission mode")
     return _observe_installed_runtime(retention_id, fetch=fetch, include_configuration=True,
@@ -7087,7 +7230,7 @@ def _complete_installation(retention_id, target, *, input_fd, output_fd, fetch=r
         _snapshot_channel=(input_fd, output_fd), _retain_snapshot_review=True, _confirm_offhost_index=True,
         _write_tools=True, _handover_gates=True, _verify_gate_api=True, _verify_application=True,
         _restore_policies=True, _complete_installation=True, _task_source_sha=task_source_sha,
-        _task_application_progress=task_application_progress, **({"_manual_task": True} if manual else {}))
+        _task_application_progress=task_application_progress, _task_deadline=task_deadline, **({"_manual_task": True} if manual else {}))
 
 
 # First-install bootstrap boundary. This is not the paused protected-loader work:
@@ -7528,6 +7671,7 @@ def _installation_task_handoff_write(root, context, intent, writers, identity):
     disk = os.fstatvfs(root)
     _need(disk.f_bavail * disk.f_frsize >= MIN_PRIVATE_FREE_BYTES + len(raw),
           "insufficient task handoff storage reserve")
+    _installation_normal_check()
     fd = os.open(INSTALL_TASK_ORIGINALS_FILE, os.O_RDWR | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
                  0o600, dir_fd=root)
     try:
@@ -7535,6 +7679,7 @@ def _installation_task_handoff_write(root, context, intent, writers, identity):
         _private_info(before)
         remaining = memoryview(raw)
         while remaining:
+            _installation_normal_check()
             count = os.write(fd, remaining)
             _need(count > 0, "short task handoff write")
             remaining = remaining[count:]
@@ -7866,6 +8011,23 @@ def _installation_task_cleanup(retention_id, source_sha, *, fetch=release.github
 def _installation_task_entry(role, retention_id, source_sha, *, input_fd=0, output_fd=1,
                              fetch=release.github_json, manual=False):
     """Finite role adapter: zero exit requires the complete selected branch and final source checks."""
+    # Normal task budget starts at this Python run entry and includes target
+    # exchange, all phases, and final manager/source verification. PID1's
+    # existing 7200s hard start ceiling remains authoritative as well.
+    task_deadline = time.monotonic() + INSTALL_TASK_START_SECONDS if role == "run" else None
+    def task_window(seconds, ceiling=None):
+        now = time.monotonic()
+        end = min(now + seconds, task_deadline) if task_deadline is not None else now + seconds
+        if ceiling is not None:
+            end = min(end, ceiling)
+        _need(now < end, "normal installation task deadline expired")
+        return end
+    def check_task_budget():
+        if task_deadline is not None:
+            _need(time.monotonic() < task_deadline, "normal installation task deadline expired")
+
+    if task_deadline is not None:
+        fetch = release.bounded_source_fetch(fetch, lambda: task_deadline - time.monotonic())
     progress = {}
     return_locks = {}
     diagnostic_token = _installation_diagnostic_begin(role, source_sha, retention_id, manual)
@@ -7875,8 +8037,9 @@ def _installation_task_entry(role, retention_id, source_sha, *, input_fd=0, outp
         source = _bootstrap_invocation(release.require_sha(source_sha))
         retained = _installation_task_id(retention_id)
         _installation_diagnostic_checkpoint("MANAGER_CONTEXT", "BOOTSTRAP")
-        context = _installation_task_context(source, retained, role, deadline=time.monotonic() + 30,
+        context = _installation_task_context(source, retained, role, deadline=task_window(30),
             **({"manual": True} if manual else {}))
+        check_task_budget()
         _need(type(context) is dict and context.get("role") == role
               and context.get("sourceSha") == source and context.get("retentionId") == retained
               and context.get("managerContextObserved") is True
@@ -7896,12 +8059,20 @@ def _installation_task_entry(role, retention_id, source_sha, *, input_fd=0, outp
                 _need(record["sourceSha"] == source, "task source differs from retained material")
                 source_check = sources.enter_context(_bound_bootstrap_sources(kit, source, fetch=fetch))
                 _need(callable(source_check), "task source context unavailable")
-            def same_task():
-                source_check()
+            def same_task(ceiling=None):
+                check_task_budget()
+                if ceiling is None:
+                    source_check()
+                else:
+                    with release.source_request_budget(lambda: ceiling - time.monotonic()):
+                        source_check()
                 with _installation_diagnostic_nested():
                     _installation_diagnostic_checkpoint("MANAGER_CONTEXT", "GENERATION_RECHECK")
                     _need(_installation_task_context(source, retained, role,
-                          deadline=time.monotonic() + 30, **({"manual": True} if manual else {})) == context, "installation task manager changed")
+                          deadline=task_window(30, ceiling), **({"manual": True} if manual else {})) == context, "installation task manager changed")
+                check_task_budget()
+                if ceiling is not None:
+                    _need(time.monotonic() < ceiling, "installation target exchange deadline expired")
             same_task()
             if role == "cleanup":
                 _installation_diagnostic_checkpoint("STOP_POST", "CLASSIFY")
@@ -7924,24 +8095,29 @@ def _installation_task_entry(role, retention_id, source_sha, *, input_fd=0, outp
                 return 0
             _installation_diagnostic_checkpoint("TARGET_EXCHANGE", "LIVE_CHANNEL")
             channel = _installation_snapshot_fds(input_fd, output_fd)
-            def check_channel():
-                same_task()
+            def check_channel(ceiling=None):
+                same_task(ceiling)
                 _need(_installation_snapshot_fds(input_fd, output_fd) == channel,
                       "installation target channel changed")
+                check_task_budget()
+                if ceiling is not None:
+                    _need(time.monotonic() < ceiling, "installation target exchange deadline expired")
             request = {"schemaVersion": 1, "kind": "sanq-minimal-install-target-request",
                 "sourceSha": source, "retentionId": retained, "maxWaitSeconds": 30,
                 "installationComplete": False, "canExecute": False}
             check_channel()
             _installation_diagnostic_checkpoint("TARGET_EXCHANGE", "TARGET_FRAME")
+            target_deadline = task_window(30)
             raw = _installation_snapshot_exchange(request, input_fd, output_fd,
-                deadline=time.monotonic() + 30, _request_sent=check_channel)
-            check_channel()
+                deadline=target_deadline, _request_sent=lambda: check_channel(target_deadline))
+            check_channel(target_deadline)
             _installation_diagnostic_checkpoint("TARGET_EXCHANGE", "TARGET_VALIDATION")
             _installation_snapshot_target(raw)
+            _need(time.monotonic() < target_deadline, "installation target exchange deadline expired")
             _installation_diagnostic_checkpoint("HOST_PREFLIGHT", "SWITCHES")
             result = _complete_installation(retained, raw, input_fd=input_fd, output_fd=output_fd,
                 fetch=fetch, task_source_sha=source, task_application_progress=progress,
-                **({"manual": True} if manual else {}))
+                task_deadline=task_deadline, **({"manual": True} if manual else {}))
             _installation_diagnostic_checkpoint("COMPLETION", "FINAL_RECHECK")
             _need(type(result) is dict and result.get("outcome") == "INSTALLATION_COMPLETE"
                   and result.get("sourceSha") == source and result.get("retentionId") == retained
