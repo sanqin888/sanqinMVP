@@ -1,5 +1,9 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-18 UTC — Runtime R6-E5-F7 正式首装材料晋级前收口审查（本地待审）
+
+F6 [PR #3127](https://github.com/sanqin888/sanqinMVP/pull/3127) 最终 head `ffccd7aee24758064ecc39fbedc13c247f54b53a` / [CI #7979](https://github.com/sanqin888/sanqinMVP/actions/runs/50377340772) SUCCESS（4 成功、6 按范围跳过），squash dev `b9f6d2923e72ac97ea9b877c53785bdae507ee17`。实际日志 Release 默认 Python 与 CPython3.10.22 各1928 tests OK，Mac3.14.10 262、Runtime1086、C1 3.12.15 412 tests OK；非现场容量验收。 本节明确当前正常时间合同优先于下文历史300s描述：独立只读 Host Preflight 仍300s，正式初段600s、工具固定900s含27项及末尾复核、每项≤300s且不超过阶段/全任务余量；run 入口7200s总限额、manager≤30s、其他正常阶段300s、两次人工各≤1800s受总余量约束；systemd Start7200/StopPost900、Mac10000、人工窗口、所有身份/原件/复核/单次授权及独立 containment/StopPost 不变。同步调用迟到无法保证撤销，保留部分/未知原件，拒绝后续正常操作。F7 源码互核五独立 bootstrap、17 Runtime+canonical Manifest、9 helper、3 drop-in、32 kit 不变；逐 17×2 Git blob 仅两允许的旧 Runtime→dev 差异。新 main 独立全部 CI/双 seal、正式 archive/Kit/RID、独立 Host Preflight、另批保护快照/权限/停写准入、新单次 Attempt、冻结后 Challenge/独立见证/离机 ACK、真实完成证据/G5/独立恢复业务全部仍待证；不降低原门禁，不替代现场容量或恢复证明。F7_LOCAL_REVIEW / PROMOTION_AUTH_PENDING / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO；完整 Lab WAIVED 非 PASS，G5_FORMAL_E2E_NOT_RUN、D4 deferred、restoreProven=false。 [FI-MAC-1B9 §0T.8](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。仅文档更新，未推送。
+
 ## 2026-12-17 UTC — R6-H6-3 CLOSED / R6-H6-4 DEADLINE BLOCKED / R6-I 本地候选
 
 R6-H PR #3118 CI #7957 SUCCESS，正式 S 3f75fabc / CI #7962 / publish #21 双 seal、Mac/VM 材料 RID 81e29e8f… Retain 与六组24文件独立读回通过。独立预检第三轮最终复核在 MIGRATIONS 超时，前两轮完整 Snapshot 与内存 Recovery Capture 已通过；现场诊断346.85s / 1270 GET / 334.47s 网络。用户批准 R6-I：release_contract.py 同 owner 任务内精确 Git Blob 认证复用（2048对象/32MiB/单2MiB）、每次消费者身份与摘要校验仍执行，动态 Commit/Tree/CI/Seal/lineage/host/DB 原样新鲜复核。既有各阶段300s 与日常1800s 内 fetch 前后及 quota 约束、HTTP timeout 取剩余与15s较小值；不改变 systemd 或快照等待，不将正常预算传给事故清理。独立预检交互 stderr 有界固定进度、stdout/原件/权限/CLI/交付清单不变。离线容量及负例已编写未执行，完整预检/R6-E/G5 尚未验收，PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0S](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
