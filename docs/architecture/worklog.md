@@ -1,6 +1,10 @@
 # SanQ 项目持续工作日志
 
-## 2026-12-18 UTC — Runtime R6-E5-F4 最终全链路准入审计（本地待审）
+## 2026-12-18 UTC — Runtime R6-E5-F5 首装阶段容量审查（本地待审）
+
+F4 已完成 [PR #3125](https://github.com/sanqin888/sanqinMVP/pull/3125) / [CI #7975](https://github.com/sanqin888/sanqinMVP/actions/runs/50356309528) SUCCESS（1 scope 成功、9 纯文档按范围跳过），squash dev `88e64096a7b7d17098c1ba9a80990c5fcfa348bd`。 基于该 dev，F5 源码推导正式7轮初段、27工具项的92–94次本地完整上下文复核（含920–940次同代 manager 检查），300s 仅3.19–3.26s/次且不含额外写入。独立 manager +30s 并未统一限制在阶段 remaining，后续 reset 不构成硬墙钟证明。三个现有 complete manual fixture 容量模型定义（初段43s/轮、工具3.0/3.5s/次），未运行，非现场 benchmark。建议 F6 单独批准初段600s（只读预检仍300s）、工具900s/每项至多300s并贯穿阶段/总预算，保留全部复核及独立 containment/StopPost、Start7200、StopPost900、client10000、1800人工协议及单次授权。建议值非实测，未改变生产限额或合同。 分支 `audit/runtime-r6-f5-stage-budget`；变更仅 `ops/release/tests/test_installation_manual_task.py` 和四份相关文档；不运行本地 lint/build/test、无新远端/生产动作。NO MIGRATION REQUIRED / PRODUCTION_NO-GO。详见 [FI-MAC-1B9 §0T.6](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-18 UTC — Runtime R6-E5-F4 最终全链路准入审计（已合并 dev，历史记录）
 
 F3 已完成 [PR #3124](https://github.com/sanqin888/sanqinMVP/pull/3124) / [CI #7973](https://github.com/sanqin888/sanqinMVP/actions/runs/50346102166) 10/10 SUCCESS / [real-systemd lab](https://github.com/sanqin888/sanqinMVP/actions/runs/50346102376) job 155311001858 SUCCESS，dev `96e382f3ff9cf7559fb8c3ca4422a1e165b0ab94`；精确 Jammy 249.11-0ubuntu3.23/Python3.10.12 两合成服务真实 reset、同代静态投影、实际 deny gate 与 argv drift 负例 PASS。仅 scoped 原语，不证明生产唯一根因/全四单元/全首装/G5/恢复。 从最新 dev 创建 docs/runtime-r6-f4-final-admission-audit；对照 AGENTS/CI/架构/安装合同、Mac 单次 Attempt 到同代 VM run/StopPost、原七次 snapshot 四单元 gate、writer freeze/recovery、challenge/operator 独立见证/offhost ACK、27工具文件、永久 gates、原 ID 启动/策略、preclear receipt/clean audit 与 G5。明确初段共享300s 尚无满链真实余量；不延长预算，建议聚焦容量审查或独立风险接受。核 G5 prepare 保存与拉取/探针副作用及未 apply 的正确 status；后台处理/定时/供应商写入独立控制、实际窗时限语义、备份/主线/新材料/现场逐项独立批准。MCP 17:51:47Z 四容器原 App ff5be8d5… 健康（只读采样）。NO MIGRATION REQUIRED；仅五文档、无代码或依赖图/权限/合同改变，无本地 lint/build/test、未提交/推送、未生产写入；F4_SOURCE_CHAIN_AUDITED / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO，非全 Lab/完整安装/G5/restore PASS。详见 [FI-MAC-1B9 §0T.5](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 

@@ -1,5 +1,9 @@
 # Current 12-context dependency graph
 
+## 2026-12-18 UTC — Runtime R6-E5-F5 本地容量模型
+
+F4 已完成 [PR #3125](https://github.com/sanqin888/sanqinMVP/pull/3125) / [CI #7975](https://github.com/sanqin888/sanqinMVP/actions/runs/50356309528) SUCCESS（1 scope 成功、9 纯文档按范围跳过），squash dev `88e64096a7b7d17098c1ba9a80990c5fcfa348bd`。 F5 仅在同 Runtime/Ops owner 的既有 manual complete fixture 添加三项模型测试，不改变生产代码、依赖方向、跨 context 边、SCC、依赖包、schema、CLI、协议、持久原件、权限、deadline、CI workflow 或固定交付集合。源码容量与边界审查及需独立批准的候选修复详见 [FI-MAC-1B9 §0T.6](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。未运行 scanner/CI，PRODUCTION-NO-GO。
+
 ## 2026-12-18 UTC — Runtime R6-E5-F4 源码链与现场门禁审阅
 
 F3 已完成 [PR #3124](https://github.com/sanqin888/sanqinMVP/pull/3124) / [CI #7973](https://github.com/sanqin888/sanqinMVP/actions/runs/50346102166) 10/10 SUCCESS / [real-systemd lab](https://github.com/sanqin888/sanqinMVP/actions/runs/50346102376) job 155311001858 SUCCESS，dev `96e382f3ff9cf7559fb8c3ca4422a1e165b0ab94`；精确 Jammy 249.11-0ubuntu3.23/Python3.10.12 两合成服务真实 reset、同代静态投影、实际 deny gate 与 argv drift 负例 PASS。仅 scoped 原语，不证明生产唯一根因/全四单元/全首装/G5/恢复。 F4 仅中文文档审阅，安装器/旧业务/日常发布 owner 不变；7次 pre-freeze 完整复核、独立后置预算、真实 G5 及原应用自启动后台写入均沿既有边界，未引入新模块、跨上下文依赖、SCC、包/schema、持久字段、协议、CLI、sudoers、CI 或固定交付集合。不把风险处置/材料审阅提升为执行授权；下一轮现场门禁见 [FI-MAC-1B9 §0T.5](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。本批 scanner/CI 未运行、生产 NO-GO。
