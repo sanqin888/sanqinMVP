@@ -1,5 +1,9 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-18 UTC — Runtime R6-E5 事故技术退出 / R6-E5-F1 本地候选
+
+R6-I PR #3120 / dev 0092e247；正式 S d3acff23 / RID 0ce41055… 独立全预检 117s RC0；用户单次 E5 提交后临时 gates 已加载、持久 intent/marker 后 HOST_PREFLIGHT/SYSTEMD CONTRACT_REJECTED，StopPost ORIGINALS 缺原件阻断；Attempt 消耗、无 Writer Freeze/Challenge/工具写入。用户独立授权 I3 精确归档与三 gates/两 grants 撤回，旧 Runtime 17 个文件字节一致 + canonical Manifest 18/18、十新文件 absent、四容器不变；I5 恢复原 Nginx/Clover/APT、4公网探针200（首页308跟随及人工业务回执待补）。F1 同 owner 内存固定两服务原 ExecStart，仅 owned 后精确 cleared history 与静态 prefix 不变可投影至原 raw digest；其他变化仍拒绝，不改持久 schema/Recovery/权限/来源/交付集合或失败清理合同。离线回归与 handover 模型扩展，未执行 CI；真实 pre/post reload 尚待隔离验证，根因假设未最终确认。分支 fix/runtime-r6-f1-systemd-parity，本地待审、未推送、NO MIGRATION REQUIRED、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0T](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。F2 早期失败分类/原件清理审阅、F3 真实 systemd 验证待后续授权。
+
 ## 2026-12-17 UTC — Runtime R6-H6 现场与 R6-I 本地候选
 
 R6-H PR #3118 CI #7957 SUCCESS，main 3f75fabc CI #7962/publish #21 双 seal；Kit 1c95fa5e… RID 81e29e8f… Mac 5/5、VM 七材料、Retain 六组24文件通过。正式预检 MIGRATIONS BLOCKED，诊断346.85s/1270 GET（1158 Blob），334.47s网络；两完整 Snapshot/内存 Recovery Capture 已越过，第三轮第2次 inventory 读取前 deadline 耗尽。用户授权 R6-I：同 owner 精确 Blob 有界内存复用、共享阶段 deadline 约束 fetch/实际HTTP/arm quota，首装/正常/回滚/Recovery 全链复审，独立预检交互 stderr 固定进度，原动态证据/安全退出/时间限额/权限/原件/交付成员不变。新增离线容量204 SQL/205历史及 cache/transport/progress 回归，未执行；分支 fix/runtime-fi-r6i-source-observation-budget-20261217 本地待审、未推送，NO MIGRATION REQUIRED、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0S](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。

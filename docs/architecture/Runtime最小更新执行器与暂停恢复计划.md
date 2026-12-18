@@ -1,5 +1,11 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
+## 2026-12-18 UTC — R6-E5 生产事故技术退出 / R6-E5-F1（本地候选）
+
+R6-I PR #3120 / dev 0092e247；正式 main d3acff2389f0804d3c5effd40ea2dd6405011a64（CI run 50140103973 / publish run 50148834768），新 Kit 6672e2de… / RID 0ce41055… 与独立完整 Host Preflight 117s/RC0 已由操作者观察。正式单次 E5 失败于已持久化 intent/marker 及加载三临时 gates 后的 HOST_PREFLIGHT/SYSTEMD，StopPost ORIGINALS 同时失败（缺 writers/task-originals）；Attempt 已消耗，不重交。未进入 Writer Freeze/Challenge/工具写入/G5。I3 精确归档并撤回三 gates/两 grants/事务原件，旧 17 文件字节与 canonical Manifest 18/18、10 新文件 absent、原四容器未变；I5 08:12Z 恢复原 Nginx/Clover/APT，备份 timer 保持 active，公网 health/ready/menu/API 四项 200，首页 308 的跟随结果及人工业务回执待补，不以其宣称完整营业验收。Google Drive 现场额外读取校验经用户豁免，原保护快照 available（非冻结后快照，非恢复证明）。
+
+R6-E5-F1 在同一 installer owner 的内存比较中，固定两服务原始 ExecStart，且仅在本轮已加载 owned gate 的比较允许完整静态前缀不变、已知 Jammy 单条命令的执行历史精确清零形态；其余变化拒绝。原 raw digest、Recovery transcript/schema/replay、文件权限/状态、两锁/审批、deadline/来源及交付集合不改。已写离线回归（包括 handover），未运行 CI；真实 reload 前后原值复现仍待隔离环境，不宣称生产根因最终证明。R6-E5-F2 另审早期部分事务 containment，不新增恢复或重试权；F3 需真实非生产 systemd 249 复现和端到端验证方案。新正式 S/Kit/RID、独立预检和各现场单独授权继续必需，G5 未验、Lab 全首装既往 WAIVED 非 PASS、D4 deferred、restoreProven=false、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0T](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-17 UTC — R6-H6 现场截止时间阻断 / R6-I 本地候选
 
 R6-H 正式 S 3f75fabc/RID 81e29e8f… Mac、VM Retain 六组24文件通过；现场两完整 Snapshot 及 Recovery Capture 通过，第三轮 MIGRATIONS deadline 耗尽，346.85s/1270 GET；无事务/维护/Attempt。用户授权 R6-I 共享精确 Blob 内存复用、统一既有阶段预算、交互 stderr 进度及正常/回滚/Recovery 调用链复审，原安全门禁/历史原件/审批/时间限额不放宽。当前本地候选，CI 未运行；下一步仍为审阅→PR/CI/dev→用户 main/双 seal→新正式五源/Kit/RID→独立完整 Host Preflight。历史六组原件不覆盖、不复用旧 Attempt；R6-E 未授权、G5 未验、完整 Lab WAIVED 非 PASS、D4 deferred，C1/CPython/R2 暂停不取消，restoreProven=false、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0S](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。

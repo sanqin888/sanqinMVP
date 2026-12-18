@@ -68,6 +68,62 @@ class InstallationGateLoadTests(unittest.TestCase):
         installer._installation_records_match(
             self.intent_path().read_bytes(), self.marker.read_bytes(), facts["installationId"])
 
+    def test_owned_reload_clears_exec_history_without_changing_original_evidence(self):
+        commands = {
+            "docker.service": (
+                "{ path=/usr/bin/dockerd ; argv[]=/usr/bin/dockerd -H fd:// "
+                "--containerd=/run/containerd/containerd.sock ; ignore_errors=no"),
+            "sanq-backup.service": (
+                "{ path=/home/ubuntu/backup-db.sh ; argv[]=/home/ubuntu/backup-db.sh ; ignore_errors=no"),
+        }
+        # Representative pre-reload metadata; the fully cleared suffix below
+        # matches the post-reload production observation. No live PID1 access.
+        self.manager.rows["docker.service"]["ExecStart"] = commands["docker.service"] + (
+            " ; start_time=[Sat 2026-12-12 04:01:20 UTC] ; stop_time=[n/a] ; "
+            "pid=754 ; code=(null) ; status=0/0 }")
+        self.manager.rows["sanq-backup.service"]["ExecStart"] = commands["sanq-backup.service"] + (
+            " ; start_time=[Thu 2026-12-17 08:30:16 UTC] ; stop_time=[Thu 2026-12-17 08:36:52 UTC] ; "
+            "pid=1148349 ; code=exited ; status=0 }")
+        self.manager.rows["docker.socket"]["SubState"] = "running"
+        original = copy.deepcopy(self.manager.rows)
+        reload_manager = self.reload_manager
+
+        def reset_history(**kwargs):
+            reload_manager(**kwargs)
+            for unit, command in commands.items():
+                self.manager.rows[unit]["ExecStart"] = command + (
+                    " ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }")
+
+        with patch.object(self, "reload_manager", side_effect=reset_history):
+            result = self.observe()
+
+        self.assertTrue(result["installationIntent"]["startupFenceConfirmed"])
+        self.assertFalse(result["installationIntent"]["writersFrozen"])
+        self.assertFalse(result["canExecute"])
+        self.assertEqual(len(self.reloads), 1)
+        for unit in commands:
+            self.assertNotEqual(self.manager.rows[unit]["ExecStart"], original[unit]["ExecStart"])
+            self.assertEqual(result["systemd"]["units"][unit]["effectivePropertiesSha256"],
+                             installer._hash(installer._json(original[unit])))
+
+    def test_unowned_exec_start_command_change_with_cleared_history_is_rejected(self):
+        self.manager.rows["docker.service"]["ExecStart"] = (
+            "{ path=/usr/bin/dockerd ; argv[]=/usr/bin/dockerd -H fd:// ; ignore_errors=no ; "
+            "start_time=[Sat 2026-12-12 04:01:20 UTC] ; stop_time=[n/a] ; "
+            "pid=754 ; code=(null) ; status=0/0 }")
+        reload_manager = self.reload_manager
+
+        def changed(**kwargs):
+            reload_manager(**kwargs)
+            self.manager.rows["docker.service"]["ExecStart"] = (
+                "{ path=/usr/bin/dockerd ; argv[]=/usr/bin/dockerd -H unix:///unreviewed.sock ; ignore_errors=no ; "
+                "start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }")
+
+        with patch.object(self, "reload_manager", side_effect=changed), self.assertRaises(ReleaseContractError):
+            self.observe()
+        self.assertTrue(self.marker.exists())
+        self.assertEqual(len(self.reloads), 1)
+
     def test_original_locks_span_create_and_reload_and_default_intent_mode_never_loads(self):
         write = installer._write_temporary_gate_files
         def checked():
