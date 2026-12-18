@@ -47,6 +47,21 @@ class DiagnosticTransportTests(unittest.TestCase):
         self.assertNotIn(b"fixture-secret", payload)
         self.assertEqual((stdout.getvalue(), stderr.getvalue()), ("", ""))
 
+    def test_partial_original_observation_uses_only_fixed_bounded_blocked_labels(self):
+        token = installer._installation_diagnostic_begin("cleanup", manager.SHA, manager.RETENTION, True)
+        try:
+            for check in ("INTENT_MARKER_ONLY", "WRITERS_WITHOUT_HANDOFF"):
+                installer._installation_diagnostic_checkpoint("STOP_POST", check)
+                installer._installation_diagnostic_blocked(ReleaseContractError("private originals"))
+                payload = self.send.call_args.args[0]
+                self.assertIn(("role=manual-cleanup stage=STOP_POST check=" + check
+                               + " event=BLOCKED reason=CONTRACT_REJECTED").encode("ascii"), payload)
+                self.assertLessEqual(len(payload), 512)
+                self.assertNotIn(b"private originals", payload)
+            self.assertEqual(self.send.call_count, 3)
+        finally:
+            installer._INSTALL_DIAGNOSTIC.reset(token)
+
     def test_nonroot_wrong_origin_invalid_identity_and_unknown_check_do_not_emit(self):
         self.uid.return_value = 1000
         installer._installation_diagnostic_checkpoint("TASK_ENTRY", "BOOTSTRAP")

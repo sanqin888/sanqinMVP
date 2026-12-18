@@ -1,10 +1,12 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
-## 2026-12-18 UTC — R6-E5 生产事故技术退出 / R6-E5-F1（本地候选）
+## 2026-12-18 UTC — R6-E5 生产事故技术退出 / R6-E5-F1 已合并 / F2 本地候选
 
 R6-I PR #3120 / dev 0092e247；正式 main d3acff2389f0804d3c5effd40ea2dd6405011a64（CI run 50140103973 / publish run 50148834768），新 Kit 6672e2de… / RID 0ce41055… 与独立完整 Host Preflight 117s/RC0 已由操作者观察。正式单次 E5 失败于已持久化 intent/marker 及加载三临时 gates 后的 HOST_PREFLIGHT/SYSTEMD，StopPost ORIGINALS 同时失败（缺 writers/task-originals）；Attempt 已消耗，不重交。未进入 Writer Freeze/Challenge/工具写入/G5。I3 精确归档并撤回三 gates/两 grants/事务原件，旧 17 文件字节与 canonical Manifest 18/18、10 新文件 absent、原四容器未变；I5 08:12Z 恢复原 Nginx/Clover/APT，备份 timer 保持 active，公网 health/ready/menu/API 四项 200，首页 308 的跟随结果及人工业务回执待补，不以其宣称完整营业验收。Google Drive 现场额外读取校验经用户豁免，原保护快照 available（非冻结后快照，非恢复证明）。
 
-R6-E5-F1 在同一 installer owner 的内存比较中，固定两服务原始 ExecStart，且仅在本轮已加载 owned gate 的比较允许完整静态前缀不变、已知 Jammy 单条命令的执行历史精确清零形态；其余变化拒绝。原 raw digest、Recovery transcript/schema/replay、文件权限/状态、两锁/审批、deadline/来源及交付集合不改。已写离线回归（包括 handover），未运行 CI；真实 reload 前后原值复现仍待隔离环境，不宣称生产根因最终证明。R6-E5-F2 另审早期部分事务 containment，不新增恢复或重试权；F3 需真实非生产 systemd 249 复现和端到端验证方案。新正式 S/Kit/RID、独立预检和各现场单独授权继续必需，G5 未验、Lab 全首装既往 WAIVED 非 PASS、D4 deferred、restoreProven=false、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0T](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+R6-E5-F1 在同一 installer owner 的内存比较中，固定两服务原始 ExecStart，且仅在本轮已加载 owned gate 的比较允许完整静态前缀不变、已知 Jammy 单条命令的执行历史精确清零形态；其余变化拒绝。原 raw digest、Recovery transcript/schema/replay、文件权限/状态、两锁/审批、deadline/来源及交付集合不改。PR #3122 head 59894207 / CI #7969 SUCCESS（Mac 3.14.10、Release 默认及 3.10、Runtime 与 C1 3.12.15），合并 dev f324a05b。真实 reload 前后原值复现仍待隔离环境，不宣称生产根因最终证明。
+
+R6-E5-F2 基于 dev f324a05b 在同一 StopPost owner 中，对明确失败、唯一准确库存及现有原件/来源/manager/双锁复核后的 intent+marker only 或 writers without handoff 增加固定 BLOCKED journal 分类；仍强制 RC1、无 originals context yield、不自动处理 gates、marker、writer、恢复或重提。它仅是准确库存观察，不能证明从未冻结或同代次；未知/缺失/漂移/clean exit 缺原件保持拒绝。已编写 8 项离线回归，CI 未运行，分支 fix/runtime-r6-f2-early-stop-observation 待审。I3 式精确归档撤回与 I5 恢复原生产隔离仍须分别经现场证据与独立授权；完整原件 containment 不变。无 schema/权限/CLI/协议/交付集合或依赖变化，NO MIGRATION REQUIRED。F3 需真实非生产 systemd 249 复现和端到端验证方案。新正式 S/Kit/RID、独立预检和各现场单独授权继续必需，G5 未验、Lab 全首装既往 WAIVED 非 PASS、D4 deferred、restoreProven=false、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0T](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 
 ## 2026-12-17 UTC — R6-H6 现场截止时间阻断 / R6-I 本地候选
 

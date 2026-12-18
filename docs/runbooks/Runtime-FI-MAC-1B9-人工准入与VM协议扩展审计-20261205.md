@@ -1,8 +1,8 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态（2026-12-18 UTC）：R6_I_HOST_PREFLIGHT_OBSERVED / R6_E5_FAILED / R6_E5_TECHNICAL_SAFE_EXIT_RESTORED / R6_E5_F1_LOCAL_REVIEW / PRODUCTION_NO-GO。** 0T 为最新现场及本地候选；0N 的独立授权、冻结后快照、G5、恢复门禁保持。全部历史原件保留，不重交。
+> **当前状态（2026-12-18 UTC）：R6_I_HOST_PREFLIGHT_OBSERVED / R6_E5_FAILED / R6_E5_TECHNICAL_SAFE_EXIT_RESTORED / R6_E5_F1_MERGED_DEV_CI_VERIFIED / R6_E5_F2_LOCAL_REVIEW / PRODUCTION_NO-GO。** 0T 为最新现场及本地候选；0N 的独立授权、冻结后快照、G5、恢复门禁保持。全部历史原件保留，不重交。
 
-## 0T. 2026-12-18 UTC — R6-E5 现场阻断、安全退出及 F1 owned-reload 比较修复候选
+## 0T. 2026-12-18 UTC — R6-E5 现场阻断、安全退出、F1 修复合并与 F2 部分原件诊断候选
 
 ### 0T.1 已发生事实（操作者回执）
 
@@ -10,12 +10,19 @@
 - 05:12:15Z 单次正式 E5 授权窗开始；Mac attempt durable SHA dfc6bcc5e9b83db801929f137bb891cf4d93d0781efa618395f3acda54660aef，offhost empty。Manager invocation 5c5ad69d439b4186b25c241fdc332c83；05:14:41Z INSTALLATION_INTENT，05:15:13Z TEMPORARY_GATES，05:15:36Z HOST_PREFLIGHT/SYSTEMD CONTRACT_REJECTED；05:15:59Z STOP_POST/ORIGINALS CONTRACT_REJECTED；failed unit MainPID/ControlPID=0，Mac evidence RC1。唯一 IID 30d6a225772042b66c8e5146514265f63a961c567f2ac34cf1ff2345f7c7fff8 仅 intent.json、active.json 绑定匹配，三临时 gates 已加载、文件摘要准确；writers/task-originals、冻结后 Challenge/Offhost、恢复归档与工具写入未观察到。四原容器 ID/StartedAt/always 保持，原 17 Runtime 字节与 canonical Manifest 18/18、十新文件 absent，双锁 idle。
 - 经独立授权 I3 安全退出：双锁中保留完整事故证据至 /root/sanq-r6e-window-20261218/r6-e5-safe-exit；精确两 grants、三 gates 撤回；daemon-reload、归档原 intent/marker/namespace、不重提、不重启容器、不整机恢复。I4 原 Nginx 两文件与备份匹配、3/3 readiness、备份 timer active。I5 经独立授权于 08:12:40Z 还原原 Nginx 整体 digest 2fbddabd…、原 Clover 容器及 APT timers，apt-daily-upgrade catch-up activating；四业务容器 generation 不变，3/3 local 和公网 health/ready/menu/API 4/4 HTTP200，首页原始308（跟随目标与人工业务验收仍待回执）。MCP 只读观察四原容器健康。事故技术退出成功不等于新 Runtime 安装、G5 或 restoreProven；原 Attempt、旧 failed unit、原件及保护快照保留。
 
-### 0T.2 F1 — 同 installer owner、内部原子比较候选
+### 0T.2 F1 — 同 installer owner、内部原子比较（已合并 dev）
 
 - 现场 05:24Z 两服务的已加载 ExecStart 显示精确的 start_time=[n/a]、stop_time=[n/a]、pid=0、code=(null)、status=0/0，门禁 bytes/路径正确、NeedDaemonReload=no。旧 _temporary_gate_systemd_parity 仅消除 owned DropInPaths/ExecStartPre 及 handover 既有 reload 差异，仍将包含执行历史的原始字段整体 hash 对比。daemon-reload 清除历史导致误拒是强假设；本次未取得 reload 前原始 ExecStart 全值，未证明具体实际拒绝子条件，不宣称已复现真实 PID1。
 - 仅首装 owned gate 流程在首次严格 baseline 捕获 docker.service / sanq-backup.service 的原始 ExecStart，生命周期仅当前内存；首次临时闸门加载后、writer freeze 复核及永久 handover 共用一个比较规则。原值完全相同直接匹配；若变化，仅允许可严格解析的单条 Jammy ExecCommand、静态 path/argv/ignore_errors 前缀逐字节相等且完整历史变成现场观察的精确清零形态；所有其他新历史、命令变化、未知/多记录拒绝。对比投影回原值并核原 baseline 哈希，未删除动态信息、未降低未加载 gate 时的严格原始比较。原始 Recovery capture/host raw commands/digests/离线 replay 与 v1 合同、其他 loaded/disk/ownership/双锁/来源/预算/冻结原件/权限/进程及完成条件保持，不增加请求或交付件。
-- 离线 regression 新增单元级 exact/cleared、未知/多记录、path/argv/ignore_errors/PID/status/时间等反例，owned gate load 的两服务 reset 与原 raw digest 保持、实际 argv 改变阻断；扩展 Jammy sparse/running socket 的完整模型至 freeze/permanent handover。分支 fix/runtime-r6-f1-systemd-parity，基于 dev@0092e247；MCP-workspace 无测试执行权限，未运行 CI、未推远端，无生产写入。具备权限的非生产 Jammy 249 环境应观察同一代服务 reload 前/后完整属性、证明命令静态不变及 reset 形态、负例阻断，并在新正式首装前审阅真实链路；不在生产发起诊断 reload。
-- F2 尚未实施：当前 StopPost 要求 intent/writers/task-originals 同时存在；早期 intent+marker+临时 gate 部分状态仍 fail-closed，不能无原件自动恢复、清 marker、停止 writer 或签发重提许可。须独立审阅分类/证据与清理授权，保持手工安全退出及明确边界。F3 真实同版 systemd 回归待另批。新正式 main/双 seal/五源/Kit/RID 与独立完整 preflight、维护窗/快照/用户单次授权及 G5 继续必需；不复用历史 Attempt、不重新执行生产安装。C1/CPython/R2 暂停不取消；D4 deferred、FULL_LAB_INSTALL_PRECONDITION_WAIVED 非 PASS、restoreProven=false、PRODUCTION_NO-GO。
+- 离线 regression 新增单元级 exact/cleared、未知/多记录、path/argv/ignore_errors/PID/status/时间等反例，owned gate load 的两服务 reset 与原 raw digest 保持、实际 argv 改变阻断；扩展 Jammy sparse/running socket 的完整模型至 freeze/permanent handover。分支 fix/runtime-r6-f1-systemd-parity，基于 dev@0092e247；[PR #3122](https://github.com/sanqin888/sanqinMVP/pull/3122) head `59894207e04cc863f8d5a7e02785e33ffc39e4ff` 经 [CI #7969](https://github.com/sanqin888/sanqinMVP/actions/runs/50291911183) SUCCESS（4 成功、6 按范围跳过；Mac 3.14.10、默认 Release、3.10 Release、Runtime、C1 3.12.15 离线均成功），已 squash 合并 dev `f324a05b31cecf88b48d838a249018a0344ef2ea`；无本地测试、主线晋级或生产写入。具备权限的非生产 Jammy 249 环境应观察同一代服务 reload 前/后完整属性、证明命令静态不变及 reset 形态、负例阻断，并在新正式首装前审阅真实链路；不在生产发起诊断 reload。
+
+### 0T.3 F2 — 部分事务原件的失败诊断（本地候选）
+
+- 审阅原 StopPost 路径：完整 intent/writers/task-originals 及同一 InvocationID 双摘要仍是原 ID 失败 containment 的必要条件；正常 clean audit 仍须七项完整清单和 marker 缺失。临时 gates 加载后、writer 持久化前的失败可能留下 intent/marker；writer 已写但 handoff 失败也可能留下部分库存。仅 intent/marker 没有 InvocationID，缺失原件本身不能证明尚未冻结、从未写工具、gate 是否完整加载或无外部修改。不能自动补写 handoff、重新发现容器、解除 gate/marker、归档或恢复营业。
+- 在已验证失败退出的原 cleanup 路径、原两锁与五源码 FD 中，仅对唯一准确 IID、严格私有 canonical intent＋绑定 active.json、固定 source/RID/旧 Runtime source 相符的两种**精确库存**增加诊断：`STOP_POST/INTENT_MARKER_ONLY`（run 内仅 intent.json，maintenance 仅绑定 marker），`STOP_POST/WRITERS_WITHOUT_HANDOFF`（run 内仅 intent.json 与通过 intent digest 校验的 writers.json）。沿原 300s check 重核 manager/status/来源、retained materials、原路径/锁/文件身份与内容及完整库存；仅复核通过后选择固定 check 标签，主动抛出 contract rejection，不 yield 可执行 originals 上下文。不存在、错配、未知辅助记录、clean exit 缺原件、漂移仍阻断；已有关联完整路径及原错误结果不变。
+- 两标签只经既有非阻塞 bounded journal 的 BLOCKED/CONTRACT_REJECTED 记录；不证明停写、同代次事务归属、清理完成或无变更，不增加 stdout/evidence JSON、持久字段、CLI、sudoers、回退或执行许可。真实 journal 不可用仍保持 RC1。操作者按同一 source/RID/InvocationID 只读状态与原件检查；独立核 manager PID 与两锁、完整 gate bytes/权限/loaded properties、intent/marker/handoff 与全部事务清单、旧 Runtime 18/18、新文件 10/10 absent、四业务容器原 ID/StartedAt/restart policy/health、应用/DB 边界及 offhost/快照是否已到达；原件或代次不明时保留事故。不根据这两种标签直接调用清理或恢复脚本；只有经独立审阅证明具体现场状态、取得限定授权后，才可按 I3 式精确撤回与归档；解除维护隔离另需授权（I5），不自动执行。
+- 新增 8 个离线测试定义：实际模型 gate reload 后属性漂移、manual StopPost 非零无 writer/重载；两种部分库存、错误 marker/三身份、错误 writer digest/异常附加记录、clean exit 部分库存、管理器代次漂移、同 bytes 文件替换与 bounded journal 固定标签。不变更依赖、Runtime 17+Manifest/九 helper/三永久模板/五 bootstrap/Kit 成员、权限、合同或业务 schema。分支 `fix/runtime-r6-f2-early-stop-observation` 基于 dev@f324a05b；MCP-workspace 未执行 lint/build/test，等待审阅/CI，未推送。此批为同 owner 内部诊断改动，不批准自动安全退出；若要改变失败恢复/清理授权策略须另行说明影响、替代方案并获明确授权。
+- F3 真实同版 systemd 249 回归及首装完整链路验证方案待下一批；F1 模型 CI 成功非真实 reload 根因证明。新正式 main/双 seal/五源/Kit/RID 与独立完整 preflight、维护窗/快照/用户单次授权及 G5 继续必需；不复用历史 Attempt、不重新执行生产安装。C1/CPython/R2 暂停不取消；D4 deferred、FULL_LAB_INSTALL_PRECONDITION_WAIVED 非 PASS、restoreProven=false、PRODUCTION_NO-GO。
 
 ## 0S. 2026-12-17 UTC — R6-H6 现场证据 / R6-I 来源观察性能与预算
 
