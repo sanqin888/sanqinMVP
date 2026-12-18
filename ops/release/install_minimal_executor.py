@@ -930,6 +930,7 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
     storage_original = None
     tool_progress = None
     gate_handover = None
+    gate_exec_originals = {}
     application_progress = _task_application_progress if _task_application_progress is not None else {}
     @_installation_diagnostic_nested()
     def snapshot(*, temporary_files=None):
@@ -943,10 +944,16 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                   if include_docker else None)
         _installation_diagnostic_checkpoint("HOST_PREFLIGHT", "SYSTEMD")
         systemd_run = lambda args: _systemd_command(args, deadline=deadline)
-        systemd = ((_temporary_gate_systemd_parity(before[3], systemd_run, temporary_files)
-                    if temporary_files is not None else
-                    _systemd_snapshot(runtime[0]["ops/backup/sanq-backup.service"][0], systemd_run))
-                   if include_systemd else None)
+        systemd = None
+        if include_systemd:
+            if temporary_files is not None:
+                systemd = _temporary_gate_systemd_parity(before[3], systemd_run, temporary_files,
+                    _original_exec_starts=gate_exec_originals)
+            elif _load_deny_gates and not gate_exec_originals:
+                systemd = _systemd_snapshot(runtime[0]["ops/backup/sanq-backup.service"][0], systemd_run,
+                    _gate_originals=gate_exec_originals)
+            else:
+                systemd = _systemd_snapshot(runtime[0]["ops/backup/sanq-backup.service"][0], systemd_run)
         _installation_diagnostic_checkpoint("HOST_PREFLIGHT", "FILESYSTEM")
         filesystem = _host_filesystem_snapshot(deadline=deadline) if include_filesystem else None
         _installation_diagnostic_checkpoint("HOST_PREFLIGHT", "PREREQUISITES")
@@ -1153,11 +1160,12 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                               == _json(before[10]), "bound target storage changed during writer freeze")
                     if gate_handover is None:
                         _temporary_gate_systemd_parity(before[3],
-                            lambda args: _systemd_command(args, deadline=deadline), loaded["files"])
+                            lambda args: _systemd_command(args, deadline=deadline), loaded["files"],
+                            _original_exec_starts=gate_exec_originals)
                     else:
                         _temporary_gate_systemd_parity(before[3],
                             lambda args: _systemd_command(args, deadline=deadline), loaded["files"],
-                            _handover=gate_handover)
+                            _original_exec_starts=gate_exec_originals, _handover=gate_handover)
                     database = _docker_json(_installation_history_args(before[2]["containers"]["db"]["containerId"]),
                                              lambda args: _runtime_command(args, deadline=deadline))
                     _need(type(database) is dict and set(database) == {*before[5]["databaseIdentity"], "history"}
@@ -2032,10 +2040,16 @@ def _systemd_loaded_units(run, *, normalize=None):
     return units
 
 
-def _systemd_snapshot(backup_source, run):
+def _systemd_snapshot(backup_source, run, *, _gate_originals=None):
     disk = _systemd_disk_snapshot(backup_source)
     units = _systemd_loaded_units(run)
     _need(_systemd_disk_snapshot(backup_source) == disk, "systemd files changed around loaded-unit observation")
+    if _gate_originals is not None:
+        # Invocation-local originals for the later owned reload comparison only.
+        # The public snapshot and recovery host digest still bind the original raw fields.
+        _need(type(_gate_originals) is dict and not _gate_originals, "gate originals already observed")
+        _gate_originals.update({unit: units[unit]["ExecStart"]
+                                for unit in ("docker.service", "sanq-backup.service")})
     files, directories, root = disk
     return {"units": {unit: {**{key: fields[key] for key in SYSTEMD_KEYS},
                              "effectivePropertiesSha256": _hash(_json(fields))}
@@ -3510,8 +3524,36 @@ def _verify_temporary_gates(run):
 
 
 
-def _temporary_gate_systemd_parity(baseline, run, files, *, _handover=None):
-    """Compare original manager/disk facts, allowing only this write's deny gates."""
+# systemctl show (Jammy 249) appends volatile ExecCommand execution history.
+# Accept only its exact cleared form after our own reload, and only when the
+# complete static command prefix and the single-record original are unchanged.
+_SYSTEMD_EXEC_TIMESTAMP = r"(?:n/a|[A-Z][a-z]{2} [0-9]{4}-[0-9]{2}-[0-9]{2} [0-9]{2}:[0-9]{2}:[0-9]{2} [A-Za-z0-9_+:/-]{1,32})"
+_SYSTEMD_EXEC_HISTORY = re.compile(
+    r"(?P<command>\{ path=[^{}\r\n]+ ; argv\[\]=[^{}\r\n]+ ; ignore_errors=(?:yes|no))"
+    r" ; start_time=\[" + _SYSTEMD_EXEC_TIMESTAMP + r"\] ; stop_time=\[" + _SYSTEMD_EXEC_TIMESTAMP
+    + r"\] ; pid=[0-9]+ ; code=(?:\(null\)|exited|killed|dumped) ; status=-?[0-9]+(?:/[A-Za-z0-9_+-]+)? \}")
+_SYSTEMD_EXEC_HISTORY_CLEARED = " ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }"
+
+
+def _systemd_exec_start_after_owned_reload(original, current):
+    """Project only the known reset to its hash-bound original; reject other history drift."""
+    if current == original:
+        return original
+    _need(original.count("path=") == original.count("argv[]=") == 1
+          and original.count("ignore_errors=") == original.count("start_time=") == 1,
+          "ExecStart changed beyond the owned manager reload")
+    match = _SYSTEMD_EXEC_HISTORY.fullmatch(original)
+    _need(match is not None and current == match["command"] + _SYSTEMD_EXEC_HISTORY_CLEARED,
+          "ExecStart changed beyond the owned manager reload")
+    return original
+
+
+def _temporary_gate_systemd_parity(baseline, run, files, *, _original_exec_starts, _handover=None):
+    """Compare original manager/disk facts, allowing only this write's deny gates and known reload reset."""
+    _need(type(_original_exec_starts) is dict
+          and set(_original_exec_starts) == {"docker.service", "sanq-backup.service"}
+          and all(type(value) is str and value for value in _original_exec_starts.values()),
+          "original gate ExecStart observations unavailable")
     if _handover is None:
         _need(_verify_temporary_gates(run)["files"] == files, "temporary loaded gates changed")
     else:
@@ -3533,6 +3575,8 @@ def _temporary_gate_systemd_parity(baseline, run, files, *, _handover=None):
         if unit in ("docker.service", "sanq-backup.service"):
             _need(_installation_loaded_gate_command(fields["ExecStartPre"], _handover), "loaded denial changed")
             fields["ExecStartPre"] = ""
+            fields["ExecStart"] = _systemd_exec_start_after_owned_reload(
+                _original_exec_starts[unit], fields["ExecStart"])
         return fields
     units = _systemd_loaded_units(run, normalize=normalized)
     projection = {unit: {**{key: fields[key] for key in SYSTEMD_KEYS},
