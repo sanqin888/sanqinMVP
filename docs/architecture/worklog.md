@@ -1,12 +1,16 @@
 # SanQ 项目持续工作日志
 
-## 2026-12-18 UTC — Runtime R6-E5-F2 部分原件失败诊断（本地候选）
+## 2026-12-18 UTC — Runtime R6-E5-F3 精确版本真实 PID1 scoped 实验（本地候选）
 
-基于 dev f324a05b；同 installer owner/原两锁/五源码/manager 及原件复核，精确 intent+marker only 或 writers without handoff 增加固定 STOP_POST BLOCKED 诊断；仍 RC1，不 yield 原件权限上下文、不推断写入/冻结/同代次、不改任何清理/恢复/重提权限。全原件及 clean audit 合同不变。八项离线回归定义（含实际 gate 模型后失败、manual StopPost、漂移与 bounded journal），未运行 CI；无依赖、schema、CLI、sudoers、协议、交付集合或依赖图变化。分支 fix/runtime-r6-f2-early-stop-observation 本地待审、未推送，NO MIGRATION REQUIRED、PRODUCTION-NO-GO。I3/I5 仍独立授权；F3 真实 Jammy/systemd 249 及完整链路验收方案待后续。详见 [FI-MAC-1B9 §0T.3](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+F3 本地分支 `test/runtime-r6-f3-systemd249-lab` 仅新增 GitHub-hosted Jammy 22.04 的独立 scoped 实验、四项离线 guard 回归与文档。真实 PID1、精确 systemd 包/manager 249.11-0ubuntu3.23 与系统 Python 3.10.12 是运行前提；仅三个合成 unit 与其固定 drop-in（/run），复用 F1 比较、typed-empty 证明与既有 service gate 原字节；核前后同代、两服务实际历史 reset、完整服务字段投影、真实启动拒绝及静态 argv drift 拒绝。独立 PR workflow 不改标准 CI、生产代码、交付成员或主机状态。当前未运行真实实验及 CI；版本/实际行为不符 fail closed，不能把本实验、离线 F1/F2 CI 或既往完整 Lab 豁免当成全首装/G5/恢复证明。 分支基线 dev 36aec92b；不安装/降级 systemd，不使用 AWS、生产 VM、正式首装/恢复凭据，不调整普通 CI 检查；NO MIGRATION REQUIRED、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0T.4](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-18 UTC — Runtime R6-E5-F2 部分原件失败诊断（已合并 dev）
+
+基于 dev f324a05b；同 installer owner/原两锁/五源码/manager 及原件复核，精确 intent+marker only 或 writers without handoff 增加固定 STOP_POST BLOCKED 诊断；仍 RC1，不 yield 原件权限上下文、不推断写入/冻结/同代次、不改任何清理/恢复/重提权限。全原件及 clean audit 合同不变。八项离线回归定义（含实际 gate 模型后失败、manual StopPost、漂移与 bounded journal），[PR #3123](https://github.com/sanqin888/sanqinMVP/pull/3123) head `5fc9bc795a8fbebed28db7303b5b0c7fe81a907a` / [CI #7971](https://github.com/sanqin888/sanqinMVP/actions/runs/50305310824) SUCCESS（4 成功、6 按范围跳过），squash dev `36aec92bc0786f9a51c1166292c06e34c44ba552`；无依赖、schema、CLI、sudoers、协议、交付集合或依赖图变化。分支 fix/runtime-r6-f2-early-stop-observation 已完成远端交付，NO MIGRATION REQUIRED、PRODUCTION-NO-GO。I3/I5 仍独立授权；F3 真实 Jammy/systemd 249 scoped 实验候选见上。详见 [FI-MAC-1B9 §0T.3](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 
 ## 2026-12-18 UTC — Runtime R6-E5 事故技术退出 / R6-E5-F1 已合并 dev
 
-R6-I PR #3120 / dev 0092e247；正式 S d3acff23 / RID 0ce41055… 独立全预检 117s RC0；用户单次 E5 提交后临时 gates 已加载、持久 intent/marker 后 HOST_PREFLIGHT/SYSTEMD CONTRACT_REJECTED，StopPost ORIGINALS 缺原件阻断；Attempt 消耗、无 Writer Freeze/Challenge/工具写入。用户独立授权 I3 精确归档与三 gates/两 grants 撤回，旧 Runtime 17 个文件字节一致 + canonical Manifest 18/18、十新文件 absent、四容器不变；I5 恢复原 Nginx/Clover/APT、4公网探针200（首页308跟随及人工业务回执待补）。F1 同 owner 内存固定两服务原 ExecStart，仅 owned 后精确 cleared history 与静态 prefix 不变可投影至原 raw digest；其他变化仍拒绝，不改持久 schema/Recovery/权限/来源/交付集合或失败清理合同。离线回归与 handover 模型扩展，PR #3122 head 59894207，CI #7969 SUCCESS（4 成功、6 按范围跳过），已合并 dev f324a05b31cecf88b48d838a249018a0344ef2ea；真实 pre/post reload 尚待隔离验证，根因假设未最终确认。分支 fix/runtime-r6-f1-systemd-parity 已完成远端交付、NO MIGRATION REQUIRED、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0T](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。F2 本地候选见上，F3 真实 systemd 验证待后续。
+R6-I PR #3120 / dev 0092e247；正式 S d3acff23 / RID 0ce41055… 独立全预检 117s RC0；用户单次 E5 提交后临时 gates 已加载、持久 intent/marker 后 HOST_PREFLIGHT/SYSTEMD CONTRACT_REJECTED，StopPost ORIGINALS 缺原件阻断；Attempt 消耗、无 Writer Freeze/Challenge/工具写入。用户独立授权 I3 精确归档与三 gates/两 grants 撤回，旧 Runtime 17 个文件字节一致 + canonical Manifest 18/18、十新文件 absent、四容器不变；I5 恢复原 Nginx/Clover/APT、4公网探针200（首页308跟随及人工业务回执待补）。F1 同 owner 内存固定两服务原 ExecStart，仅 owned 后精确 cleared history 与静态 prefix 不变可投影至原 raw digest；其他变化仍拒绝，不改持久 schema/Recovery/权限/来源/交付集合或失败清理合同。离线回归与 handover 模型扩展，PR #3122 head 59894207，CI #7969 SUCCESS（4 成功、6 按范围跳过），已合并 dev f324a05b31cecf88b48d838a249018a0344ef2ea；真实 pre/post reload 尚待隔离验证，根因假设未最终确认。分支 fix/runtime-r6-f1-systemd-parity 已完成远端交付、NO MIGRATION REQUIRED、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0T](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。F2 已合并 dev，F3 真实 systemd 实验候选见上。
 
 ## 2026-12-17 UTC — Runtime R6-H6 现场与 R6-I 本地候选
 
