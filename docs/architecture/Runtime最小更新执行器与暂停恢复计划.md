@@ -1,6 +1,10 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
-## 2026-12-18 UTC — R6-E5-F4 最终全链路准入审计（本地文档待审）
+## 2026-12-18 UTC — R6-E5-F5 首装全阶段容量与 deadline 审查（本地模型待审）
+
+F4 已完成 [PR #3125](https://github.com/sanqin888/sanqinMVP/pull/3125) / [CI #7975](https://github.com/sanqin888/sanqinMVP/actions/runs/50356309528) SUCCESS（1 scope 成功、9 纯文档按范围跳过），squash dev `88e64096a7b7d17098c1ba9a80990c5fcfa348bd`。 基于该 dev，F5 源码推导正式7轮初段、27工具项的92–94次本地完整上下文复核（含920–940次同代 manager 检查），300s 仅3.19–3.26s/次且不含额外写入。独立 manager +30s 并未统一限制在阶段 remaining，后续 reset 不构成硬墙钟证明。三个现有 complete manual fixture 容量模型定义（初段43s/轮、工具3.0/3.5s/次），未运行，非现场 benchmark。建议 F6 单独批准初段600s（只读预检仍300s）、工具900s/每项至多300s并贯穿阶段/总预算，保留全部复核及独立 containment/StopPost、Start7200、StopPost900、client10000、1800人工协议及单次授权。建议值非实测，未改变生产限额或合同。 FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO；完整 Lab WAIVED 非 PASS、G5/D4/restore 未验证，既往外围业务和新材料准入保持。详见 [FI-MAC-1B9 §0T.6](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-18 UTC — R6-E5-F4 最终全链路准入审计（已合并 dev，历史审计）
 
 F3 已完成 [PR #3124](https://github.com/sanqin888/sanqinMVP/pull/3124) / [CI #7973](https://github.com/sanqin888/sanqinMVP/actions/runs/50346102166) 10/10 SUCCESS / [real-systemd lab](https://github.com/sanqin888/sanqinMVP/actions/runs/50346102376) job 155311001858 SUCCESS，dev `96e382f3ff9cf7559fb8c3ca4422a1e165b0ab94`；精确 Jammy 249.11-0ubuntu3.23/Python3.10.12 两合成服务真实 reset、同代静态投影、实际 deny gate 与 argv drift 负例 PASS。仅 scoped 原语，不证明生产唯一根因/全四单元/全首装/G5/恢复。 F4 基于此 dev 复核全部实际调用链、旧生产基线与后续阶段，未改代码、未执行本地测试或生产安装。明确 7轮完整 snapshot 与 writer freeze/Recovery retention 共用初始300s（历史独立117s/3轮不是全阶段证明），晋级前建议聚焦计时/容量审查或明确接受可用性风险，不擅改 deadline；G5 真实 plan 会拉取候选 digest、运行隔离探针和持久 plan，需独立授权，未 apply 的 RELEASE_INCOMPLETE 可是正确观察。实际后台 worker/订单/对账写入不由 Nginx 503 停止；新窗口必须独立证实外围控制与排空/受控写入保持至 G5，核备份时效/新保护快照/定时冲突、新正式双 seal/五源码/Kit/RID、全预检和独立一次提交/冻结后见证。1h 人工声明不等于技术硬截止，不自动恢复营业。仅源链审阅完成，现场准入未通过（PRODUCTION-NO-GO）。既往完整 Lab WAIVED 非 PASS、G5 未验、D4 deferred、restoreProven=false、C1/CPython/R2 暂停不取消。详见 [FI-MAC-1B9 §0T.5](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 

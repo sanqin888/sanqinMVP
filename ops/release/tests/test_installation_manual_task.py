@@ -1,5 +1,6 @@
 """D2 manual VM operation identity and owned-flow model; no actual systemd or AWS."""
 import contextlib
+import copy
 import datetime as dt
 import io
 import json
@@ -244,6 +245,150 @@ class ManualOwnedFlowTests(unittest.TestCase):
         self.assertEqual(self.actions, [])
         self.assertEqual(self.cleanup()["outcome"], "CLEAN_INSTALLATION_TASK_EXIT_OBSERVED")
         self.assertEqual(self.actions, [])
+
+    def _model_tool_phase_budget(self, seconds_per_context, *, should_complete):
+        # Only synthetic monotonic cost. The owner uses the normal manual
+        # continuation, real disposable original/tool files, and modeled host
+        # responses. An independent 300s window starts inside these directories.
+        # No production host, real sleeps, or external operations are involved.
+        clock = [1000.0]
+        active = [False]
+        entered = []
+        contexts = []
+        managers = []
+        operations = []
+        finished = []
+        deadlines = []
+        migrations = []
+        directories = vm._installation_tool_directories
+        filesystem = vm._host_filesystem_snapshot
+        write_member = vm._write_installation_tool_member
+        migration_snapshot = vm._installation_migration_snapshot
+
+        @contextlib.contextmanager
+        def tool_directories(expected):
+            with directories(expected) as handles:
+                if entered:
+                    # Progress checks re-open these same pinned directories.
+                    # Do not let them create/reset a synthetic stage clock.
+                    yield handles
+                    return
+                entered.append(True)
+                start_managers = self.flow.manager_calls
+                active[0] = True
+                try:
+                    with mock.patch.object(vm.time, "monotonic", side_effect=lambda: clock[0]):
+                        yield handles
+                finally:
+                    active[0] = False
+                    managers.append(self.flow.manager_calls - start_managers)
+
+        def local_context(*, deadline):
+            result = filesystem(deadline=deadline)
+            if active[0]:
+                contexts.append(deadline)
+                # Charge the entire modeled local recheck once, not each of
+                # its nested calls again. All other modeled costs are zero.
+                clock[0] += seconds_per_context
+            return result
+
+        def member(parent, path, before, after, **kwargs):
+            self.assertTrue(active[0])
+            operations.append((path, before != after))
+            deadlines.append(kwargs["deadline"])
+            result = write_member(parent, path, before, after, **kwargs)
+            finished.append(path)
+            return result
+
+        def migration(*args, **kwargs):
+            result = migration_snapshot(*args, **kwargs)
+            migrations.append(True)
+            return result
+
+        db = copy.deepcopy(self.flow.application.docker.containers[
+            self.flow.application.docker.ids[3]])
+        with (mock.patch.object(vm, "_installation_tool_directories", side_effect=tool_directories),
+              mock.patch.object(vm, "_host_filesystem_snapshot", side_effect=local_context),
+              mock.patch.object(vm, "_write_installation_tool_member", side_effect=member),
+              mock.patch.object(vm, "_installation_migration_snapshot", side_effect=migration),
+              mock.patch.object(vm.subprocess, "Popen", side_effect=AssertionError("unmodeled process"))):
+            if should_complete:
+                result = self.observe()
+                self.assertTrue(result["installationComplete"])
+                self.assertFalse(self.flow.gate.marker.exists())
+            else:
+                with self.assertRaisesRegex(ReleaseContractError, "FENCE_UNCONFIRMED"):
+                    self.observe()
+                self.assertTrue(self.flow.gate.marker.exists())
+                self.assertEqual(self.flow.application.starts, [])
+                self.flow.complete.assert_contained()
+                self.assertFalse(self.flow.complete.receipt)
+        self.assertEqual(entered, [True])
+        self.assertEqual(migrations, [True] * 7)
+        self.assertEqual(set(deadlines), {1300.0})
+        self.assertEqual(set(contexts), {1300.0})
+        self.assertEqual(db, self.flow.application.docker.containers[
+            self.flow.application.docker.ids[3]])
+        return contexts, managers, operations, finished, clock[0] - 1000.0
+
+    def test_stage_budget_counts_complete_manual_tool_write_contexts(self):
+        contexts, managers, operations, finished, elapsed = self._model_tool_phase_budget(
+            3.0, should_complete=True)
+        self.assertEqual([path for path, _ in operations], list(vm.INSTALL_TOOL_PATHS))
+        self.assertEqual(finished, list(vm.INSTALL_TOOL_PATHS))
+        self.assertEqual(len(operations), 27)
+        changed = sum(changed for _, changed in operations)
+        self.assertGreaterEqual(changed, 10)
+        self.assertLessEqual(changed, 12)
+        # Initial check, two checks within each unchanged member / three
+        # within each changed member, and one outer check after each member.
+        self.assertEqual(len(contexts), 1 + 3 * len(operations) + changed)
+        # Each write-context contains five owned checks, each brackets
+        # its observations with two task-generation checks.
+        self.assertEqual(managers, [10 * len(contexts)])
+        self.assertEqual(elapsed, 3.0 * len(contexts))
+        self.assertLess(elapsed, 300.0)
+
+    def test_stage_budget_slow_tool_context_blocks_without_start_or_completion(self):
+        contexts, managers, operations, finished, elapsed = self._model_tool_phase_budget(
+            3.5, should_complete=False)
+        self.assertGreater(len(finished), 0)
+        self.assertLess(len(finished), len(vm.INSTALL_TOOL_PATHS))
+        self.assertGreaterEqual(len(operations), len(finished))
+        self.assertGreater(len(contexts), 80)
+        self.assertGreaterEqual(elapsed, 300.0)
+        self.assertEqual(self.flow.gate.marker.is_file(), True)
+        self.assertEqual(self.flow.application.starts, [])
+
+    def test_initial_budget_covers_seventh_snapshot_without_refresh_before_freeze(self):
+        # A deliberately slow synthetic 43s per full observation exhausts
+        # the original 300s during the seventh observation. This is not an
+        # estimate of production latency and does not alter actual budgets.
+        clock = [1000.0]
+        snapshots = []
+        migration = vm._installation_migration_snapshot
+        docker = self.flow.application.docker
+        before = copy.deepcopy(docker.containers)
+
+        def charged(*args, **kwargs):
+            result = migration(*args, **kwargs)
+            snapshots.append(True)
+            clock[0] += 43.0
+            return result
+
+        with (mock.patch.object(vm.time, "monotonic", side_effect=lambda: clock[0]),
+              mock.patch.object(vm, "_installation_migration_snapshot", side_effect=charged),
+              mock.patch.object(vm.subprocess, "Popen", side_effect=AssertionError("unmodeled process")),
+              mock.patch.object(vm, "_write_installation_tool_member", side_effect=AssertionError("tool write"))):
+            with self.assertRaises(ReleaseContractError):
+                self.observe()
+        self.assertEqual(snapshots, [True] * 7)
+        self.assertEqual(clock[0] - 1000.0, 301.0)
+        self.assertTrue(self.flow.gate.marker.exists())
+        self.assertTrue(self.flow.gate.intent_path().with_name("writers.json").is_file())
+        self.assertFalse(self.flow.association().exists())
+        self.assertEqual(self.flow.application.phase.actions, [])
+        self.assertEqual(docker.containers, before)
 
     def test_manual_owner_refuses_legacy_reply_before_tool_write(self):
         with mock.patch.object(vm, "_write_installation_tool_member", side_effect=AssertionError("tool write")) as write:

@@ -1,6 +1,6 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态（2026-12-18 UTC）：R6_E5_FAILED / R6_E5_TECHNICAL_SAFE_EXIT_RESTORED / F1_F2_MERGED_DEV_CI_VERIFIED / F3_SCOPED_REAL_LAB_PASS_MERGED_DEV / F4_SOURCE_CHAIN_AUDITED_FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO。** 0T.5 为当前审计及下一轮现场门禁；0N 完整 Lab 前置豁免与独立授权、冻结后快照、G5、恢复门禁保持。历史 Attempt/事故原件不覆盖、不重新提交。
+> **当前状态（2026-12-18 UTC）：R6_E5_FAILED / R6_E5_TECHNICAL_SAFE_EXIT_RESTORED / F1_F2_MERGED_DEV_CI_VERIFIED / F3_SCOPED_REAL_LAB_PASS_MERGED_DEV / F4_MERGED_DEV / F5_SOURCE_CAPACITY_AUDITED_MODEL_REGRESSION_LOCAL_REVIEW / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO。** 0T.5 为现场门禁，0T.6 为最新容量审查及待授权的时间合同建议；0N 完整 Lab 前置豁免与独立授权、冻结后快照、G5、恢复门禁保持。历史 Attempt/事故原件不覆盖、不重新提交。
 
 ## 0T. 2026-12-18 UTC — R6-E5 现场阻断、安全退出、F1/F2/F3 已合并与 F4 全链路审计
 
@@ -60,6 +60,47 @@
 **新的正式窗口顺序（当前仅审阅）。** (a) 完成上述预算风险处置/明确接受及旧窗口首页308跟随、人工作业回执；用户审阅本支文档、PR/dev CI，用户才决定晋级新 main，独立核精确正式 CI 和 publish 双 seal，核 F1/F2/F3 来源与 Runtime 差异；(b) 新五源/Kit/RID/Attempt（未消耗）/offhost 空且私有、独立原件与新 VM retain；经限定落盘授权，不覆盖历史 S/RID/事故；新鲜全 root 只读 Host Preflight 达到最终观察并记录时间/配额；(c) 在非营业窗口独立核保护快照、backup、救援、旧容器/App/Runtime、namespace、两锁、精确 unit 无本轮活动，F3 真实版本匹配；审定外围/后台/定时控制后执行经授权的隔离及 exact grant，重验 Origin+public 32/32/日志、loopback readiness、Mac/VM final admission；(d) 另获用户单次新身份 submit 与本轮 Root challenge snapshot 权限，只提交一次；真实 live 协议只按本轮 Challenge 创建快照/独立 sanq-operator 见证/ACK；(e) 若 success，按同代证据与27项、guards、原应用及 DB 检查，撤销仅本轮临时 grant，保持业务隔离，经另批批准 G5 真实 plan/status/show/logs；(f) 独立批准解除已审隔离、恢复 timers/provider、公开和业务实测。若任一阶段 FAILED/BLOCKED/UNKNOWN，保留原时间/身份/原件，先核 PID、双锁、marker、完整库存、工具字节和容器状态；F2 标签不是清理权限，末期 marker 缺失也非成功；不同失败阶段不得直接复用 I3（写入后风险不同），不得重交、强杀、自动恢复整机或提前营业。 
 
 **结论：F4_SOURCE_CHAIN_AUDITED / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO。** 暂未发现必须立即改动的确定性源码新缺陷；关键是实际初段/后段预算余量、G5 副作用和外围业务控制的明确现场证据。完整 Lab 前置仍 WAIVED（非 PASS），不重新强制完整 Lab；G5、D4、restoreProven 仍未验，C1/CPython/R2 暂停。没有执行新主线晋级、生产写入、快照、安装或 G5；本批只更新审计文档、等待用户本地审阅和远端授权。
+
+
+### 0T.6 F5 — 首装全阶段时间预算与容量审查（本地测试候选）
+
+**基线。** F4 [PR #3125](https://github.com/sanqin888/sanqinMVP/pull/3125) head `77b1c709f001873098a3c0366b4b8ae574b47643`，[CI #7975](https://github.com/sanqin888/sanqinMVP/actions/runs/50356309528) SUCCESS（scope 1 成功、9 按纯文档范围跳过），squash dev `88e64096a7b7d17098c1ba9a80990c5fcfa348bd`。新支 audit/runtime-r6-f5-stage-budget 基于该 dev，复阅 AGENTS/标准 CI release offline 双解释器、F4 与现 owner/测试。未改变生产代码、时间限额、来源、权限或任何复核合同；新增三项现有完整 manual owned fixture 的容量/边界模型定义，未运行。以下为源码推导和明确假设，非现场性能证明。
+
+#### F5.1 初始 300 秒预算和后置阶段
+
+- `install_minimal_executor.py` 875–1495：独立预检3次完整 snapshot，正式7次（2初始、2 intent、2 临时 gate、1 writer 保存后；对应 1000/1003/1104 两次/1114/1124/1137）。每次迁移 inventory 2次 fresh；实际14轮读取，Blob cache 只复用认证不可变内容。初始相同 deadline 还涵盖 recovery capture、所有 gate/writer/manager/source check、6个 writer 动作、14次 freeze observe（首尾2+6×2）、2次 freeze full context，及 recovery retention 前后2次 frozen_recheck、archive/receipt 写入与 package scope 审阅。直到首次 review_snapshot.fresh_context 才 reset。
+- 历史实测独立3轮117s含网络及缓存；旧 E5 在约3分钟进入临时门禁错误，尚未第7轮及冻结（非准确逐阶段耗时）。若7轮平均43s，仅此项301s；若平均39s，7轮273s，但 117/3 不是正式实际测得单轮，冷 cache、动态来源、主机、恢复、少量代次成本非线性。未发现真实全初段余量证据，不能以3轮通过代替7轮。
+- Challenge reply / index ACK 各 VM 1800s 协议等待（保持人工窗口及客户端独立约束）；review_snapshot 在 completion 外共有13次 fresh_context 各300s，其中有明确阶段 reset 的完整 frozen/source/recovery 背景复核；另有初始、工具、gate handover/API、application、policy、completion 各300s。独立局部上限简单相加甚至超过 systemd Start7200s（不是可分配的总时长），Mac/VM 观测与人为窗口也不同。不得将每段上限视为总预算承诺；任何新时间合同必须在固定全任务 Start7200/StopPost900/client10000、协议及用户窗口约束下设计，保留事故处置和 StopPost 独立空间。
+- 永久 gate handover/API：两变更、一不变，不计 API 的 `write_context` 次数为 1 + 2×4 + 1×3 + 1 reload 后 = 13，随后独立 fresh_context 再进入 gate API 2次 context；后续原三 writer start、health 等待与6 readiness 至少23次 write_context（1+3×2+1+2+6×2+1），restore policy 与6 readiness 20次（1+3×2+6×2+1）；实际健康轮询增加次数，恢复后的应用 binding 复核更重。completion 独立300s包住5次 fresh_context（准备前/后2+marker clear 前/期间/后3），另含 receipt、marker unlink/fsync 及所有 ownership。每段都是局部预算，不保证现役机实际余量。
+- **时间门禁的边界不一致（源码确认，不宣称已现场发生）。** 3104–3365 的 task_check 每次以独立 now+30s 查 manager，check_owned 前后各调用一次；它不是当前阶段 remaining 的 min-bound。6200后工具 primitive 多数明确核 per-op deadline，但 3190 后 marker、1114 后 gate 等持久动作之前存在局部独立 manager 检查，未在每个不可逆动作前统一直接核当前阶段 deadline；工具末尾 outer write_context/进度校验后 fresh_context 也可直接 reset，而最后一次 ownership 检查可能使旧阶段超过预算。当前是 bounded observations + finite systemd/SSH 总时限，不是每个阶段 hard wall；不是权限漂移或证据校验已被绕过。新预算设计应明确 old deadline 到期后不允许启动**正常** mutation/新阶段，规定用户等待后的有意恢复复核；Containment 和 StopPost 用独立预算、不依赖过期正常预算或在线成功条件。
+
+#### F5.2 最大容量热点：TOOL_WRITE
+
+源 L1345–1376、6292–6339、6374–6485：九 helper create、17 Runtime 文件中至多两个 replace、Manifest replace；共27项，正常实际改变10–12项，15–17个 unchanged verify。全阶段开始1次 context，每项 unchanged 内2次+外1次，changed 内3次+外1次。因此完整成功路径 `1 + 3×27 + changed = 92–94` 次 write_context，非仅27次写入。共享一个300s，平均每次只有 3.26–3.19s 的全部开销额度（尚未扣除写/fsync 等）。
+
+| 成本来源（仅 TOOL_WRITE 完整成功路径） | 每上下文 | 总量（92–94） |
+| --- | ---: | ---: |
+| check_owned（含原件/私有事务校验） | 5 | 460–470 |
+| task_check / manager context（check_owned 前后） | 10 | 920–940 |
+| 原4容器/engine/volume/inventory Docker CLI | 7 | 644–658 |
+| storage 原件（lsblk×2、DB storage SQL×2）+ history SQL | 5 | 460–470 |
+| 临时 gate 的3单元+4单元 manager show（属性完整最低） | 7 | 644–658 |
+| 本地 backup 最新原件 hash+gzip 全读 | 1 | 92–94 |
+| Runtime 工具全集及 pending、原配置、原 Recovery/retention 原件重读核 | ≥1 | ≥92–94 |
+
+完整属性模型每次至少29个外部命令（10任务 manager show + 7 host show + 12 Docker/storage/history），至少2668–2726个；若沿历史 Jammy 249 task 5项省略（由 typed-empty GetUnit+5 get-property+同 show readback 证明，8命令/完整 task context），以及 host 两服务各两空 Hook 省略（owned ExecStartPre 非空），则模型为80个 task、23个 host、12个 Docker/storage/history，共115个/上下文、10580–10810个外部命令。live 当前属性形态可能不同；无需实际省略仍有最低成本。R5-C1 true empty-role ENTER→材料阻断约52ms 含 manager，不是独立真实 per-context benchmark；只作数量级参考：920–940次乘52ms约48–49s，尚未计 host/Docker/SQL、源 FD、Recovery/retention 等。2026-12-17 DB 备份4,433,328字节仅一遍 logical compressed hash；重复92–94遍合计约408–417MB，再读 gzip 解压及相关文件；缓存不能省略当前完整字节核。不能把历史网络比例外推成这些本地工作可忽略。
+
+- 只计统一 context cost 的假设：3.0s/次 → 276–282s（余18–24s，未计其他），3.5s/次 → 322–329s（必超300）。这不是实际生产延时；揭示设计对微小延迟敏感，尤其在写了部分新工具、历史 I3 撤回不再适用的高风险阶段。
+- 新增现有 `test_installation_manual_task.py::ManualOwnedFlowTests` 三个模型：真实完整7轮中每轮模拟43s，预期第7轮超300且有 intent/marker/writers 但 handoff/stop/工具未达；完整手动 owner 的 tool stage 严格记录27项、变化数、92–94次、10×context 代次检查、同一个 deadline，模拟3.0s/上下文完成，3.5s 超时保留真实临时目录原件/marker、无新启动或 completion，DB 原态。仅工具阶段 synthetic monotonic；其他工作成本为0且全外部命令模型；非 wallclock benchmark/真实 root/Docker/AWS，模型结果待 CI。拒绝/原件保留/assert 不取消 gate、复核或重交。标准 CI Release default 和3.10 discover 现有纳管，无新 workflow 或交付件。
+
+#### F5.3 处置建议（需用户独立授权，不在本批改 deadline）
+
+**推荐先 F6 实施有界预算一致性修复，而非照旧再消耗一次生产 Attempt。** 两备选：
+
+- A（推荐）：正式安装初段改为独立全链600s（独立只读预检仍300s），工具阶段改为独立900s（初始建议值，不是实测证明）；保留正式每项核验、不缓存动态状态、不缩小原件读取范围。工具每项仍由原最多300s leaf deadline 限制且不得超过固定 tool stage 剩余；所有 nested source/host/manager/check_owned 应显式 floor/min 到当前 normal stage 与全任务剩余，不能让新 per-file/per-check reset 变成无限延时。完成某阶段需在其 deadline 内完成最终复核；在下一有效阶段创建新 budget，不用新时间接受迟到结果。对协议合法等待、普通阶段、首次/末次 manager 和独立 containment/StopPost 分开处理；不自动追加 API 重试、放宽 quota/时间/冻结条件或改 Start7200/Stop900/client10000/1800 或1h 人工见证合同。必要的固定 checkpoint 可附单调 elapsed/阶段余量与进度计数的受限诊断（不输出原件或新许可），模型覆盖近边界、部分 tool 写/未知、manager 超界与晚失败；保留既有 F1/F2/所有负例。若全任务实际余量不足，不开始后续正常阶段；冻结后超时 HOLD 并按原事故规则，不自动重提或整机恢复。
+- B：不改预算，接受 300s 下部分工具写入后失败/后续人工事故处置风险。只读原 VM 定时采样可帮助估计 host/systemd/Docker/DB/gzip，但不运行真实 task、签入/冻结/写工具，不能证明含920–940次真实 manager 及 Recovery 读回的阶段余量，因此不推荐作为单独通过依据。延长预算也不等于获得实际性能证明；需要新正式材料/独立观察及现场证据。两方案均不重新建设完整 Lab（既往前置 WAIVED 非 PASS）。
+
+**F5 状态：SOURCE_CAPACITY_AUDITED / MODEL_REGRESSION_LOCAL_REVIEW / PRODUCTION_NO-GO。** 现有合同尚未改动，风险不是已发生的 tool 超时；三模型未运行、无新远端提交/生产动作。待用户审阅/授权 F5 远端 CI；是否改变原时间合同须明确批准，F6 不自动开始。所有 F4 现场业务隔离、精确材料/保护快照/单次授权、G5、D4 deferred/restoreProven=false 不变。
 
 ## 0S. 2026-12-17 UTC — R6-H6 现场证据 / R6-I 来源观察性能与预算
 
