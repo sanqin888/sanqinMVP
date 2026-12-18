@@ -1,6 +1,6 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态（2026-12-18 UTC）：R6_E5_FAILED / R6_E5_TECHNICAL_SAFE_EXIT_RESTORED / F1_F2_MERGED_DEV_CI_VERIFIED / F3_SCOPED_REAL_LAB_PASS_MERGED_DEV / F4_MERGED_DEV / F5_SOURCE_CAPACITY_AUDITED_MODEL_REGRESSION_LOCAL_REVIEW / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO。** 0T.5 为现场门禁，0T.6 为最新容量审查及待授权的时间合同建议；0N 完整 Lab 前置豁免与独立授权、冻结后快照、G5、恢复门禁保持。历史 Attempt/事故原件不覆盖、不重新提交。
+> **当前状态（2026-12-18 UTC）：R6_E5_FAILED / R6_E5_TECHNICAL_SAFE_EXIT_RESTORED / F1_F2_MERGED_DEV_CI_VERIFIED / F3_SCOPED_REAL_LAB_PASS_MERGED_DEV / F4_F5_MERGED_DEV / F6_STAGE_DEADLINE_FIX_LOCAL_REVIEW / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO。** 0T.5 为现场门禁，0T.6 为历史容量审查，0T.7 为已批准的正常时间合同本地修复；0N 完整 Lab 前置豁免与独立授权、冻结后快照、G5、恢复门禁保持。历史 Attempt/事故原件不覆盖、不重新提交。
 
 ## 0T. 2026-12-18 UTC — R6-E5 现场阻断、安全退出、F1/F2/F3 已合并与 F4 全链路审计
 
@@ -101,6 +101,15 @@
 - B：不改预算，接受 300s 下部分工具写入后失败/后续人工事故处置风险。只读原 VM 定时采样可帮助估计 host/systemd/Docker/DB/gzip，但不运行真实 task、签入/冻结/写工具，不能证明含920–940次真实 manager 及 Recovery 读回的阶段余量，因此不推荐作为单独通过依据。延长预算也不等于获得实际性能证明；需要新正式材料/独立观察及现场证据。两方案均不重新建设完整 Lab（既往前置 WAIVED 非 PASS）。
 
 **F5 状态：SOURCE_CAPACITY_AUDITED / MODEL_REGRESSION_LOCAL_REVIEW / PRODUCTION_NO-GO。** 现有合同尚未改动，风险不是已发生的 tool 超时；三模型未运行、无新远端提交/生产动作。待用户审阅/授权 F5 远端 CI；是否改变原时间合同须明确批准，F6 不自动开始。所有 F4 现场业务隔离、精确材料/保护快照/单次授权、G5、D4 deferred/restoreProven=false 不变。
+
+### 0T.7 F6 — 正常阶段/单项/总任务有界预算一致性（本地候选）
+
+- F5 [PR #3126](https://github.com/sanqin888/sanqinMVP/pull/3126) head `735f8a42d183570d4e4022a7e8de0b47f885d41c` / [CI #7977](https://github.com/sanqin888/sanqinMVP/actions/runs/50362504365) SUCCESS（4 成功、6 按范围跳过；Mac 3.14.10、Release 默认及 3.10、Runtime、C1 离线均成功），squash dev `2936eaa1085cbd6465fcbe25b341adf2daf2ce58`。 上节为历史 F5 模型；基于合并后的 dev 建立 `fix/runtime-r6-f6-stage-deadlines`，用户明确授权方案 A。用户批准 F6 方案 A：正式初段600s、独立只读预检300s不变；工具阶段固定900s（含目录、初末及外层复核），每项最多300s且不超过阶段余量。正常任务入口共享7200s上限，manager 子预算最多30s，源读取/主机命令/正常持久化边界与阶段统一，阶段切换拒绝迟到结果；两次人工等待各1800s上限并受总余量约束，完成阶段及最终身份检查不接受逾期成功。原 systemd Start7200/StopPost900、Mac client10000、人工批准窗口、全部复核、独立 containment/StopPost 与一次性授权不变。正常阶段受限 journal `SANQ_INSTALL_BUDGET` 固定标签/elapsedMs/remainingMs，工具9/18/27进度，仅诊断。已开始的同步文件系统调用可能延迟完成；不当作撤销，保留部分/未知原件并拒绝下一正常操作，不自动重试。
+- 初段600s自完整 owned observer 入口起算，保持七次完整上下文及原审批、intent、三临时 gates、writer/handoff、freeze/recovery 校验。7200s自 Python run adapter 入口计时（不是测量 PID1 activation timestamp），含初末 manager、target frame 及所有阶段；PID1 既有硬上限继续独立生效。30s target frame 回调与返回验证也共享其窗口。未增加源请求或 API 重试，不缓存任何动态状态。
+- 原前置完整工具计划与复核各按既有正常阶段执行；正式工具阶段自打开工具目录前开始固定900s，27项每项上限300s并含该项内/外复核，最后一项完成后最终清单及退出阶段前的复核不得借下一阶段预算补时；后续 handover、gate API、应用启动、policy 恢复沿既有300s阶段，最终 completion 的多次复核与持久化及 marker 清除共享同一300s，不因重新检查而延长。两次人工协议等待最多1800s且不超过总余量，迟到回复不授予后续预算；合法 UTC 见证/窗口/快照身份条件保持。
+- 正常 owned scope 的 ContextVar 仅持有当前 deadline 读取函数，不构成 permit，无新全局授权；持久原件 create/write、gate、发布/marker 删除前检查有效时间，离开 scope 时清除。已经发起的同步文件系统 syscall 或 fsync 不保证可抢占；其未知效果保留，下一操作 fail closed。失败 containment 与 StopPost 必须保持独立既有预算及证据、双锁/同代、非零/保持冻结规则；不用逾期正常预算阻止其安全动作，不自动补写/回退/恢复。
+- 回归定义：初段7轮43s可完成、7轮86s超600拒绝；初段 manager 迟到前不得产生 intent；工具8s/完整模型上下文通过、10s超900；单成员301s即使有阶段余额也拒绝；27项完成后的清单迟到不能 handover；人工回复逾期及总剩余截断；completion 超期不得继续写记录或清除 marker；run 整体逾期不返回成功；固定诊断消息/未知输入/传输不可用反例。完整模型保持原92–94上下文与同代复核计数断言；所有模拟值不是生产 benchmark。独立只读预检恰至300s仍拒绝且无事务写入。涉及 `install_minimal_executor.py`、`test_installation_manual_task.py`、`test_installation_task_entry.py`、`test_installation_diagnostics.py`、`test_installation_storage_recovery_binding.py` 与四份文档，既有 CI 纳管。
+- 本地分支 `fix/runtime-r6-f6-stage-deadlines`；容量模型非实测，新增近边界、单项与总预算、晚复核、completion、独立清理与定长诊断的离线回归，未运行本地 lint/build/test 或 CI。无新依赖、跨上下文边、SCC、业务 schema、CLI、持久原件字段、权限、协议、CI workflow 或交付成员；NO MIGRATION REQUIRED。F6_LOCAL_REVIEW / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO；完整 Lab WAIVED 非 PASS，G5/D4/restore 未验证，历史 Attempt 不复用。 CI 全绿与合并后再开展 F7 正式材料晋级前审查；新 main/双 seal/五源/Kit/RID、独立完整 Host Preflight、业务后台/外围隔离、保护快照、精确 grants 和新 Attempt 单次授权、Challenge/ACK、G5 与解除隔离的独立准入保持。禁止自动重新提交或恢复整机。
 
 ## 0S. 2026-12-17 UTC — R6-H6 现场证据 / R6-I 来源观察性能与预算
 
