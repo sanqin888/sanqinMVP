@@ -1,8 +1,12 @@
 # SanQ 项目持续工作日志
 
-## 2026-12-18 UTC — Runtime R6-E5 事故技术退出 / R6-E5-F1 本地候选
+## 2026-12-18 UTC — Runtime R6-E5-F2 部分原件失败诊断（本地候选）
 
-R6-I PR #3120 / dev 0092e247；正式 S d3acff23 / RID 0ce41055… 独立全预检 117s RC0；用户单次 E5 提交后临时 gates 已加载、持久 intent/marker 后 HOST_PREFLIGHT/SYSTEMD CONTRACT_REJECTED，StopPost ORIGINALS 缺原件阻断；Attempt 消耗、无 Writer Freeze/Challenge/工具写入。用户独立授权 I3 精确归档与三 gates/两 grants 撤回，旧 Runtime 17 个文件字节一致 + canonical Manifest 18/18、十新文件 absent、四容器不变；I5 恢复原 Nginx/Clover/APT、4公网探针200（首页308跟随及人工业务回执待补）。F1 同 owner 内存固定两服务原 ExecStart，仅 owned 后精确 cleared history 与静态 prefix 不变可投影至原 raw digest；其他变化仍拒绝，不改持久 schema/Recovery/权限/来源/交付集合或失败清理合同。离线回归与 handover 模型扩展，未执行 CI；真实 pre/post reload 尚待隔离验证，根因假设未最终确认。分支 fix/runtime-r6-f1-systemd-parity，本地待审、未推送、NO MIGRATION REQUIRED、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0T](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。F2 早期失败分类/原件清理审阅、F3 真实 systemd 验证待后续授权。
+基于 dev f324a05b；同 installer owner/原两锁/五源码/manager 及原件复核，精确 intent+marker only 或 writers without handoff 增加固定 STOP_POST BLOCKED 诊断；仍 RC1，不 yield 原件权限上下文、不推断写入/冻结/同代次、不改任何清理/恢复/重提权限。全原件及 clean audit 合同不变。八项离线回归定义（含实际 gate 模型后失败、manual StopPost、漂移与 bounded journal），未运行 CI；无依赖、schema、CLI、sudoers、协议、交付集合或依赖图变化。分支 fix/runtime-r6-f2-early-stop-observation 本地待审、未推送，NO MIGRATION REQUIRED、PRODUCTION-NO-GO。I3/I5 仍独立授权；F3 真实 Jammy/systemd 249 及完整链路验收方案待后续。详见 [FI-MAC-1B9 §0T.3](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-18 UTC — Runtime R6-E5 事故技术退出 / R6-E5-F1 已合并 dev
+
+R6-I PR #3120 / dev 0092e247；正式 S d3acff23 / RID 0ce41055… 独立全预检 117s RC0；用户单次 E5 提交后临时 gates 已加载、持久 intent/marker 后 HOST_PREFLIGHT/SYSTEMD CONTRACT_REJECTED，StopPost ORIGINALS 缺原件阻断；Attempt 消耗、无 Writer Freeze/Challenge/工具写入。用户独立授权 I3 精确归档与三 gates/两 grants 撤回，旧 Runtime 17 个文件字节一致 + canonical Manifest 18/18、十新文件 absent、四容器不变；I5 恢复原 Nginx/Clover/APT、4公网探针200（首页308跟随及人工业务回执待补）。F1 同 owner 内存固定两服务原 ExecStart，仅 owned 后精确 cleared history 与静态 prefix 不变可投影至原 raw digest；其他变化仍拒绝，不改持久 schema/Recovery/权限/来源/交付集合或失败清理合同。离线回归与 handover 模型扩展，PR #3122 head 59894207，CI #7969 SUCCESS（4 成功、6 按范围跳过），已合并 dev f324a05b31cecf88b48d838a249018a0344ef2ea；真实 pre/post reload 尚待隔离验证，根因假设未最终确认。分支 fix/runtime-r6-f1-systemd-parity 已完成远端交付、NO MIGRATION REQUIRED、PRODUCTION-NO-GO。详见 [FI-MAC-1B9 §0T](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。F2 本地候选见上，F3 真实 systemd 验证待后续。
 
 ## 2026-12-17 UTC — Runtime R6-H6 现场与 R6-I 本地候选
 

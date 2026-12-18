@@ -115,7 +115,8 @@ _INSTALL_DIAGNOSTIC_CHECKS = {
     "APPLICATION_RESTART": ("START_AND_READINESS",),
     "POLICY_RESTORE": ("RESTORE_AND_READINESS",),
     "COMPLETION": ("PREPARED_RECORD", "MARKER_CLEAR", "FINAL_RECHECK"),
-    "STOP_POST": ("CLASSIFY", "ORIGINALS", "ORIGINALS_ABSENT", "CLEAN_AUDIT", "FAILURE_CONTAINMENT", "RETURN_RECHECK"),
+    "STOP_POST": ("CLASSIFY", "ORIGINALS", "ORIGINALS_ABSENT", "INTENT_MARKER_ONLY",
+                  "WRITERS_WITHOUT_HANDOFF", "CLEAN_AUDIT", "FAILURE_CONTAINMENT", "RETURN_RECHECK"),
 }
 _INSTALL_DIAGNOSTIC = contextvars.ContextVar("install_diagnostic", default=None)
 
@@ -7680,7 +7681,17 @@ def _installation_cleanup_originals(retention_id, source_sha, *, fetch=release.g
                             permitted = mandatory | {"recovery", SNAPSHOT_REVIEW_FILE,
                                                      SNAPSHOT_OFFHOST_FILE, INSTALL_COMPLETION_FILE}
                             inventory = names(root, len(permitted))
-                            _need(mandatory <= inventory <= permitted, "failed task has unknown or missing records")
+                            # An incomplete original inventory can be observed, never adopted.
+                            # Without the handoff even a matching intent is not bound to this
+                            # invocation. Absence cannot prove that no writer or gate was changed.
+                            partial = None
+                            if status != ("success", "exited", "0"):
+                                if inventory == {"intent.json"}:
+                                    partial = "INTENT_MARKER_ONLY"
+                                elif inventory == {"intent.json", "writers.json"}:
+                                    partial = "WRITERS_WITHOUT_HANDOFF"
+                            _need(mandatory <= inventory <= permitted or partial is not None,
+                                  "failed task has unknown or missing records")
                             def fingerprint(parent, name, *, directory=False):
                                 info = os.stat(name, dir_fd=parent, follow_symlinks=False)
                                 _private_info(info, directory=directory)
@@ -7688,9 +7699,12 @@ def _installation_cleanup_originals(retention_id, source_sha, *, fetch=release.g
                             records = {name: fingerprint(root, name, directory=name == "recovery")
                                        for name in inventory}
                             intent = _installation_record_read(root, "intent.json", identity)
-                            writers = _installation_record_read(root, "writers.json", identity)
-                            _installation_writers_match(intent, writers, identity)
-                            association = _installation_task_handoff_read(root, run_context, intent, writers, identity)
+                            writers = (_installation_record_read(root, "writers.json", identity)
+                                       if "writers.json" in inventory else None)
+                            if writers is not None:
+                                _installation_writers_match(intent, writers, identity)
+                            association = (_installation_task_handoff_read(root, run_context, intent, writers, identity)
+                                           if partial is None else None)
                             maintenance = names(folders["maintenance"], 1)
                             _need(maintenance <= {"active.json"}, "foreign maintenance inventory blocks containment")
                             marker = (_installation_record_read(folders["maintenance"], "active.json", identity)
@@ -7698,6 +7712,12 @@ def _installation_cleanup_originals(retention_id, source_sha, *, fetch=release.g
                             marker_identity = fingerprint(folders["maintenance"], "active.json") if maintenance else None
                             if marker is not None:
                                 _installation_records_match(intent, marker, identity)
+                            if partial is not None:
+                                value = _installation_record_value(intent, identity)
+                                _need(marker is not None and value["retentionId"] == retained_id
+                                      and value["targetSourceSha"] == source
+                                      and value["installedRuntimeSourceSha"] == retained["currentArchiveSourceSha"],
+                                      "partial inventory lacks matching intent and marker")
                             paths = [(anchor, "deploy-state", state),
                                      *[(state, name, fd) for name, fd in folders.items()],
                                      (folders["installations"], retained_id, materials),
@@ -7736,8 +7756,10 @@ def _installation_cleanup_originals(retention_id, source_sha, *, fetch=release.g
                                 _need({name: fingerprint(root, name, directory=name == "recovery")
                                        for name in inventory} == records
                                       and _installation_record_read(root, "intent.json", identity) == intent
-                                      and _installation_record_read(root, "writers.json", identity) == writers
-                                      and _installation_task_handoff_read(root, run_context, intent, writers, identity) == association,
+                                      and (writers is None or
+                                           _installation_record_read(root, "writers.json", identity) == writers)
+                                      and (partial is not None or
+                                           _installation_task_handoff_read(root, run_context, intent, writers, identity) == association),
                                       "failed task original records replaced or changed")
                                 _need(names(folders["maintenance"], 1) == maintenance
                                       and (marker is None or
@@ -7747,6 +7769,11 @@ def _installation_cleanup_originals(retention_id, source_sha, *, fetch=release.g
                                 source_check()
                                 _need(time.monotonic() < deadline, "failed task recheck deadline expired")
                             check()
+                            if partial is not None:
+                                # Fixed diagnostic checkpoint only, still a rejected cleanup.
+                                # Do not yield an originals context or attempt any containment.
+                                _installation_diagnostic_checkpoint("STOP_POST", partial)
+                                raise release.ReleaseContractError("partial installation originals require operator review")
                             yield {"intent": intent, "writers": writers, "identity": identity,
                                    "context": context, "root": root, "namespace": namespace,
                                    "association": association, "inventory": inventory,
