@@ -318,8 +318,13 @@ class DeploymentPlanTests(unittest.TestCase):
                 plan.assert_same_observations(raw, pin, observed_at=now, **inputs())
 
     def test_fractional_utc_and_bounded_raw_input(self):
-        raw = plan.create_plan(created_at="2026-10-26T16:00:00.123456Z", **inputs())
-        plan.validate_plan(raw, json.loads(raw)["planId"])
+        for digits in range(7):
+            fraction = "123456"[:digits]
+            stamp = "2026-10-26T16:00:00" + ("." + fraction if fraction else "") + "Z"
+            with self.subTest(stamp=stamp):
+                raw = plan.create_plan(created_at=stamp, **inputs())
+                plan.validate_plan(raw, json.loads(raw)["planId"])
+                self.assertEqual(json.loads(raw)["createdAt"], stamp)
         with self.assertRaises(release.ReleaseContractError):
             plan.validate_plan(b"x" * (plan.MAX_PLAN_BYTES + 1), PIN)
 

@@ -6,7 +6,6 @@ the VM's in-memory flow and is not recomputable from these persisted files.
 Inputs here are caller-supplied, not independently authenticated VM originals.
 No SSH, AWS, systemd, root operations or filesystem writes.
 """
-import datetime as dt
 import hashlib
 import re
 
@@ -39,7 +38,7 @@ def _timestamp(value):
         r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}"
         r"(?:\.[0-9]{1,6})?Z", value) is not None)
     try:
-        dt.datetime.fromisoformat(value[:-1] + "+00:00")
+        return frames._rfc3339_microseconds(value)
     except ValueError:
         raise frames.FrameRejected("invalid original VM record UTC time") from None
 
@@ -65,7 +64,7 @@ def _originals_validated(originals, installation_id, source_sha, retention_id):
           and frames._hex(intent["installedRuntimeSourceSha"], 40)
           and frames._hex(intent["observationSha256"], 64)
           and intent["canExecute"] is False)
-    _timestamp(intent["createdAt"])
+    intent_time = _timestamp(intent["createdAt"])
 
     writers = _record(originals["writers.json"], 16384)
     _need(set(writers) == {"schemaVersion", "kind", "installationId",
@@ -79,8 +78,7 @@ def _originals_validated(originals, installation_id, source_sha, retention_id):
           and frames._hex(writers["dockerEngineSha256"], 64)
           and type(writers["containers"]) is dict
           and writers["canExecute"] is False)
-    _timestamp(writers["createdAt"])
-    _need(intent["createdAt"] <= writers["createdAt"])
+    _need(intent_time <= _timestamp(writers["createdAt"]))
 
     # The full VM-owned recovery/snapshot/off-host semantic validators remain
     # authoritative; this portable reviewer checks original byte digests only.
@@ -157,8 +155,7 @@ def review_preclear_records(originals, *, installation_id, source_sha, retention
         and all(value[key] is False for key in
                 ("installationComplete", "canExecute", "restoreProven"))
         and frames._hex(value["verificationSha256"], 64))
-    _timestamp(value["createdAt"])
-    _need(writers["createdAt"] <= value["createdAt"])
+    _need(_timestamp(writers["createdAt"]) <= _timestamp(value["createdAt"]))
     for digest, filename in COMPLETION_DIGESTS:
         _need(value[digest] == _sha(originals[filename]))
     marker = frames._canonical({

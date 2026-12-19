@@ -173,6 +173,15 @@ class SnapshotContentValueTests(unittest.TestCase):
         self.assertEqual(result["createdAt"], "2026-10-29T10:00:02.123456Z")
         self.assertEqual(result["availableObservedAt"], "2026-10-29T10:00:03.000000Z")
 
+    def test_allowed_variable_fraction_widths_normalize_without_rounding(self):
+        for digits in range(7):
+            fraction = "123456"[:digits]
+            raw = "2026-10-29T06:00:02" + ("." + fraction if fraction else "") + "-04:00"
+            with self.subTest(raw=raw):
+                parsed = installer._snapshot_timestamp(raw)
+                self.assertEqual(parsed.strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
+                                 "2026-10-29T10:00:02." + fraction.ljust(6, "0") + "Z")
+
     def test_timestamp_type_zone_precision_invalid_calendar_and_nonfinite_values_are_rejected(self):
         invalid = ("2026-10-29T10:00:02", "2026-10-29 10:00:02Z", "2026-02-30T10:00:02Z",
                    "2026-10-29T10:00:60Z", "2026-10-29T10:00:02.1234567Z", "2026-10-29T10:00:02-00:00",

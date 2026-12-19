@@ -16,7 +16,7 @@ from typing import Any
 
 from release_contract import (
     REPOSITORY, RUN_URL_PATTERN, ReleaseContractError, checked_digest, require_sha,
-    resolved_state_reason_matches, historical_migration_matches,
+    resolved_state_reason_matches, historical_migration_matches, parse_rfc3339_microseconds,
 )
 
 RUNTIME_FILES = ("docker-compose.yml", "ops/verify-runtime-readiness.sh")
@@ -56,7 +56,7 @@ def _utc(value: Any) -> dt.datetime:
         r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z", value
     ) is not None, "timestamp must be UTC")
     try:
-        parsed = dt.datetime.fromisoformat(value[:-1] + "+00:00")
+        parsed = parse_rfc3339_microseconds(value)
     except ValueError as exc:
         raise ReleaseContractError("invalid UTC timestamp") from exc
     return parsed

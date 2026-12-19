@@ -60,6 +60,24 @@ def proof():
 
 
 class ReleaseContractTests(unittest.TestCase):
+    def test_rfc3339_microseconds_are_exact_on_both_interpreters(self):
+        for digits in range(7):
+            fraction = "123456"[:digits]
+            suffix = "." + fraction if fraction else ""
+            for zone in ("Z", "+00:00", "-04:30"):
+                raw = "2026-12-19T13:15:32" + suffix + zone
+                with self.subTest(raw=raw):
+                    parsed = release.parse_rfc3339_microseconds(raw)
+                    self.assertEqual(parsed.microsecond, int(fraction.ljust(6, "0")))
+                    self.assertEqual(parsed.utcoffset().total_seconds(), -16200 if zone == "-04:30" else 0)
+        for raw in ("2026-02-30T13:15:32.1Z", "2026-12-19T13:15:60Z",
+                    "2026-12-19T13:15:32.1234567Z", "2026-12-19T13:15:32",
+                    "2026-12-19T13:15:32-00:00", "2026-12-19T13:15:32+24:00",
+                    "2026-12-19T13:15:32+00:60", "2026-12-19 13:15:32Z",
+                    "2026-12-19T13:15:32Z\n", None, True, 0):
+            with self.subTest(raw=raw), self.assertRaises(release.ReleaseContractError):
+                release.parse_rfc3339_microseconds(raw)
+
     def test_index_pair_produces_reviewable_digest_proof(self):
         result = release.validate_proof(proof())
         self.assertEqual(result["sourceSha"], SHA_NEW)
