@@ -15,6 +15,15 @@ import install_minimal_executor as installer
 from release_contract import ReleaseContractError
 
 
+# Exact Docker StartedAt strings from the 2026-12-19 F7 failed round.
+F7_STARTED_AT = {
+    "api": "2026-12-12T04:01:23.373764076Z",
+    "ubereats-worker": "2026-12-12T04:01:23.357695135Z",
+    "web": "2026-12-12T04:01:23.366254659Z",
+    "db": "2026-12-12T04:01:23.350883127Z",
+}
+
+
 class InstallationDockerTests(unittest.TestCase):
     def setUp(self):
         self.config = configuration.InstallationConfigurationTests(
@@ -112,6 +121,31 @@ class InstallationDockerTests(unittest.TestCase):
         self.assertNotIn("never_echo", text)
         self.assertNotIn("model$secret", text)
         self.assertTrue(all(installer._docker_allowed(args) for args in self.calls))
+
+    def test_f7_real_nanosecond_rows_are_observed_without_changing_original_strings(self):
+        for role, ident in zip(self.roles, self.ids):
+            self.containers[ident]["State"]["StartedAt"] = F7_STARTED_AT[role]
+        before = copy.deepcopy(self.containers)
+        observed = self.observe()["docker"]["containers"]
+        self.assertEqual({role: row["startedAt"] for role, row in observed.items()}, F7_STARTED_AT)
+        self.assertEqual(self.containers, before)
+
+    def test_docker_lifetime_requires_real_calendar_utc_and_at_most_nine_digits(self):
+        prefix = "2026-12-12T04:01:23"
+        for digits in range(10):
+            fraction = "123456789"[:digits]
+            stamp = prefix + ("." + fraction if digits else "") + "Z"
+            with self.subTest(stamp=stamp):
+                self.containers[self.ids[0]]["State"]["StartedAt"] = stamp
+                self.assertEqual(self.snapshot()["containers"]["api"]["startedAt"], stamp)
+                self.assertEqual(installer._installation_docker_lifetime(stamp)[1],
+                                 int(fraction.ljust(9, "0")))
+        for bad in (prefix, prefix + "Z\n", prefix + ".Z", prefix + "+00:00",
+                    prefix + ".0123456789Z", "2026-02-30T04:01:23.1Z",
+                    "2026-12-12T04:01:60.1Z", True, None, 123):
+            with self.subTest(stamp=bad), self.assertRaises(ReleaseContractError):
+                self.containers[self.ids[0]]["State"]["StartedAt"] = bad
+                self.snapshot()
 
     def test_current_digest_declared_containers_remain_accepted(self):
         for role, identifier in zip(self.roles[:-1], self.ids):

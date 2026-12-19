@@ -24,8 +24,7 @@ def _timestamp(value):
     offset = "+00:00" if value.endswith("Z") else value[-6:]
     _need(int(offset[1:3]) < 24 and int(offset[4:]) < 60)
     try:
-        return dt.datetime.fromisoformat(value[:-1] + "+00:00"
-            if value.endswith("Z") else value).astimezone(dt.timezone.utc)
+        return frames._rfc3339_microseconds(value).astimezone(dt.timezone.utc)
     except (ValueError, OverflowError):
         raise frames.FrameRejected("snapshot time value is invalid") from None
 

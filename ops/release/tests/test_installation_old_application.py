@@ -130,6 +130,24 @@ class ApplicationObservationTests(unittest.TestCase):
                 installer._installation_application_lifetime({"Id": saved["containerId"],
                     "State": {"StartedAt": stamp}, "RestartCount": count}, saved)
 
+    def test_new_lifetime_orders_exact_nanoseconds_and_keeps_original_spelling(self):
+        saved = dict(self.docker["containers"]["api"], startedAt="2026-12-12T04:01:23.373764076Z")
+        for raw in ("2026-12-12T04:01:23.373764077Z",
+                    "2026-12-12T04:01:23.373765Z", "2026-12-12T04:01:24Z"):
+            with self.subTest(stamp=raw):
+                actual = installer._installation_application_lifetime(
+                    {"Id": saved["containerId"], "State": {"StartedAt": raw}, "RestartCount": 0}, saved)
+                self.assertEqual(actual, {"startedAt": raw, "restartCount": 0})
+        for raw in ("2026-12-12T04:01:23.373764076Z", "2026-12-12T04:01:23.373764075Z"):
+            with self.subTest(stamp=raw), self.assertRaises(ReleaseContractError):
+                installer._installation_application_lifetime(
+                    {"Id": saved["containerId"], "State": {"StartedAt": raw}, "RestartCount": 0}, saved)
+        saved["startedAt"] = "2026-12-12T04:01:23.1Z"
+        with self.assertRaises(ReleaseContractError):
+            installer._installation_application_lifetime(
+                {"Id": saved["containerId"], "State": {"StartedAt": "2026-12-12T04:01:23.100000000Z"},
+                 "RestartCount": 0}, saved)
+
     def test_starting_is_temporary_only_and_never_applies_to_database(self):
         for role in installer.INSTALL_WRITER_ROLES:
             self.started(role)
