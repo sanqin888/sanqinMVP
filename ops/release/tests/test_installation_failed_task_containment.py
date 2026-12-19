@@ -121,6 +121,106 @@ class FailedTaskContainmentTests(unittest.TestCase):
         self.assertEqual(self.actions, [])
         self.assertTrue(self.writer.base.marker.exists())
 
+    def blocked_entry(self, *, manager=None):
+        failures = []
+        def emit(state, event, reason):
+            if state is not None and event == "BLOCKED":
+                failures.append((state["current"], reason))
+        marker = self.writer.base.marker
+        before = (self.originals(), marker.read_bytes() if marker.exists() else None,
+                  installer._temporary_gate_files(), copy.deepcopy(self.docker.containers))
+        with patch.dict(os.environ, self.environment), \
+             patch.object(installer, "_installation_task_context",
+                          side_effect=manager if manager is not None else lambda *args, **kwargs: dict(self.context)), \
+             patch.object(installer, "_installation_diagnostic_emit", side_effect=emit), \
+             patch.object(installer, "_installation_writer_command") as writer, \
+             patch.object(installer, "_installation_record_write") as record, \
+             patch.object(installer, "_installation_daemon_reload") as reload:
+            rc = installer._installation_task_entry("cleanup", self.writer.materials.identity,
+                self.writer.source, fetch=self.writer.materials.case.fetch)
+        self.assertEqual(rc, 1)
+        writer.assert_not_called()
+        record.assert_not_called()
+        reload.assert_not_called()
+        self.assertEqual(before, (self.originals(), marker.read_bytes() if marker.exists() else None,
+                                  installer._temporary_gate_files(), self.docker.containers))
+        self.assertEqual(self.actions, [])
+        return failures
+
+    def test_partial_inventory_observed_but_never_adopted_or_treated_as_a_fence(self):
+        # Removing records in the fixture models uncertainty, not proof of an early phase.
+        self.writer.target().unlink()
+        self.assertEqual(self.blocked_entry(),
+                         [(("STOP_POST", "WRITERS_WITHOUT_HANDOFF"), "CONTRACT_REJECTED")])
+        (self.root / "writers.json").unlink()
+        self.assertEqual(self.blocked_entry(),
+                         [(("STOP_POST", "INTENT_MARKER_ONLY"), "CONTRACT_REJECTED")])
+
+    def test_partial_inventory_requires_marker_and_exact_source_retention_baseline_binding(self):
+        self.writer.target().unlink()
+        (self.root / "writers.json").unlink()
+        marker = self.writer.base.marker
+        intent = self.root / "intent.json"
+        raw, marker_raw = intent.read_bytes(), marker.read_bytes()
+        marker.unlink()
+        self.assertEqual(self.blocked_entry(), [(("STOP_POST", "ORIGINALS"), "CONTRACT_REJECTED")])
+        marker.write_bytes(marker_raw)
+        marker.chmod(0o600)
+        for key, value in (("retentionId", "f" * 64), ("targetSourceSha", "f" * 40),
+                           ("installedRuntimeSourceSha", "f" * 40)):
+            with self.subTest(key=key):
+                foreign = installer._json({**json.loads(raw), key: value})
+                intent.write_bytes(foreign)
+                marker.write_bytes(installer._installation_marker_bytes(foreign, self.root.name))
+                self.assertEqual(self.blocked_entry(), [(("STOP_POST", "ORIGINALS"), "CONTRACT_REJECTED")])
+        intent.write_bytes(raw)
+        marker.write_bytes(installer._installation_marker_bytes(foreign, self.root.name))
+        self.assertEqual(self.blocked_entry(), [(("STOP_POST", "ORIGINALS"), "CONTRACT_REJECTED")])
+
+    def test_partial_inventory_with_unknown_extra_or_invalid_writer_is_not_classified(self):
+        self.writer.target().unlink()
+        writers = self.root / "writers.json"
+        original = writers.read_bytes()
+        writers.write_bytes(installer._json({**json.loads(original), "intentSha256": "f" * 64}))
+        self.assertEqual(self.blocked_entry(), [(("STOP_POST", "ORIGINALS"), "CONTRACT_REJECTED")])
+        writers.write_bytes(original)
+        extra = self.root / installer.INSTALL_COMPLETION_FILE
+        extra.write_bytes(b"preserve partial completion")
+        extra.chmod(0o600)
+        self.assertEqual(self.blocked_entry(), [(("STOP_POST", "ORIGINALS"), "CONTRACT_REJECTED")])
+
+    def test_clean_exit_with_partial_inventory_is_not_classified_as_failed_original_observation(self):
+        self.writer.target().unlink()
+        (self.root / "writers.json").unlink()
+        self.environment = {"SERVICE_RESULT": "success", "EXIT_CODE": "exited", "EXIT_STATUS": "0"}
+        self.assertEqual(self.blocked_entry(), [(("STOP_POST", "ORIGINALS"), "CONTRACT_REJECTED")])
+
+    def test_partial_inventory_manager_generation_drift_blocks_specific_observation(self):
+        self.writer.target().unlink()
+        (self.root / "writers.json").unlink()
+        contexts = iter([dict(self.context)] * 3 + [{**self.context, "invocationId": "f" * 32}])
+        self.assertEqual(self.blocked_entry(manager=lambda *args, **kwargs: next(contexts)),
+                         [(("MANAGER_CONTEXT", "GENERATION_RECHECK"), "CONTRACT_REJECTED")])
+
+    def test_partial_intent_same_bytes_replacement_is_not_a_stable_observation(self):
+        self.writer.target().unlink()
+        (self.root / "writers.json").unlink()
+        read = installer._installation_record_read
+        replaced = []
+        def change(root, name, identity):
+            raw = read(root, name, identity)
+            if name == "intent.json" and not replaced:
+                intent = self.root / name
+                temp = intent.with_suffix(".replacement")
+                temp.write_bytes(raw)
+                temp.chmod(0o600)
+                temp.replace(intent)
+                replaced.append(True)
+            return raw
+        with patch.object(installer, "_installation_record_read", side_effect=change):
+            self.assertEqual(self.blocked_entry(), [(("STOP_POST", "ORIGINALS"), "CONTRACT_REJECTED")])
+        self.assertEqual(replaced, [True])
+
     def test_unknown_record_blocks_before_any_mutation(self):
         extra = self.root / "unknown.partial"
         extra.write_bytes(b"preserve")

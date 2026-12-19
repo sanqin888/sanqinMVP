@@ -1,0 +1,31 @@
+name: Runtime R6-E5 Systemd 249 lab
+
+# Scoped engineering experiment; no persistent hosted-runner requirement for
+# ordinary release PRs. Re-run/review this experiment after relevant source drift.
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - '.github/workflows/r6-e5-systemd249-lab.yml'
+      - 'ops/release/r6e5_systemd249_lab.py'
+      - 'ops/release/tests/test_r6e5_systemd249_lab.py'
+
+permissions:
+  contents: read
+
+jobs:
+  real-systemd:
+    if: github.repository == 'sanqin888/sanqinMVP' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Run isolated real PID 1 reload experiment
+        # No AWS/GH token, production data, installation submission or external
+        # service credentials. Only fixed synthetic units on this fresh VM.
+        run: |
+          set -euo pipefail
+          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_REPOSITORY,GITHUB_REF,GITHUB_BASE_REF,GITHUB_WORKFLOW,GITHUB_EVENT_NAME,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT,GITHUB_SHA /usr/bin/python3 -I -S -B ops/release/r6e5_systemd249_lab.py

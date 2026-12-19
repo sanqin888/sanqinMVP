@@ -39,6 +39,51 @@ def jammy_host_reader(dense):
     return read
 
 
+class OwnedReloadExecHistoryTests(unittest.TestCase):
+    def setUp(self):
+        self.command = "{ path=/usr/bin/dockerd ; argv[]=/usr/bin/dockerd -H fd:// ; ignore_errors=no"
+        self.original = self.command + (
+            " ; start_time=[Sat 2026-12-12 04:01:20 UTC] ; stop_time=[n/a] ; "
+            "pid=754 ; code=(null) ; status=0/0 }")
+        self.cleared = self.command + (
+            " ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }")
+
+    def test_identical_or_exact_cleared_history_projects_to_original_bytes(self):
+        for current in (self.original, self.cleared):
+            with self.subTest(current=current):
+                self.assertEqual(installer._systemd_exec_start_after_owned_reload(self.original, current),
+                                 self.original)
+        dense = self.command + " ; }"
+        self.assertEqual(installer._systemd_exec_start_after_owned_reload(dense, dense), dense)
+
+    def test_static_changes_and_new_execution_history_are_not_normalized(self):
+        for current in (
+            self.cleared.replace("path=/usr/bin/dockerd", "path=/usr/bin/other"),
+            self.cleared.replace("-H fd://", "-H unix:///unreviewed.sock"),
+            self.cleared.replace("ignore_errors=no", "ignore_errors=yes"),
+            self.cleared.replace("pid=0", "pid=755"),
+            self.cleared.replace("code=(null)", "code=exited"),
+            self.cleared.replace("status=0/0", "status=1/FAILURE"),
+            self.original.replace("04:01:20", "04:01:21"),
+            self.cleared.replace("stop_time=[n/a]", "stop_time=[Sat 2026-12-12 04:02:20 UTC]"),
+            self.cleared + " " + self.cleared,
+            self.cleared.replace(" ; status=", " ; unreviewed=yes ; status="),
+        ):
+            with self.subTest(current=current), self.assertRaises(ReleaseContractError):
+                installer._systemd_exec_start_after_owned_reload(self.original, current)
+
+    def test_unknown_original_formats_are_not_given_a_reset_exception(self):
+        for original in (
+            self.command + " ; }",
+            self.original.replace("start_time=[Sat 2026-12-12 04:01:20 UTC]", "start_time=[unreviewed]"),
+            self.original.replace("pid=754", "pid=unknown"),
+            self.original + " " + self.original,
+            self.original.replace(" ; ignore_errors=", " ; unknown=1 ; ignore_errors="),
+        ):
+            with self.subTest(original=original), self.assertRaises(ReleaseContractError):
+                installer._systemd_exec_start_after_owned_reload(original, self.cleared)
+
+
 class InstallationSystemdTests(unittest.TestCase):
     def setUp(self):
         self.base = docker.InstallationDockerTests(

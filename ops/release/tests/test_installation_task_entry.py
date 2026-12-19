@@ -125,6 +125,21 @@ class InstallationTaskEntryTests(unittest.TestCase):
         self.assertEqual(complete.call_args.args, (self.materials.identity, self.base.raw()))
         self.assertEqual(complete.call_args.kwargs["task_source_sha"], self.sha)
 
+    def test_normal_task_deadline_spans_complete_and_final_manager_return(self):
+        clock = [1000.0]
+        bounds = []
+
+        def complete(*args, **kwargs):
+            bounds.append(kwargs["task_deadline"])
+            clock[0] = kwargs["task_deadline"]
+            return self.result
+
+        with patch.object(installer.time, "monotonic", side_effect=lambda: clock[0]):
+            status, completed = self.enter(complete=complete)
+        self.assertEqual(status, 1)
+        completed.assert_called_once()
+        self.assertEqual(bounds, [8200.0])
+
     def test_source_fds_span_complete_return_while_original_locks_can_be_reacquired(self):
         original = installer._bootstrap_read
         descriptors = {}

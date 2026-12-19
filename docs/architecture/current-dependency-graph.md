@@ -1,5 +1,25 @@
 # Current 12-context dependency graph
 
+## 2026-12-18 UTC — Runtime R6-E5-F7 正式首装材料晋级前收口审查（本地待审）
+
+F6 [PR #3127](https://github.com/sanqin888/sanqinMVP/pull/3127) 最终 head `ffccd7aee24758064ecc39fbedc13c247f54b53a` / [CI #7979](https://github.com/sanqin888/sanqinMVP/actions/runs/50377340772) SUCCESS（4 成功、6 按范围跳过），squash dev `b9f6d2923e72ac97ea9b877c53785bdae507ee17`。实际日志 Release 默认 Python 与 CPython3.10.22 各1928 tests OK，Mac3.14.10 262、Runtime1086、C1 3.12.15 412 tests OK；非现场容量验收。 F7 仅文档审计，既有 Runtime/Ops owner、单一来源/原件/任务状态权威、12-context 依赖方向、SCC、现有架构基线不变（未运行 scanner）。核 main/dev 分叉及固定五 bootstrap、17+Manifest、9 helper、3 drop-in、32 kit，旧来源→dev 仅允许的 deploy_release.py/release_contract.py 两 Git blob 变化，非正式新 archive 或现场证据。F6 stage 限额与独立 containment/StopPost 不新增权限/依赖；没有改变业务模块职责、schema、持久协议、CLI 或 CI。后续独立正式 main 全量 CI/双 seal、精确新材料与全部现场门禁 [FI-MAC-1B9 §0T.8](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。F7_LOCAL_REVIEW / PROMOTION_AUTH_PENDING / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO；完整 Lab WAIVED 非 PASS，G5_FORMAL_E2E_NOT_RUN、D4 deferred、restoreProven=false。 NO MIGRATION REQUIRED；本地分支未提交/推送。
+
+## 2026-12-18 UTC — Runtime R6-E5-F6 有界阶段预算一致性修复（历史本地审阅，已合并 dev，见上节）
+
+F5 [PR #3126](https://github.com/sanqin888/sanqinMVP/pull/3126) head `735f8a42d183570d4e4022a7e8de0b47f885d41c` / [CI #7977](https://github.com/sanqin888/sanqinMVP/actions/runs/50362504365) SUCCESS（4 成功、6 按范围跳过；Mac 3.14.10、Release 默认及 3.10、Runtime、C1 离线均成功），squash dev `2936eaa1085cbd6465fcbe25b341adf2daf2ce58`。 用户批准 F6 方案 A：正式初段600s、独立只读预检300s不变；工具阶段固定900s（含目录、初末及外层复核），每项最多300s且不超过阶段余量。正常任务入口共享7200s上限，manager 子预算最多30s，源读取/主机命令/正常持久化边界与阶段统一，阶段切换拒绝迟到结果；两次人工等待各1800s上限并受总余量约束，完成阶段及最终身份检查不接受逾期成功。原 systemd Start7200/StopPost900、Mac client10000、人工批准窗口、全部复核、独立 containment/StopPost 与一次性授权不变。正常阶段受限 journal `SANQ_INSTALL_BUDGET` 固定标签/elapsedMs/remainingMs，工具9/18/27进度，仅诊断。已开始的同步文件系统调用可能延迟完成；不当作撤销，保留部分/未知原件并拒绝下一正常操作，不自动重试。 同一 Runtime/Ops installer owner 内使用 Python 标准 ContextVar 限定正常写入，复用现有 release_contract 与 journal，依赖方向、12-context 基线及交付集合保持。 本地分支 `fix/runtime-r6-f6-stage-deadlines`；容量模型非实测，新增近边界、单项与总预算、晚复核、completion、独立清理与定长诊断的离线回归，未运行本地 lint/build/test 或 CI。无新依赖、跨上下文边、SCC、业务 schema、CLI、持久原件字段、权限、协议、CI workflow 或交付成员；NO MIGRATION REQUIRED。F6_LOCAL_REVIEW / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO；完整 Lab WAIVED 非 PASS，G5/D4/restore 未验证，历史 Attempt 不复用。详见 [FI-MAC-1B9 §0T.7](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-18 UTC — Runtime R6-E5-F5 容量模型（已合并 dev，历史记录）
+
+F4 已完成 [PR #3125](https://github.com/sanqin888/sanqinMVP/pull/3125) / [CI #7975](https://github.com/sanqin888/sanqinMVP/actions/runs/50356309528) SUCCESS（1 scope 成功、9 纯文档按范围跳过），squash dev `88e64096a7b7d17098c1ba9a80990c5fcfa348bd`。 F5 仅在同 Runtime/Ops owner 的既有 manual complete fixture 添加三项模型测试，不改变生产代码、依赖方向、跨 context 边、SCC、依赖包、schema、CLI、协议、持久原件、权限、deadline、CI workflow 或固定交付集合。源码容量与边界审查及需独立批准的候选修复详见 [FI-MAC-1B9 §0T.6](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。未运行 scanner/CI，PRODUCTION-NO-GO。
+
+## 2026-12-18 UTC — Runtime R6-E5-F4 源码链与现场门禁审阅
+
+F3 已完成 [PR #3124](https://github.com/sanqin888/sanqinMVP/pull/3124) / [CI #7973](https://github.com/sanqin888/sanqinMVP/actions/runs/50346102166) 10/10 SUCCESS / [real-systemd lab](https://github.com/sanqin888/sanqinMVP/actions/runs/50346102376) job 155311001858 SUCCESS，dev `96e382f3ff9cf7559fb8c3ca4422a1e165b0ab94`；精确 Jammy 249.11-0ubuntu3.23/Python3.10.12 两合成服务真实 reset、同代静态投影、实际 deny gate 与 argv drift 负例 PASS。仅 scoped 原语，不证明生产唯一根因/全四单元/全首装/G5/恢复。 F4 仅中文文档审阅，安装器/旧业务/日常发布 owner 不变；7次 pre-freeze 完整复核、独立后置预算、真实 G5 及原应用自启动后台写入均沿既有边界，未引入新模块、跨上下文依赖、SCC、包/schema、持久字段、协议、CLI、sudoers、CI 或固定交付集合。不把风险处置/材料审阅提升为执行授权；下一轮现场门禁见 [FI-MAC-1B9 §0T.5](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。本批 scanner/CI 未运行、生产 NO-GO。
+
+## 2026-12-18 UTC — Runtime R6-E5-F1/F2 已合并、F3 历史隔离实验候选
+
+F1 已合并 dev f324a05b（CI #7969 SUCCESS）：首装 installer 内存内精确比较 owned reload 的 ExecStart 静态内容与清零历史；F2 在同一 StopPost owner 复用既有原件/来源/manager/两锁复核及 journal，部分库存只读分类仍非零，不增加清理权限。静态审阅无新模块、跨上下文依赖、SCC、依赖包、业务 schema、持久原件格式、CLI、sudoers、Mac/VM 协议、交付成员或兼容路径；F2 PR #3123 / CI #7971 SUCCESS / dev 36aec92b；F3 从该基线仅新增工程实验脚本/测试及独立 hosted workflow，依赖方向为实验 → 现有 Runtime/Ops owner（仅调用比较与证据解析原语），不由生产 owner 反向加载或进入固定交付清单，无新增业务 context、SCC 或运行依赖。F3 scanner/CI 及真实实验未运行，生产 NO-GO。详见 [FI-MAC-1B9 §0T](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
 ## 2026-12-17 UTC — Runtime R6-I 同 owner 来源观察性能
 
 release_contract.py 复用现有 Runtime/Ops 来源 owner 的精确 Git Blob 内存缓存及 per-request deadline；install_minimal_executor.py、release_task.py、maintenance_guard.py 沿既有 import/fetch port 使用。无新生产模块、跨上下文依赖、SCC、schema、历史原件字段、权限或固定交付成员；独立 Recovery/StopPost 保持原边界，交互式预检 stderr 非协议。R6-H6-3 CLOSED、R6-H6-4 deadline blocked，R6-I 用户已授权本地实施；scanner/CI 未运行，生产 NO-GO。详见 [FI-MAC-1B9 §0S](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。

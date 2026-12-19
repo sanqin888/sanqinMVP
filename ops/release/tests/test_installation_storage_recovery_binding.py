@@ -100,6 +100,30 @@ class InstallationStorageRecoveryBindingTests(unittest.TestCase):
         self.assertFalse(self.base.phase.gate.marker.exists())
         self.assertEqual(self.base.phase.actions, [])
 
+    def test_independent_preflight_keeps_original_300s_budget(self):
+        supervised.provision_bound_sources(self, self.combined.materials, "b" * 40)
+        clock = [100.0]
+        deadlines = []
+        observe = installer._host_filesystem_snapshot
+
+        def late_filesystem(*, deadline):
+            deadlines.append(deadline)
+            result = observe(deadline=deadline)
+            clock[0] = 400.0
+            return result
+
+        with patch.object(installer.time, "monotonic", side_effect=lambda: clock[0]), \
+             patch.object(installer, "_host_filesystem_snapshot", side_effect=late_filesystem), \
+             patch.object(installer, "_write_installation_intent_locked", side_effect=AssertionError("intent")), \
+             patch.object(installer.subprocess, "Popen", side_effect=AssertionError("unmodeled host read")):
+            result, _ = self.readonly_preflight()
+        self.assertEqual(deadlines, [400.0])
+        self.assertEqual(result["outcome"], "BLOCKED")
+        self.assertFalse(result["canExecute"])
+        self.assertFalse(self.base.phase.gate.namespace.exists())
+        self.assertFalse(self.base.phase.gate.marker.exists())
+        self.assertEqual(self.base.phase.actions, [])
+
     def test_independent_preflight_accepts_observed_platform_shapes_through_full_recovery_capture(self):
         supervised.provision_bound_sources(self, self.combined.materials, "b" * 40)
         manager = self.base.phase.gate.manager

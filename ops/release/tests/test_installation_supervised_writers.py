@@ -74,6 +74,42 @@ class SupervisedWriterStageTests(unittest.TestCase):
         self.assertFalse(facts["taskHandoff"]["canExecute"])
         self.assertEqual(before, self.base.combined.docker.containers)
 
+    def test_failed_owned_gate_recheck_reports_intent_marker_only_on_manual_stop_post(self):
+        before = copy.deepcopy(self.base.combined.docker.containers)
+        reload_manager = self.base.reload_manager
+        def drift(**kwargs):
+            reload_manager(**kwargs)
+            self.base.manager.rows["docker.service"]["ExecStartPost"] = "{ path=/unreviewed ; }"
+        with patch.object(self.base, "reload_manager", side_effect=drift), self.assertRaises(ReleaseContractError):
+            self.observe()
+        intent = self.base.intent_path()
+        self.assertEqual({path.name for path in intent.parent.iterdir()}, {"intent.json"})
+        self.assertTrue(self.base.marker.exists())
+        self.assertEqual(len(self.base.reloads), 1)
+        gates = installer._temporary_gate_files()
+        original = intent.read_bytes(), self.base.marker.read_bytes()
+        failures = []
+        def emit(state, event, reason):
+            if state is not None and event == "BLOCKED":
+                failures.append((state["role"], state["current"], reason))
+        context = {**self.context, "role": "cleanup", "admissionMode": installer.MANUAL_SNAPSHOT_METHOD}
+        environment = {"SERVICE_RESULT": "exit-code", "EXIT_CODE": "exited", "EXIT_STATUS": "1"}
+        with patch.dict(installer.os.environ, environment), \
+             patch.object(installer, "_installation_task_context", return_value=context), \
+             patch.object(installer, "_installation_diagnostic_emit", side_effect=emit), \
+             patch.object(installer, "_installation_writer_command") as writer, \
+             patch.object(installer, "_installation_daemon_reload") as reload:
+            rc = installer._installation_task_entry("cleanup", self.materials.identity, self.source,
+                fetch=self.materials.case.fetch, manual=True)
+        self.assertEqual(rc, 1)
+        writer.assert_not_called()
+        reload.assert_not_called()
+        self.assertEqual(failures, [("manual-cleanup", ("STOP_POST", "INTENT_MARKER_ONLY"), "CONTRACT_REJECTED")])
+        self.assertEqual({path.name for path in intent.parent.iterdir()}, {"intent.json"})
+        self.assertEqual(original, (intent.read_bytes(), self.base.marker.read_bytes()))
+        self.assertEqual(gates, installer._temporary_gate_files())
+        self.assertEqual(before, self.base.combined.docker.containers)
+
     def test_writers_are_durable_and_original_locks_held_before_association(self):
         write = installer._installation_task_handoff_write
         def checked(root, context, intent, writers, identity):

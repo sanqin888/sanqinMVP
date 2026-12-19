@@ -94,12 +94,27 @@ class InstallationPermanentGateHandoverTests(unittest.TestCase):
         self.assertTrue(facts["restoreValidationDeferred"])
         self.assert_fenced()
 
-    def test_jammy_sparse_manager_preserves_required_gates_through_handover(self):
+    def test_jammy_sparse_manager_and_exec_history_reset_preserve_required_gates_through_handover(self):
         self.manager.rows["docker.socket"]["SubState"] = "running"
-        with patch.object(self.manager, "observe_command", side_effect=jammy_host_reader(self.manager.observe_command)):
+        command = "{ path=/usr/bin/dockerd ; argv[]=/usr/bin/dockerd -H fd:// ; ignore_errors=no"
+        self.manager.rows["docker.service"]["ExecStart"] = command + (
+            " ; start_time=[Sat 2026-12-12 04:01:20 UTC] ; stop_time=[n/a] ; "
+            "pid=754 ; code=(null) ; status=0/0 }")
+        original = installer._hash(installer._json(self.manager.rows["docker.service"]))
+        first_reload = self.gate.reload_manager
+
+        def reset_history(**kwargs):
+            first_reload(**kwargs)
+            self.manager.rows["docker.service"]["ExecStart"] = command + (
+                " ; start_time=[n/a] ; stop_time=[n/a] ; pid=0 ; code=(null) ; status=0/0 }")
+
+        with patch.object(self.manager, "observe_command", side_effect=jammy_host_reader(self.manager.observe_command)), \
+             patch.object(self.gate, "reload_manager", side_effect=reset_history):
             result = self.observe()
         self.assertEqual(result["outcome"], "INSTALLATION_PERMANENT_GATES_LOADED_FENCED")
+        self.assertEqual(result["systemd"]["units"]["docker.service"]["effectivePropertiesSha256"], original)
         self.assertTrue(result["installationIntent"]["snapshotReview"]["permanentGatesLoaded"])
+        self.assertEqual(len(self.gate.reloads), 2)
         self.assert_fenced()
 
     def test_old_tool_write_entry_does_not_replace_gates_or_do_second_reload(self):
