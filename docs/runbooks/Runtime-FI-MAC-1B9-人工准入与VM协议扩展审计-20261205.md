@@ -1,6 +1,6 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态（2026-12-18 UTC）：R6_E5_FAILED / R6_E5_TECHNICAL_SAFE_EXIT_RESTORED / F1_F2_MERGED_DEV_CI_VERIFIED / F3_SCOPED_REAL_LAB_PASS_MERGED_DEV / F4_F5_MERGED_DEV / F6_STAGE_DEADLINE_FIX_LOCAL_REVIEW / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO。** 0T.5 为现场门禁，0T.6 为历史容量审查，0T.7 为已批准的正常时间合同本地修复；0N 完整 Lab 前置豁免与独立授权、冻结后快照、G5、恢复门禁保持。历史 Attempt/事故原件不覆盖、不重新提交。
+> **当前状态（2026-12-18 UTC）：R6_E5_FAILED / R6_E5_TECHNICAL_SAFE_EXIT_RESTORED / F1_F2_MERGED_DEV_CI_VERIFIED / F3_SCOPED_REAL_LAB_PASS_MERGED_DEV / F4_F5_F6_MERGED_DEV / F7_LOCAL_REVIEW / PROMOTION_AUTH_PENDING / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO。** 0T.8 为当前正式材料晋级前收口审查与后续门禁；0T.5–0T.7 保留历史容量与时间合同形成记录。0N 完整 Lab 前置豁免非 PASS，独立授权、冻结后快照、G5、恢复门禁保持。历史 Attempt/事故原件不覆盖、不重新提交。
 
 ## 0T. 2026-12-18 UTC — R6-E5 现场阻断、安全退出、F1/F2/F3 已合并与 F4 全链路审计
 
@@ -102,7 +102,7 @@
 
 **F5 状态：SOURCE_CAPACITY_AUDITED / MODEL_REGRESSION_LOCAL_REVIEW / PRODUCTION_NO-GO。** 现有合同尚未改动，风险不是已发生的 tool 超时；三模型未运行、无新远端提交/生产动作。待用户审阅/授权 F5 远端 CI；是否改变原时间合同须明确批准，F6 不自动开始。所有 F4 现场业务隔离、精确材料/保护快照/单次授权、G5、D4 deferred/restoreProven=false 不变。
 
-### 0T.7 F6 — 正常阶段/单项/总任务有界预算一致性（本地候选）
+### 0T.7 F6 — 正常阶段/单项/总任务有界预算一致性（历史本地候选，实际远端完成见 0T.8）
 
 - F5 [PR #3126](https://github.com/sanqin888/sanqinMVP/pull/3126) head `735f8a42d183570d4e4022a7e8de0b47f885d41c` / [CI #7977](https://github.com/sanqin888/sanqinMVP/actions/runs/50362504365) SUCCESS（4 成功、6 按范围跳过；Mac 3.14.10、Release 默认及 3.10、Runtime、C1 离线均成功），squash dev `2936eaa1085cbd6465fcbe25b341adf2daf2ce58`。 上节为历史 F5 模型；基于合并后的 dev 建立 `fix/runtime-r6-f6-stage-deadlines`，用户明确授权方案 A。用户批准 F6 方案 A：正式初段600s、独立只读预检300s不变；工具阶段固定900s（含目录、初末及外层复核），每项最多300s且不超过阶段余量。正常任务入口共享7200s上限，manager 子预算最多30s，源读取/主机命令/正常持久化边界与阶段统一，阶段切换拒绝迟到结果；两次人工等待各1800s上限并受总余量约束，完成阶段及最终身份检查不接受逾期成功。原 systemd Start7200/StopPost900、Mac client10000、人工批准窗口、全部复核、独立 containment/StopPost 与一次性授权不变。正常阶段受限 journal `SANQ_INSTALL_BUDGET` 固定标签/elapsedMs/remainingMs，工具9/18/27进度，仅诊断。已开始的同步文件系统调用可能延迟完成；不当作撤销，保留部分/未知原件并拒绝下一正常操作，不自动重试。
 - 初段600s自完整 owned observer 入口起算，保持七次完整上下文及原审批、intent、三临时 gates、writer/handoff、freeze/recovery 校验。7200s自 Python run adapter 入口计时（不是测量 PID1 activation timestamp），含初末 manager、target frame 及所有阶段；PID1 既有硬上限继续独立生效。30s target frame 回调与返回验证也共享其窗口。未增加源请求或 API 重试，不缓存任何动态状态。
@@ -110,6 +110,56 @@
 - 正常 owned scope 的 ContextVar 仅持有当前 deadline 读取函数，不构成 permit，无新全局授权；持久原件 create/write、gate、发布/marker 删除前检查有效时间，离开 scope 时清除。已经发起的同步文件系统 syscall 或 fsync 不保证可抢占；其未知效果保留，下一操作 fail closed。失败 containment 与 StopPost 必须保持独立既有预算及证据、双锁/同代、非零/保持冻结规则；不用逾期正常预算阻止其安全动作，不自动补写/回退/恢复。
 - 回归定义：初段7轮43s可完成、7轮86s超600拒绝；初段 manager 迟到前不得产生 intent；工具8s/完整模型上下文通过、10s超900；单成员301s即使有阶段余额也拒绝；27项完成后的清单迟到不能 handover；人工回复逾期及总剩余截断；completion 超期不得继续写记录或清除 marker；run 整体逾期不返回成功；固定诊断消息/未知输入/传输不可用反例。完整模型保持原92–94上下文与同代复核计数断言；所有模拟值不是生产 benchmark。独立只读预检恰至300s仍拒绝且无事务写入。涉及 `install_minimal_executor.py`、`test_installation_manual_task.py`、`test_installation_task_entry.py`、`test_installation_diagnostics.py`、`test_installation_storage_recovery_binding.py` 与四份文档，既有 CI 纳管。
 - 本地分支 `fix/runtime-r6-f6-stage-deadlines`；容量模型非实测，新增近边界、单项与总预算、晚复核、completion、独立清理与定长诊断的离线回归，未运行本地 lint/build/test 或 CI。无新依赖、跨上下文边、SCC、业务 schema、CLI、持久原件字段、权限、协议、CI workflow 或交付成员；NO MIGRATION REQUIRED。F6_LOCAL_REVIEW / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO；完整 Lab WAIVED 非 PASS，G5/D4/restore 未验证，历史 Attempt 不复用。 CI 全绿与合并后再开展 F7 正式材料晋级前审查；新 main/双 seal/五源/Kit/RID、独立完整 Host Preflight、业务后台/外围隔离、保护快照、精确 grants 和新 Attempt 单次授权、Challenge/ACK、G5 与解除隔离的独立准入保持。禁止自动重新提交或恢复整机。
+
+### 0T.8 F7 — 正式首装材料晋级前收口审查（本地待审，非晋级/安装授权）
+
+**F6 已合并 dev；F7_LOCAL_REVIEW / F6_MERGED_DEV_CI_VERIFIED / PROMOTION_AUTH_PENDING / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO。** 2026-12-18 UTC 在隔离 MCP-workspace 中完成本批审阅；分支 `docs/runtime-r6-f7-first-install-promotion-audit` 自最新 `origin/dev@b9f6d2923e72ac97ea9b877c53785bdae507ee17` 开立，仅改中文文档。已审 AGENTS §4、标准 CI、change_scope、publish-images、F3 独立 workflow、安装合同、计划/依赖图/worklog、0T/0N 与 G5；无本地 lint/build/test、无生产写入、无 F7 提交/推送。以下区分 GitHub 实际证据、源码静态审阅、历史操作者回执与尚需现场新鲜验收。
+
+#### F7.1 实际远端与解释器证据
+
+| 阶段 | 最终 head / PR | 实际 CI / squash dev |
+| --- | --- | --- |
+| F1 owned reload 比较 | [#3122](https://github.com/sanqin888/sanqinMVP/pull/3122) `59894207e04cc863f8d5a7e02785e33ffc39e4ff` | [#7969](https://github.com/sanqin888/sanqinMVP/actions/runs/50291911183) SUCCESS / `f324a05b31cecf88b48d838a249018a0344ef2ea` |
+| F2 partial StopPost 分类 | [#3123](https://github.com/sanqin888/sanqinMVP/pull/3123) `5fc9bc795a8fbebed28db7303b5b0c7fe81a907a` | [#7971](https://github.com/sanqin888/sanqinMVP/actions/runs/50305310824) SUCCESS / `36aec92bc0786f9a51c1166292c06e34c44ba552` |
+| F3 真实 scoped 原语 | [#3124](https://github.com/sanqin888/sanqinMVP/pull/3124) `b97a84b1cd7347a80d89b31706838c783789abf5` | [#7973](https://github.com/sanqin888/sanqinMVP/actions/runs/50346102166) 10/10 SUCCESS + [real-systemd](https://github.com/sanqin888/sanqinMVP/actions/runs/50346102376) SUCCESS / `96e382f3ff9cf7559fb8c3ca4422a1e165b0ab94` |
+| F4 静态全链路 | [#3125](https://github.com/sanqin888/sanqinMVP/pull/3125) `77b1c709f001873098a3c0366b4b8ae574b47643` | [#7975](https://github.com/sanqin888/sanqinMVP/actions/runs/50356309528) scope SUCCESS，9 按纯文档跳过 / `88e64096a7b7d17098c1ba9a80990c5fcfa348bd` |
+| F5 容量模型 | [#3126](https://github.com/sanqin888/sanqinMVP/pull/3126) `735f8a42d183570d4e4022a7e8de0b47f885d41c` | [#7977](https://github.com/sanqin888/sanqinMVP/actions/runs/50362504365) SUCCESS / `2936eaa1085cbd6465fcbe25b341adf2daf2ce58` |
+| F6 时间合同 | [#3127](https://github.com/sanqin888/sanqinMVP/pull/3127) `ffccd7aee24758064ecc39fbedc13c247f54b53a` | [#7979](https://github.com/sanqin888/sanqinMVP/actions/runs/50377340772) 4 SUCCESS、6 范围跳过；合并 `b9f6d2923e72ac97ea9b877c53785bdae507ee17` |
+
+F7 重新读取上述各 PR 实际 head Actions，而非仅抄日志。F6 最终 PR head 未变化，CI #7979 attempt 1 于 20:40:32Z success；ci-change-scope、ops-checks、api-checks、build-test (api) 均成功，六未选业务 lanes skipped，aggregate 明确 require selected prerequisites，非绕 gate；同一已授权 PR squash merge 成功，无失败修复。合并后的独立 dev push [#7980](https://github.com/sanqin888/sanqinMVP/actions/runs/50384251248) 首次观察仍运行，不用 PR CI 冒充该 push 通过。
+
+实际读取 F6 ops-checks job 155419931617 日志：Mac 3.14.10 Linux offline 262 tests OK；标准 runner `python3` Release 全套 **1928 tests / 925.242s OK**；明确 setup 并版本检查的 CPython **3.10.22** Release 全套 **1928 tests / 1270.733s OK**；Runtime 默认 1086 tests OK、精确 C1 3.12.15 回归 412 tests OK。默认 runner Release 步未独立打印精确 patch 版本，不将 Mac 3.14.10 误当默认解释器。模型的时钟/文件/Docker/manager 模拟不能充当现场容量计时；CI 作业运行时间也不是生产 27 成员耗时。
+
+F3 real-systemd job 155311001858 实际日志独立重核：run 50346102376 attempt1、checkout `2cc641ceeed2c2c9cbc1ce4123536f15718e47d5`、installer SHA256 `b99db9a08f87f35ab12aab900a7c7e5ad25b41718d55f8339d5245b1d5f63156`、systemd 249.11-0ubuntu3.23、Python 3.10.12；`R6_E5_F3_SCOPED_LAB_PASS`、historyResetObserved=2、serviceProjectionMatched=2，productionCauseProven/completeInstallationValidated/restoreProven/authorizedToMutateProduction/canExecute=false。F6 diff 聚焦预算、调用前后检查与原件写入边界，未修改 F1 精确历史投影函数；F3 是历史真实原语、非 F6 最终源码真实整链重跑。独立 workflow 按路径仅触发 F3 实验，不将 F6 未触发该 workflow 说成 fresh real-lab PASS；若今后修改相关比较/实验范围须重审/必要时独立触发。
+
+#### F7.2 当前精确分叉、固定成员及材料边界
+
+GitHub compare 双向：main `d3acff2389f0804d3c5effd40ea2dd6405011a64`，dev `b9f6d2923e72ac97ea9b877c53785bdae507ee17`，共同祖先 `ecbdc93573d56bcf0fb2c3f3520b1c81a7c94fe1`；diverged dev ahead=6/behind=1，反向 ahead=1/behind=6 且 main 独有提交无增量文件。dev 侧 18 个文件：1 独立 lab workflow、5 文档、installer、lab 脚本及10测试（准确 compare 文件列表）；无 app、Prisma schema、migration、依赖清单、Compose、发布 workflow 或固定 Runtime 成员变化；晋级须重核实际最终差异/lineage，禁止 force、以旧 main 或 dev SHA 自称新正式 S。旧 main 的 CI #7968 run 50140103973 / publish #22 run 50148834768 及两个 commit statuses 均成功：archive SHA256 `a9ee763c585e852de3a9e321d5dd6c1f84929f948bebaf6bdb92373814b05b2e`；仅旧 S 历史证据，绝不套用于新 S。新 S 尚不存在。
+
+固定源码互核（`install_minimal_executor.py` RUNTIME_MEMBERS/HELPERS/SOURCES/CONTENT_PATHS、build_bundle.SOURCE_FILES、review_transition、B1-S3）：
+- 独立五 bootstrap：install_minimal_executor.py、release_contract.py、build_bundle.py、versioned_release_contract.py、runtime_trust.py；准确来源独立核验，root 私有 0700/0600 单链接、固定系统 CPython -I -S -B 与 FD，禁止从待验 kit 运行代码。dev installer Git blob `38fa2a33a261f08cf6d088569e8574807c4a552f`（Git SHA1，不是 artifact SHA256）。
+- 17 Runtime 来源与生成 canonical runtime-release.json（18）；九 helper：deployment_plan、deployment_plan_store、collect_deployment_plan、release_job、maintenance_guard、migration_container、start_candidates、finalize_candidates、release_task（固定 ops/release/*.py）；三永久模板：docker.service、docker.socket、sanq-backup.service。27 项实际工具集合=17+Manifest+9，bootstrap 入口不安装到 Runtime。32 kit=原 archive 1+源码 27（17+9+bootstrap入口1）+drop-in 3+delivery.json 1。scoped lab 与测试不是交付成员。
+- 对历史安装来源 `a84b72007e6b4e82c981101e56c897355757c0ff` 与准确 dev **逐一独立 GitHub fetch 17×2 blob**，避免旧源→dev 423 commits 的 compare 300 文件截断。15/17 相等：docker-compose.yml、四 backup 文件（backup-db.sh、sanq-backup-protected-nginx、sanq-backup.service、sanq-backup.sudoers）、ops/runtime 九文件（build_bundle.py、audit_compose_cutover.py、audit_release_provenance.py、inspect_layout.py、stage_bundle.py、runtime_trust.py、versioned_release_contract.py、plan_versioned_install.py、runtime-layout.v1.json）及 verify-runtime-readiness.sh。仅如下两成员不同，符合 ALLOWED_CHANGES：
+  - ops/release/deploy_release.py：`5e15be3a2bc9aafc68acf50d5ee3128114449973` → `dfa37d9c24521b657a1491dc0ee00dbaf8ee3edc`。
+  - ops/release/release_contract.py：`3b5c2e35dd316207533c23e7604c09c069ccfa28` → `3ce3a0a5889ed94d08dbb3e64eaaa741d1ad6759`。
+- 这是仓库固定成员对象比较，不是现场 18/18 或真实新 archive/kit 验证。0T.1 I3 原 18/18 & 10 absent 是历史回执；旧原 archive 已知 SHA256 `8bd4d6c3d6ad1a942841c8cd7c81d47067c70f553bc4f445120ed60fe3323c84`，保存原件/独立认证，勿等 2027-01-06 原 Actions 到期。新正式新 S 的一切原件、Manifest、archive seal、pack/verify/plan、材料保留/RID 尚未形成；任何非允许差异 NEEDS_PLATFORM_REVIEW，不能放宽。
+
+#### F7.3 新鲜生产只读采样及时间合同
+
+2026-12-18 20:42:24Z MCP system/status、Docker compose ps 含 stopped：api/web/ubereats-worker/db 四容器均 healthy、运行约6天、映射均 loopback；Application 源为 `ff5be8d5f3fefe2b30861fe59c1b859e110ce3b8`，DB postgres:15-alpine；Docker service、MCP tunnel active；根盘58GiB，余34GiB（42% used）；内存1.9GiB、available约1.0GiB，swap已用626MiB；load .26/.39/.36。独立只读 _prisma_migrations 计数 applied=204、rolled_back=1、unresolved=0。MCP git_status 为 GitHub main+部署镜像观察、非现场 Runtime Git 工作树。以上样本不是完整 Host Preflight、备份恢复证明、后台排空、锁/marker/grants/私有原件或健康业务验收；均须新轮 root/操作者证据，不读取凭据或私有文件、不写生产。本历史 E5 的首页308跟随及人工业务回执仍待独立补证。
+
+F6 生效于合并源码：正式初段600s（独立只读300s）、工具固定900s含目录/外层/终末，每项最多300且不超过余量；其他正常阶段300s、manager最多30s、两人工协议等待各≤1800s并受同一 run 7200s 剩余约束；run adapter 入口计时，systemd Start7200/StopPost900、Mac10000 独立不变。当前正常 ContextVar 只限已有 owner，next_phase 先核旧 deadline 再 min 全任务期限；工具 leaf 最终 outer recheck 后恢复 stage deadline，完整末尾再转阶段；completion/marker unlink/return identity 检查不接受逾期成功。独立 containment 与 StopPost 不继承过期正常预算；已发起同步 write/fsync/unlink 不可保证硬抢占，其部分/未知效果要保留。固定 SANQ_INSTALL_BUDGET 仅诊断，不能授予操作权。初段七轮43/86s、工具92–94 contexts 的8/10s、单项301s、晚阶段/总期限负例由 CI 两解释器模型验证；无真实生产七轮+freeze/recovery 或工具全部真实复核容量。900s/92–94 仅约9.6–9.8s/context 的理论上界（扣除其他操作前），不是安全余量承诺；历史117s/三轮独立预检不代表完整七轮、也不证明 F6 新正式预检。保持所有复核和已批准时间合同，不将1h人工声明解释为整链硬截止；真实容量风险仍需用户确认和逐阶段记录。未在本批静态限定范围发现需立即扩大修复范围的确定性新缺陷；不声称穷尽全部环境或失败路径。
+
+#### F7.4 晋级、正式材料和现场剩余门禁（顺序，逐项独立授权）
+
+1. **本地审阅 → 用户授权 F7 PR/dev CI → 用户独立晋级 main。** 对最终 dev/实际 main 分叉、工作区、所有变更与最终 dev push 再核，未通过不晋级。change_scope.py 明确 main push 全 lanes；publish-images 仅同仓 main push CI success 触发，核精确新 S 的完整 CI 及 publish 两镜像 immutable tag/digest、proof artifact、独立 runtime archive digest status 和 paired-image status SUCCESS，保存原件，不能复用旧 seal、PR CI、dev push 或拼接异 SHA。仅发布代码/镜像材料，不等于应用部署。
+2. **新五源/原件 → 惰性 Kit → 新 RID → 独立 full Host Preflight。** 准备新 S 原归档与旧已封签 archive、独立五源直接 Git blob/原字节、Mac 固定解释器/hostkey、kit pack/verify/plan，逐成员重新核对、独立保管；新的 root bootstrap/retain 另批授权、create-only、核准确 RID/readback，不覆盖历史事故/材料/Attempt。涉及生产落盘须在该批已审保护措施下执行。新鲜独立 host-preflight 真实全三轮及最终复核 RC0、READONLY_HOST_PREFLIGHT_OBSERVED，所有授权位 false、记录时间/API ≥3000、双锁/marker/namespace、17+Manifest、配置、迁移、容器/盘、前置、备份、有效配置及宿主 Systemd；失败或任何身份/容量异常不进入提交。不得用旧117s或 MCP status 代替。
+3. **独立维护准入。** 非营业窗口、实时 backup≤26h、归档/远端内容和独立恢复/救援；旧 Google Drive 403 额外读豁免不自动延续。新保护快照由另授权执行并独立核 available/时间/单盘/真实来源，不替代冻结后 Challenge。新鲜四容器 ID/StartedAt/策略/原 App+Runtime bytes、锁/marker/历史 retention、无其他活动、精准 grant、备份/定时/APT 冲突/权限。原 Nginx Origin+PUBLIC 32/32 与 Clover/Uber/POS/Admin、provider callback/直连/隧道/订单队列、reconcile/outbox/scheduled/payment/accounting/retention 等后台写入要有独立受审控制、实际排空/租约与未知重试证据，在 installer 启原应用、恢复 restart policy、清 marker 后仍持续至 G5/独立恢复批准；仅503/UI/无请求不充分。无法证明且无经审安全替代即 NO-GO；不得擅改 .env/Compose 或放宽 readiness。备份 timer/宿主任务窗口前重核。
+4. **另获精确一次 Submit 和 AWS 本轮创建授权。** 新 S、Kit、RID、Mac Attempt create-only/offhost 空及私有、固定 SSH+TTY，精确两 submit/evidence argv grants（非全量免密）。单次 START 后不重交，无论超时/断线；历史 R4/R5/E5 Attempt 全保留。原双锁、同代 manager/source、intent/marker、三临时 gates、writer/handoff、原ID冻结/Recovery retention 与 DB 保持。仅在准确新冻结后 Challenge 下创建指定快照；独立 sanq-operator CloudShell STS/instance/snapshot read-only 见证核真实身份/时间/单盘/available，Mac 独立批准并 fsync/readback/index ACK，VM 复核。预保护点或旧 Root 例外无替代效力。
+5. **完成证据 → G5 → 独立复业。** 同代 manager/clean StopPost 与原件检查、27工具/三永久 gates/原App和DB、policy、readiness、锁/marker及离机证据，按批准撤回仅本轮 grant；preclear completion/marker absent/systemctl RC0 不单独证明成功。保持独立业务控制。另批真实 G5 plan（prepare --save 会按 digest pull、无网络只读 SQL inventory probe 与持久 plan）准确目标 S、实际 plan ID、密码 sudo/固定 SSH status/show-plan/logs/TTY，未 apply 时 RELEASE_INCOMPLETE / NO_RECORDED_MAINTENANCE/canExecute=false 是可解释预期；禁止为获得成功标签 apply/rollback/migrate 或伪造。异常/UNKNOWN 不自动恢复。仅独立批准恢复隔离/定时/外围后完成公网、Origin、业务实测。
+6. **事故/恢复分离。** 任何 FAILED/BLOCKED/UNKNOWN 保留原始现场同代证据，先只读核 PID/双锁/清单/marker/工具/容器；F2 两标签不授予清理权，I3 只适用于已证明的准确事故状态，工具部分写入以后不得简单套用旧安全退出。不得重提、强杀、自动清 marker、重启 writer 或恢复整机覆盖数据。保护点 available 不是 restore；D4 全量故障/独立恢复实例、VM/DB 恢复实演仍 DEFERRED/NOT_RUN，restoreProven=false；完整 Lab 前置用户既往 WAIVED（非 PASS），G5_FORMAL_E2E_NOT_RUN，C1/自建CPython/R2保持暂停不取消。
+
+**F7 交接：** 仅本地文档审阅，未晋级、发布、部署、快照、生产写入、重交或执行安装/G5；NO MIGRATION REQUIRED。新正式 S 与上述现场门禁仍未达。等待操作者明确审阅/授权 F7 远端，不能把本次审阅标为正式材料或生产准入 PASS。
 
 ## 0S. 2026-12-17 UTC — R6-H6 现场证据 / R6-I 来源观察性能与预算
 
