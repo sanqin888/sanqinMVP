@@ -1,6 +1,16 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
-## 2026-12-19 UTC — Runtime R6-E5-F7 现场失败及安全退出 / F8 时间精度修复（本地待审）
+## 2026-12-19 UTC — Runtime R6-E5-F9 正式首装材料重新晋级前收口审查（本地待审）
+
+F8 [PR #3130](https://github.com/sanqin888/sanqinMVP/pull/3130) 最终 head `d49aff3d3df54c40892a36e70f2e515f78b0c3bf`，[CI #7987](https://github.com/sanqin888/sanqinMVP/actions/runs/50501532537) SUCCESS（4 成功、6 按范围跳过），squash dev `657dd3188a0ef29281f2fe42f071a0b5817ebb12`；head 与 squash 的 21 文件补丁一致。实际 ops 日志：Release 默认解释器 1938 项 / 619.878s，真实 CPython3.10.22 1938 项 / 846.400s，Mac CPython3.14.10 Linux 离线 264 项、Runtime 1086 项、C1 CPython3.12.15 412 项均 OK；默认解释器精确补丁版本未打印。独立 dev push [CI #7988](https://github.com/sanqin888/sanqinMVP/actions/runs/50505549575) 初审运行中，远端交付前复核已 SUCCESS（4 成功、6 按范围跳过）；晋级前仍须重新核最新 dev 精确 CI，不得以 PR CI 替代。
+
+F9 从最新干净 origin/dev 建立独立文档分支；main `de79704de81935fbf5d8c9505214cd34258ac4b0`、dev `657dd3188a0ef29281f2fe42f071a0b5817ebb12` 共基 `af82229945f4e73b74ee0b93b77e041d081a54fe`，各自领先/落后 1，main 独有提交无文件增量，dev 只 F8 6源/9测试/6文档；无业务/App、schema、migration、依赖清单、workflow 变更。固定 Runtime 17×2 blob 认证仅既有两文件差异；合规历史 F1–F6 CI、F3 scoped systemd249 实验、F7 main CI/双 seal、旧 Runtime 工件及现场原件见 [FI-MAC-1B9 §0T.10](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。旧 App 只读样本健康，不是全量新 Host Preflight。
+
+F7 阻断发生在 150s 的初段，尚无冻结、见证、ACK、工具写入阶段真实容量；113s 独立预检不证明后续。保持 F6 300/600/900 秒分段、单项最多300s、独立7200s任务/900s StopPost、客户端及 live exchange 各自预算；不得将一小时操作者申报窗或部分样本当真机容量证明。重新晋级前核实最新双向精确差异及 CI；新 main 全 CI/双 seal、全新材料及现场权限另批。新窗须另核原 App 启动/持续后台候选与配置、业务隔离及恢复后的 G5 持续隔离；旧 Session/Drive 豁免不自动继承。失败或 UNKNOWN 一次消耗，保留原件，不重交、不自行清理；intent-only 的独立技术退出不能用于已冻结/写入的事务。G5 真 plan 另批（不用 apply/rollback/migrate），独立复业和恢复门禁不减。
+
+F8_MERGED_DEV_PR_CI_VERIFIED / F9_LOCAL_REVIEW / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO；完整 Lab 前置豁免非 PASS，G5_FORMAL_E2E_NOT_RUN，D4 deferred，restoreProven=false。
+
+## 2026-12-19 UTC — Runtime R6-E5-F7 现场失败及安全退出 / F8 时间精度修复（历史本地审阅；实际远端核验见上节）
 
 F7 已晋级并正式单次实测：main `de79704de81935fbf5d8c9505214cd34258ac4b0` / [PR #3129](https://github.com/sanqin888/sanqinMVP/pull/3129) / [CI #7986](https://github.com/sanqin888/sanqinMVP/actions/runs/50434491158) / [publish #23](https://github.com/sanqin888/sanqinMVP/actions/runs/50438374047)。材料/预检/隔离通过，但 VM Python3.10.12 的四容器真实 RFC3339Nano StartedAt 被 saved-writer 解析拒绝；13:18:37Z SAVED_WRITERS/ORIGINAL_RECORD BLOCKED，13:18:59Z StopPost INTENT_MARKER_ONLY BLOCKED。原 intent/marker/三临时 gate 已生成，writer 原件未落、未冻结/安装工具/Challenge/ACK/G5。操作者独立批准的技术安全退出及原系统恢复已通过，旧 Runtime 18/18、10 新文件 absent、4/4 原容器与32/32 retention 保持；公网 5/5 200、Origin 4/4 readiness/menu 200 与根路径正常308；业务人工 Admin/POS、timer catch-up 回执未收到，不扩大解释为 G5 或恢复证明。
 
