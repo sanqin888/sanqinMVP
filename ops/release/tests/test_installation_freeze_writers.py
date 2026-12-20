@@ -82,6 +82,66 @@ class InstallationFreezeWritersTests(unittest.TestCase):
         self.assertEqual(set(self.saved.record_path().parent.iterdir()),
                          {self.saved.record_path(), self.gate.intent_path()})
 
+    def test_force_stopped_api_with_exit_137_still_requires_same_identity_and_all_freeze_checks(self):
+        def force_stop(role, action):
+            if role == "api" and action == "stop":
+                self.docker.containers[self.docker.ids[0]]["State"].update(
+                    ExitCode=137, OOMKilled=False, Health={"Status": "unhealthy"})
+        self.after_mutation = force_stop
+        result = self.observe()
+        self.assertEqual(result["outcome"], "INSTALLATION_WRITERS_FROZEN")
+        self.assertEqual(len(self.actions), 6)
+        self.assertFalse(result["canExecute"])
+        self.assertFalse(result["operationSuccessProven"])
+
+    def test_primary_rejection_is_retained_across_later_containment_failures(self):
+        events = []
+        token = installer._installation_diagnostic_begin("run", "a" * 40, "b" * 64, True)
+        self.addCleanup(installer._INSTALL_DIAGNOSTIC.reset, token)
+
+        def emit(state, event, reason):
+            if state is not None:
+                events.append((state["current"], event, reason))
+
+        def lost_replies(role, action):
+            if len(self.actions) == 1:
+                raise ReleaseContractError("private primary result")
+            if len(self.actions) == 3:
+                raise OSError("private containment result")
+
+        with patch.object(installer, "_installation_diagnostic_emit", side_effect=emit):
+            self.assert_fenced_failure(lost_replies)
+            installer._installation_diagnostic_blocked(ReleaseContractError("fixed wrapper"))
+        self.assertEqual(len(self.actions), 7)
+        failures = [row for row in events if row[1] in ("PRIMARY_REJECTED", "COMMAND_UNKNOWN", "BLOCKED")]
+        self.assertEqual(failures, [
+            (("WRITER_FREEZE", "API_DISABLE_RESTART_ADMISSION"), "PRIMARY_REJECTED", "CONTRACT_REJECTED"),
+            (("WRITER_CONTAINMENT", "UBEREATS_WORKER_DISABLE_RESTART_ADMISSION"), "COMMAND_UNKNOWN", "IO_ERROR"),
+            (("WRITER_FREEZE", "API_DISABLE_RESTART_ADMISSION"), "BLOCKED", "CONTRACT_REJECTED"),
+        ])
+
+    def test_primary_observation_failure_reports_identity_not_last_containment_command(self):
+        token = installer._installation_diagnostic_begin("run", "a" * 40, "b" * 64, True)
+        self.addCleanup(installer._INSTALL_DIAGNOSTIC.reset, token)
+        events = []
+
+        def emit(state, event, reason):
+            if state is not None:
+                events.append((state["current"], event, reason))
+
+        def mutate_mount(role, action):
+            if len(self.actions) == 1:
+                self.docker.containers[self.docker.ids[0]]["Mounts"][0]["Source"] = "/different"
+
+        with patch.object(installer, "_installation_diagnostic_emit", side_effect=emit):
+            self.assert_fenced_failure(mutate_mount)
+            installer._installation_diagnostic_blocked(ReleaseContractError("fixed wrapper"))
+        self.assertEqual(len(self.actions), 7)
+        self.assertEqual([row for row in events if row[1] in ("PRIMARY_REJECTED", "BLOCKED")], [
+            (("WRITER_FREEZE", "OBSERVE_API_IDENTITY"), "PRIMARY_REJECTED", "CONTRACT_REJECTED"),
+            (("WRITER_FREEZE", "OBSERVE_API_IDENTITY"), "BLOCKED", "CONTRACT_REJECTED"),
+        ])
+
     def test_saved_only_entry_never_executes_writer_mutations(self):
         with patch.object(installer, "_installation_writer_command", side_effect=AssertionError("mutation")):
             result = self.saved.observe()
@@ -257,6 +317,16 @@ class InstallationFreezeClientTests(unittest.TestCase):
                     read(args, deadline=installer.time.monotonic() + 60)
                 spawn.assert_not_called()
 
+    def test_bound_stop_client_rejects_noncanonical_flag_or_grace_even_with_valid_proof(self):
+        identifier = self.base.base.combined.docker.ids[0]
+        proof = (self.intent, self.writers, self.identity, "api", "stop")
+        for flag, grace in (("--time", "30"), ("--timeout", "30"), ("-t", "31")):
+            with self.subTest(flag=flag, grace=grace), \
+                 patch.object(installer.subprocess, "Popen") as spawn, self.assertRaises(ReleaseContractError):
+                installer._bounded_host_client([*installer.DOCKER, "stop", flag, grace, identifier],
+                                               deadline=installer.time.monotonic() + 60, _writer=proof)
+            spawn.assert_not_called()
+
     def test_stop_gets_45_seconds_for_30_second_docker_grace_and_others_keep_30(self):
         identifier = self.base.base.combined.docker.ids[0]
         for action in ("stop", "disable-restart"):
@@ -271,6 +341,45 @@ class InstallationFreezeClientTests(unittest.TestCase):
                     with self.assertRaises(ReleaseContractError):
                         installer._installation_writer_command(self.intent, self.writers, self.identity, "api", action, deadline=100)
                     kill.assert_called_once_with(process.pid, installer.signal.SIGKILL)
+
+    def test_command_ack_distinguishes_nonzero_exit_and_wrong_output_without_changing_contract(self):
+        token = installer._installation_diagnostic_begin("run", "a" * 40, "b" * 64, True)
+        self.addCleanup(installer._INSTALL_DIAGNOSTIC.reset, token)
+        events = []
+
+        def emit(state, event, reason):
+            if state is not None:
+                events.append((state["current"], event, reason))
+
+        identifier = self.base.base.combined.docker.ids[0]
+        for output, code, expected in (
+                (b"private stdout", 2, "API_STOP_EXIT"),
+                (b"private stdout", 0, "API_STOP_OUTPUT"),
+                # Actual Docker 28.0.4 F10-B1 stdout: rc=0 is not a valid receipt.
+                (("Flag --time has been deprecated, use --timeout instead\n" + identifier + "\n").encode(),
+                 0, "API_STOP_OUTPUT"),
+                ((identifier + "\n").encode(), 0, None)):
+            with self.subTest(expected=expected), \
+                 patch.object(installer, "_installation_diagnostic_emit", side_effect=emit), \
+                 patch.object(installer.subprocess, "Popen",
+                              return_value=self.client.process(output=output, error=b"private stderr", code=code)), \
+                 patch.object(installer.os, "killpg"):
+                events.clear()
+                installer._installation_diagnostic_checkpoint("WRITER_FREEZE", "FREEZE_AND_VERIFY")
+                if expected is None:
+                    installer._installation_writer_command(self.intent, self.writers, self.identity, "api", "stop",
+                                                           deadline=installer.time.monotonic() + 60)
+                else:
+                    with self.assertRaises(ReleaseContractError) as caught:
+                        installer._installation_writer_command(self.intent, self.writers, self.identity, "api", "stop",
+                                                               deadline=installer.time.monotonic() + 60)
+                    installer._installation_diagnostic_blocked(caught.exception)
+                actions = [row for row in events if row[1] in ("COMMAND_ENTER", "COMMAND_ACK", "BLOCKED")]
+                self.assertEqual(actions, [
+                    (("WRITER_FREEZE", "API_STOP_ADMISSION"), "COMMAND_ENTER", "NONE"),
+                    (("WRITER_FREEZE", expected), "BLOCKED", "CONTRACT_REJECTED") if expected else
+                    (("WRITER_FREEZE", "API_STOP_OUTPUT"), "COMMAND_ACK", "NONE"),
+                ])
 
     def test_bad_proof_database_role_output_failure_or_expired_budget_never_counts_as_success(self):
         args = installer._saved_writer_args(self.intent, self.writers, self.identity, "api", "stop")

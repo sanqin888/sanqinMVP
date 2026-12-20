@@ -47,6 +47,32 @@ class DiagnosticTransportTests(unittest.TestCase):
         self.assertNotIn(b"fixture-secret", payload)
         self.assertEqual((stdout.getvalue(), stderr.getvalue()), ("", ""))
 
+    def test_writer_diagnostics_are_fixed_bounded_advisory_and_never_echo_command_output(self):
+        installer._installation_diagnostic_checkpoint("WRITER_FREEZE", "FREEZE_AND_VERIFY")
+        installer._writer_action_checkpoint("api", "stop", "ADMISSION")
+        installer._writer_action_event("COMMAND_ENTER")
+        installer._writer_action_event("COMMAND_ACK")  # Wrong check: must not imply acknowledgement.
+        installer._writer_action_checkpoint("api", "stop", "OUTPUT")
+        installer._writer_action_event("COMMAND_ACK")
+        installer._writer_action_checkpoint("api", "stop", "EXIT")
+        installer._installation_diagnostic_failure(ReleaseContractError("private stderr"), "PRIMARY_REJECTED")
+        installer._installation_diagnostic_failure(OSError("private path"), "COMMAND_UNKNOWN")  # Not containment.
+        installer._installation_diagnostic_checkpoint("WRITER_CONTAINMENT", "CONTAINMENT")
+        installer._writer_action_checkpoint("ubereats-worker", "stop", "READ_TIMEOUT")
+        installer._installation_diagnostic_failure(OSError("private path"), "COMMAND_UNKNOWN")
+        payloads = [call.args[0] for call in self.send.call_args_list]
+        self.assertEqual(len(payloads), 6)
+        self.assertIn(b"check=API_STOP_ADMISSION event=COMMAND_ENTER reason=NONE", payloads[1])
+        self.assertIn(b"check=API_STOP_OUTPUT event=COMMAND_ACK reason=NONE", payloads[2])
+        self.assertIn(b"check=API_STOP_EXIT event=PRIMARY_REJECTED reason=CONTRACT_REJECTED", payloads[3])
+        self.assertIn(b"stage=WRITER_CONTAINMENT check=CONTAINMENT event=ENTER", payloads[4])
+        self.assertIn(b"check=UBEREATS_WORKER_STOP_READ_TIMEOUT event=COMMAND_UNKNOWN reason=IO_ERROR", payloads[5])
+        self.assertTrue(all(len(payload) <= 512 and b"private" not in payload for payload in payloads))
+        self.send.side_effect = BlockingIOError()
+        installer._writer_action_checkpoint("web", "stop", "OUTPUT")
+        installer._writer_action_event("COMMAND_ACK")
+        self.assertEqual(self.send.call_count, 7)
+
     def test_normal_budget_diagnostic_is_fixed_bounded_and_advisory(self):
         stdout, stderr = io.StringIO(), io.StringIO()
         with contextlib.redirect_stdout(stdout), contextlib.redirect_stderr(stderr):

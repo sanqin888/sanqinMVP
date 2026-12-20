@@ -1,0 +1,34 @@
+name: Runtime R6-E5 F10-B writer freeze lab
+
+# Scoped diagnostic experiment, not a new production/ordinary release gate.
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - '.github/workflows/r6-e5-writer-freeze-lab.yml'
+      - 'ops/release/r6e5_writer_freeze_lab.py'
+      - 'ops/release/tests/test_r6e5_writer_freeze_lab.py'
+
+permissions:
+  contents: read
+
+jobs:
+  real-writer-freeze:
+    if: github.repository == 'sanqin888/sanqinMVP' && github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-22.04
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [graceful, forced, lost-response]
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+
+      - name: Isolated actual Docker and PID 1 writer experiment
+        env:
+          LAB_CASE: ${{ matrix.case }}
+        run: |
+          set -euo pipefail
+          sudo --preserve-env=GITHUB_ACTIONS,RUNNER_ENVIRONMENT,GITHUB_REPOSITORY,GITHUB_REF,GITHUB_BASE_REF,GITHUB_WORKFLOW,GITHUB_EVENT_NAME,GITHUB_RUN_ID,GITHUB_RUN_ATTEMPT,GITHUB_SHA,GITHUB_WORKSPACE /usr/bin/python3 -I -S -B ops/release/r6e5_writer_freeze_lab.py orchestrate "$LAB_CASE"
