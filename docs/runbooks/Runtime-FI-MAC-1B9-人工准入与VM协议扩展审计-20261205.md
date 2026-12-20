@@ -1,6 +1,6 @@
 # Runtime FI-MAC-1B9 — 人工批准原件、VM 快照协议兼容与有限等待窗口审计（2026-12-05）
 
-> **当前状态（2026-12-20 UTC）：F8_F9_FORMAL_INSTALL_FAILED / R1–R4_ORIGINAL_SERVICE_RESTORED / F10_A_LOCAL_REVIEW / ROOT_CAUSE_UNRESOLVED / PRODUCTION_NO-GO。** 见 §0T.11；F8/F9 实际首装未取得冻结后 Challenge、OFFHOST ACK 或工具安装，失败 Attempt 禁止重交。旧业务加载验收通过，不代表安装完成、G5 实证或 D4 restoreProven。F10-A 诊断修复不是已证实的根因修复；下一批须依隔离复现确定根因与修复、另行审批晋级。历史完整 Lab 豁免非 PASS、D4 deferred、restoreProven=false。
+> **当前状态（2026-12-20 UTC）：F8_F9_FORMAL_INSTALL_FAILED / R1–R4_ORIGINAL_SERVICE_RESTORED / F10_A_MERGED_DEV_CI_VERIFIED / F10_B1_LOCAL_REVIEW / ROOT_CAUSE_UNRESOLVED / PRODUCTION_NO-GO。** 见 §0T.11；F8/F9 实际首装未取得冻结后 Challenge、OFFHOST ACK 或工具安装，失败 Attempt 禁止重交。旧业务加载验收通过，不代表安装完成、G5 实证或 D4 restoreProven。F10-A 诊断修复不是已证实的根因修复；F10-B1 为本地隔离实验候选，尚未实演，须依实际隔离证据确定根因与修复、另行审批晋级。历史完整 Lab 豁免非 PASS、D4 deferred、restoreProven=false。
 
 ## 0T. 2026-12-18 UTC — R6-E5 现场阻断、安全退出、F1/F2/F3 已合并与 F4 全链路审计
 
@@ -224,7 +224,7 @@ F9 仅六份中文文档；无源码变更，无本地 lint/build/test，未推�
 
 ### 0T.11 F10 — F8/F9 真实冻结事故、旧 App 恢复、诊断修复候选（2026-12-20 UTC）
 
-**F8_F9_FORMAL_INSTALL_FAILED / R1–R4_ORIGINAL_SERVICE_RESTORED / F10_A_LOCAL_REVIEW / ROOT_CAUSE_UNRESOLVED / PRODUCTION_NO-GO。** 原任务失败、不得重交。F10-A 只修复确定的诊断缺陷；不能依据此修改直接宣告生产根因已修复。R6-E5 未完成、G5_FORMAL_E2E_NOT_RUN、D4 deferred、restoreProven=false。完整 Lab 既往豁免不等于通过。
+**F8_F9_FORMAL_INSTALL_FAILED / R1–R4_ORIGINAL_SERVICE_RESTORED / F10_A_MERGED_DEV_CI_VERIFIED / F10_B1_LOCAL_REVIEW / ROOT_CAUSE_UNRESOLVED / PRODUCTION_NO-GO。** 原任务失败、不得重交。F10-A 只修复确定的诊断缺陷；不能依据此修改直接宣告生产根因已修复。R6-E5 未完成、G5_FORMAL_E2E_NOT_RUN、D4 deferred、restoreProven=false。完整 Lab 既往豁免不等于通过。
 
 #### A. 正式来源和新材料、现场准入
 
@@ -244,11 +244,18 @@ F9 仅六份中文文档；无源码变更，无本地 lint/build/test，未推�
 - R3 原 Nginx symlink/effective SHA 恢复且旧 worker drained；第一次验收脚本以旧 /en/pos 404 阻断（真正 canonical /en/store/pos），后续仅继续未执行项，不重新 reload。Clover 原容器 start 后单个泛化 assertion 中断；独立只读核同一 ID/image/policy、运行、4个注册连接且错误0，未重启。R3 final 恢复三原 timer（APT Persistent catch-up 正常触发、backup 下一 08:30Z）、最终 HTTP 11/11，四原业务 container lifetimes 未再变，失败任务仍失败未重交。R1/R2/R3 独立回执：/root/sanq-f8f9-r1-r23gijg2、/root/sanq-f8f9-r2-uv79tncx、/root/sanq-f8f9-r3-final-ehlv5avx。
 - R4 操作者明确实测确认：顾客主页和菜单正常加载；Admin 登录后后台、订单页正常加载；原 POS 设备登录后点餐页/订单列表正常加载。只记为旧业务实测范围内恢复，不冒充真实下单/支付/退款、timer 后续完成、全 DB restore 或 Runtime G5。
 
-#### D. F10-A 本地诊断修复、回归与后续门禁
+#### D. F10-A 诊断修复已交付、回归与后续门禁
 
 - 干净 dev `c20b1213a1148d104d9c0e54258519fbb5122e10` 独立分支 `fix/runtime-r6-f10-writer-freeze-containment`；精确 installer blob `131c5702fe3ae47b475eb798c9e43b9ee51bdd12` 与归档源相同。完整 AGENTS、CI/scope、相关历史计划/合同/诊断及冻结测试审阅。本地既有 owner 实现固定 writer role/action 与 client admission/deadline/launch/read/timeout/limit/wait/exit/decode/output、身份/host/state/健康与 source/runtime/config/filesystem/backup/storage/gate/DB 观察 checkpoint。WRITER_FREEZE／WRITER_CONTAINMENT／STOP_POST 独立诊断 stage，COMMAND_ENTER/COMMAND_ACK 区分仅 CLI 回执（不授予冻结）；主任务 PRIMARY_REJECTED 在 containment 前保留，所有未知回执另记 COMMAND_UNKNOWN，最终 BLOCKED 恢复第一拒绝 checkpoint；独立 StopPost 每个未知动作可单独定位，最终状态确认后有未知依然拒绝。≤512B 非阻塞固定 journal、无 raw exception/stdout/stderr/argv/容器 ID/secret，失败不改变命令语义/边界。无重试新增、无 DB/业务/CI/workflow/依赖/权限/协议/schema/成员变更，F6 预算、双锁/严校验和失败保持冻结不放宽。
-- 三测试文件七新增测试：固定 bounded journal 及失败、API 137 仍须完整观察/不可作成功授权、第一拒绝与后续 containment unknown 分离、零退出 exact stdout 与非零/错输出不同的 ACK、正常冻结身份漂移主因保留、StopPost 两 unknown 六动作不重复并拒绝、全部命令回执后的策略漂移仍精确拒绝。现有 CI 默认 Release、CPython3.10、Mac3.14.10、Runtime/C1 lanes 依 scope 执行。实际四个源码/测试 diff 在隔离 scratch 基于原 Git blob 以 git apply --check --whitespace=error-all 核验、静态应用后核新 blob，Python 3.10 语法解析全部通过，不执行代码或测试。MCP 无 lint/build/test 权限，未运行；等待本地审阅、明确远端授权、实际 PR/独立 dev CI。无迁移。
-- F10-B 建议（待独立批准执行）：只在可丢弃隔离 VM/runner 上复现实际 Docker/Jammy systemd 与四精确角色合成 fixture，覆盖健康 writer 停止、API 30s后强退、已经停止的 stop、restart policy readback、CLI stdout/rc、manager 同代/锁/DB 原代检查、lost response、独立 StopPost；保全每一固定检查结果，不使用生产凭据/数据，不将任何测试当新生产授权。先定位可复现根因并作最小修复/回归。如不能复现，明确剩余未知并单独评估下一步，禁止仅凭 F10-A CI 或确知 exit137 直接重新晋级/START。原 App graceful shutdown 另事项需独立业务评估与授权。本地代码及文档尚未远端交付；没有生产变更、快照、重交、恢复或重新安装。
+- 三测试文件七新增测试：固定 bounded journal 及失败、API 137 仍须完整观察/不可作成功授权、第一拒绝与后续 containment unknown 分离、零退出 exact stdout 与非零/错输出不同的 ACK、正常冻结身份漂移主因保留、StopPost 两 unknown 六动作不重复并拒绝、全部命令回执后的策略漂移仍精确拒绝。现有 CI 默认 Release、CPython3.10、Mac3.14.10、Runtime/C1 lanes 依 scope 执行。实际四个源码/测试 diff 在隔离 scratch 基于原 Git blob 以 git apply --check --whitespace=error-all 核验、静态应用后核新 blob，Python 3.10 语法解析全部通过，不执行代码或测试。MCP 无 lint/build/test 权限，未运行；当时等待远端授权。现已交付：F10-A [PR #3133](https://github.com/sanqin888/sanqinMVP/pull/3133) 最终 head `0b234bf63bb310ae6d177ff8bcfeed31f807a9a3`，[CI #7995](https://github.com/sanqin888/sanqinMVP/actions/runs/50600575327) SUCCESS，squash dev `4b5a37437e5fde240c2f023a816af9417f2a91f6`；独立 dev push [CI #7996](https://github.com/sanqin888/sanqinMVP/actions/runs/50606632403) SUCCESS（两次均 4 成功、6 按范围跳过）。无迁移。
+- F10-B 建议（本地候选见 E）：只在可丢弃隔离 VM/runner 上复现实际 Docker/Jammy systemd 与四精确角色合成 fixture，保全每一固定检查结果，不使用生产凭据/数据。先定位可复现根因并作最小修复/回归。如不能复现，明确剩余未知并单独评估下一步，禁止仅凭 F10-A CI 或确知 exit137 直接重新晋级/START。原 App graceful shutdown 另事项需独立业务评估与授权。
+
+#### E. F10-B1 — 独立隔离真实原语复现实验计划与本地候选
+
+- F10-B1 从最新干净 dev `4b5a37437e5fde240c2f023a816af9417f2a91f6` 建立 `test/runtime-r6-f10b-writer-freeze-lab`，沿 F3 独立 PR lab 模式，仅三份实验/guard/workflow 文件与当前证据文档。实际所选 scratch 为 Debian 13、PID1 非 systemd，无 Docker/socket；MCP-workspace 无 lint/build/test 权限，不能执行真实隔离实验。三独立 GitHub-hosted Jammy runner（精确 systemd 249.11-0ubuntu3.23 / CPython3.10.12，实际 Docker client/server/API 版本记录；事故原件无可直接核对的 engine 版本，不宣称同版本）分别覆盖 graceful、API TERM 不退出经真实 30s stop 取得 137/non-OOM、真实 CLI 完成后实验边界注入 lost response。仅本地无网络静态合成 image（非 SanQ 应用、无 pull/push）和四精确角色/loopback 端口/合成 volume；DB 为健康合成进程，验证原代不被触碰，不冒充 PostgreSQL/业务验证。
+- 实验复用现有 `_freeze_saved_installation_writers`、`_installation_writer_command`、`_bounded_host_client`（只将 subprocess cwd 映射到隔离根，旁路记录合成 CLI stdout/stderr/rc）、`_installation_writer_observation` 与 `_contain_failed_installation_task`。固定 synthetic loaded deny gate、真实 PID1 transient service/同 InvocationID 的独立 ExecStopPost、实际两 flock 和合成原件字节/identity 检查；以受限 adapter 替代生产全量 gate/owner/source/retention/originals 采集以及 native journal 发射，仅在实验中记录固定 checkpoint ENTER、事件、真实 CLI 及最终状态，不扩大任何 production allowlist。止于合成结果核验，非正式 Host Preflight/全三 gate/全原件/真实数据库/全首装/G5/restore 证明。无新生产代码、业务/公共合同、Runtime/Kit 交付成员、依赖清单、权限或标准 CI 变更。
+- 实验判据：graceful 六动作真实 rc0/精确 stdout、冻结 observed、DB 原代与原件不变，独立真实 StopPost 在已退出 writer 上六动作各一次；forced 同一判据但 API 实际 grace 后 exit137/non-OOM，不能仅凭该状态宣告事故根因；lost-response 主阶段保留精确 PRIMARY_REJECTED、原集合 containment 安全拒绝，独立 StopPost 六动作各一次且保留 COMMAND_UNKNOWN、最终观察 stopped 仍非零拒绝。实验故意在已完成 run observation 后使 synthetic service 非零退出以触发真实独立 ExecStopPost，并且未预期主拒绝也保留 first rejection 供 StopPost。每个 case 每个 GitHub-hosted VM 独立，固定合成路径/身份、禁止已存在 SanQ 主机/项目/凭据、自托管 runner/替代 endpoint；禁止修改现有 `docker.service`、`docker.socket`、backup service、真实 App 或数据库，不自动复用、清理或启动历史事务。
+- 本地候选仅 CPython3.10 grammar 与 YAML 静态语法核对；尚未执行任何 repo lint/build/test 或实验，CI/PR 均待审阅与明确远端授权。真实实验若不符环境、出现未预期拒绝或证据不完整须 fail closed，保留实际日志；若三个实验按预期通过，仅证明该合成边界，不证明事故根因。F10-B2 按 PR 实际 logs/精确 first rejection 与原保全证据复审，能定位再最小修复/回归，不能定位则明确剩余未知，另议扩大隔离实验。原 App graceful shutdown 另需业务评估和授权。仍 PRODUCTION_NO-GO；G5 未验、D4 deferred、restoreProven=false、完整 Lab 豁免非 PASS，原失败 Attempt/RID/IID/manager/retention 不重交、不覆盖。NO MIGRATION REQUIRED。
 
 ## 0S. 2026-12-17 UTC — R6-H6 现场证据 / R6-I 来源观察性能与预算
 

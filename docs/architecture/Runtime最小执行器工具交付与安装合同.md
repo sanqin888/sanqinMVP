@@ -1,6 +1,10 @@
 # Runtime 最小执行器工具交付与安装合同
 
-## 2026-12-20 UTC — Runtime R6-E5-F10-A 冻结事故复盘与诊断修复（本地候选）
+## 2026-12-20 UTC — Runtime R6-E5-F10-B1 隔离冻结复现实验（本地候选）
+
+F10-A [PR #3133](https://github.com/sanqin888/sanqinMVP/pull/3133) 最终 head `0b234bf63bb310ae6d177ff8bcfeed31f807a9a3`，[CI #7995](https://github.com/sanqin888/sanqinMVP/actions/runs/50600575327) SUCCESS，squash dev `4b5a37437e5fde240c2f023a816af9417f2a91f6`；独立 dev push [CI #7996](https://github.com/sanqin888/sanqinMVP/actions/runs/50606632403) SUCCESS（两次均 4 成功、6 按范围跳过）。 实验复用现有 `_freeze_saved_installation_writers`、`_installation_writer_command`、`_bounded_host_client`（只将 subprocess cwd 映射到隔离根，旁路记录合成 CLI stdout/stderr/rc）、`_installation_writer_observation` 与 `_contain_failed_installation_task`。固定 synthetic loaded deny gate、真实 PID1 transient service/同 InvocationID 的独立 ExecStopPost、实际两 flock 和合成原件字节/identity 检查；以受限 adapter 替代生产全量 gate/owner/source/retention/originals 采集以及 native journal 发射，仅在实验中记录固定 checkpoint ENTER、事件、真实 CLI 及最终状态，不扩大任何 production allowlist。止于合成结果核验，非正式 Host Preflight/全三 gate/全原件/真实数据库/全首装/G5/restore 证明。无新生产代码、业务/公共合同、Runtime/Kit 交付成员、依赖清单、权限或标准 CI 变更。 仅隔离 runner 的 synthetic root、固定四角色、独立 lab workflow 和 scoped journal 证据；绝不新增正式入口或使用生产凭据/数据。本地未运行，F10_A_MERGED_DEV_CI_VERIFIED / F10_B1_LOCAL_REVIEW，ROOT_CAUSE_UNRESOLVED / PRODUCTION_NO-GO。详 [FI-MAC-1B9 §0T.11](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0t11-f10)。
+
+## 2026-12-20 UTC — Runtime R6-E5-F10-A 冻结事故复盘与诊断修复（已合并 dev）
 
 独立 F10 分支只调整 bootstrap installer 的诊断路径，新增固定 role/action/client phase、writer readback 细分检查、WRITER_FREEZE／WRITER_CONTAINMENT／STOP_POST 独立诊断 stage 的 COMMAND_ENTER/COMMAND_ACK（后者仅命令回执，不是冻结证明）、PRIMARY_REJECTED（首次拒绝在 containment 前记录）、COMMAND_UNKNOWN（精确动作未知）及最终不确定拒绝。仍采用单次 root-owned exact IDs、两个锁、原 gate、全 identity/config/mount/restart/policy/state/DB/source/backup 检查；不新增容器目标、Docker 命令、启动/恢复/重提权限，不改 30s stop/45s client、F6 预算、stdout 协议、文件 schemas 或完成 criteria。日志仍是固定非阻塞 journal ≤512B，无原始异常、容器 ID、argv、输出/秘密；诊断失败不是授权。独立 StopPost 继续原有六个精确动作最多各一次，未知回执即使最终观察 stopped 也不转成功。
 

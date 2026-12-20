@@ -1,6 +1,10 @@
 # Current 12-context dependency graph
 
-## 2026-12-20 UTC — Runtime R6-E5-F10-A 冻结事故复盘与诊断修复（本地候选）
+## 2026-12-20 UTC — Runtime R6-E5-F10-B1 隔离冻结复现实验（本地候选）
+
+F10-A [PR #3133](https://github.com/sanqin888/sanqinMVP/pull/3133) 最终 head `0b234bf63bb310ae6d177ff8bcfeed31f807a9a3`，[CI #7995](https://github.com/sanqin888/sanqinMVP/actions/runs/50600575327) SUCCESS，squash dev `4b5a37437e5fde240c2f023a816af9417f2a91f6`；独立 dev push [CI #7996](https://github.com/sanqin888/sanqinMVP/actions/runs/50606632403) SUCCESS（两次均 4 成功、6 按范围跳过）。 F10-B1 仅 Runtime/Ops 所属独立实验与离线 guard；生产实现与交付成员不变，未新增业务上下文依赖边/SCC、公共/持久合同或基线债务，标准 CI 不变，实验利用既有 owner 私有原语作为测试目标，不作为生产调用路径。未运行架构 scanner 或 CI；NO MIGRATION REQUIRED。详 [FI-MAC-1B9 §0T.11](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0t11-f10)。
+
+## 2026-12-20 UTC — Runtime R6-E5-F10-A 冻结事故复盘与诊断修复（已合并 dev）
 
 F10-A 同既有 Runtime/Ops owner 的 bootstrap installer 私有诊断改动与离线回归，未修改 App/业务模块、Prisma、迁移、CI workflow、依赖清单、公共 API、Runtime 17成员/Kit成员或权限边界；未新增依赖边/SCC。旧 API 停止观察（exit137，daemon SIGTERM 30s 后强制退出）与 Runtime 合同拒绝须独立分析，未因此修改 App graceful-shutdown 生命周期。R1–R4 独立恢复原业务；G5 和 D4 未验。未运行架构 scanner。NO MIGRATION REQUIRED；详 [FI-MAC-1B9 §0T.11](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0t11-f10)。
 
