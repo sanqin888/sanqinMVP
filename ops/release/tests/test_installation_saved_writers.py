@@ -264,7 +264,7 @@ class InstallationSavedWritersTests(unittest.TestCase):
             self.assertEqual(installer._saved_writer_args(intent, raw, identity, role, "disable-restart"),
                              [*installer.DOCKER, "update", "--restart=no", identifier])
             self.assertEqual(installer._saved_writer_args(intent, raw, identity, role, "stop"),
-                             [*installer.DOCKER, "stop", "--time", "30", identifier])
+                             [*installer.DOCKER, "stop", "-t", "30", identifier])
         for role, action in (("db", "stop"), ("other", "stop"), ("api", "restart"), ("web", "start")):
             with self.assertRaises(ReleaseContractError):
                 installer._saved_writer_args(intent, raw, identity, role, action)

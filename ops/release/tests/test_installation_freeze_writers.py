@@ -317,6 +317,16 @@ class InstallationFreezeClientTests(unittest.TestCase):
                     read(args, deadline=installer.time.monotonic() + 60)
                 spawn.assert_not_called()
 
+    def test_bound_stop_client_rejects_noncanonical_flag_or_grace_even_with_valid_proof(self):
+        identifier = self.base.base.combined.docker.ids[0]
+        proof = (self.intent, self.writers, self.identity, "api", "stop")
+        for flag, grace in (("--time", "30"), ("--timeout", "30"), ("-t", "31")):
+            with self.subTest(flag=flag, grace=grace), \
+                 patch.object(installer.subprocess, "Popen") as spawn, self.assertRaises(ReleaseContractError):
+                installer._bounded_host_client([*installer.DOCKER, "stop", flag, grace, identifier],
+                                               deadline=installer.time.monotonic() + 60, _writer=proof)
+            spawn.assert_not_called()
+
     def test_stop_gets_45_seconds_for_30_second_docker_grace_and_others_keep_30(self):
         identifier = self.base.base.combined.docker.ids[0]
         for action in ("stop", "disable-restart"):
@@ -345,6 +355,9 @@ class InstallationFreezeClientTests(unittest.TestCase):
         for output, code, expected in (
                 (b"private stdout", 2, "API_STOP_EXIT"),
                 (b"private stdout", 0, "API_STOP_OUTPUT"),
+                # Actual Docker 28.0.4 F10-B1 stdout: rc=0 is not a valid receipt.
+                (("Flag --time has been deprecated, use --timeout instead\n" + identifier + "\n").encode(),
+                 0, "API_STOP_OUTPUT"),
                 ((identifier + "\n").encode(), 0, None)):
             with self.subTest(expected=expected), \
                  patch.object(installer, "_installation_diagnostic_emit", side_effect=emit), \
