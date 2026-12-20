@@ -1,6 +1,10 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
-## 2026-12-20 UTC — Runtime R6-E5-F10-B1 隔离冻结复现实验（本地候选）
+## 2026-12-20 UTC — Runtime R6-E5-F10-B2 Docker stop 回执修复（本地待审）
+
+**F10_B1_SCOPED_LAB_CONTRACT_REPRODUCED / F10_B2_LOCAL_REVIEW / PRODUCTION_NO-GO。** F10-B1 [PR #3134](https://github.com/sanqin888/sanqinMVP/pull/3134) head `a7e4f6344d03be878aac64c70a02fe909ee61d6d`，[标准 CI #7997](https://github.com/sanqin888/sanqinMVP/actions/runs/50651582930) SUCCESS；[真实隔离 lab](https://github.com/sanqin888/sanqinMVP/actions/runs/50651583057) 三组 FAILURE。Docker client/server 28.0.4 / API 1.48、systemd 249.11-0ubuntu3.23、CPython 3.10.12；真实 `stop --time 30` rc0、stderr 空、stdout 为弃用警告加完整 ID，严格回执拒绝。 F10-B2 只修改 bootstrap installer 固定 saved-ID argv 为 `stop -t 30`（[Docker 28 弃用说明](https://docs.docker.com/engine/deprecated/#--time-option-on-docker-stop-and-docker-restart)，旧 CLI `--time` 与新 CLI `--timeout` 共享 `-t`）；不采用动态探测、重试、容错过滤，不改变 30s grace / 45s client、两锁、原代、DB 禁入、stdout 精确回执、任何 gate/权限/交付成员。更新固定 argv、有效 proof 拒绝非规范 argv、实际警告仍拒绝的回归。 仅确认合成真实原语所复现的合同失败机制，历史生产原始 CLI stdout 与版本缺失，不能断言唯一事故根因。MCP 未运行测试，候选未推送，原三组 lab 判据与标准 CI 均不变，须最终 head 全绿；原 Attempt 禁止重交、G5 未验、D4 deferred、restoreProven=false、PRODUCTION_NO-GO；NO MIGRATION REQUIRED。 详 [FI-MAC-1B9 §0T.11](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0t11-f10)。
+
+## 2026-12-20 UTC — Runtime R6-E5-F10-B1 隔离冻结复现实验（历史本地候选；实际远端结果见上节）
 
 **F8_F9_FORMAL_INSTALL_FAILED / R1–R4_ORIGINAL_SERVICE_RESTORED / F10_A_MERGED_DEV_CI_VERIFIED / F10_B1_LOCAL_REVIEW / ROOT_CAUSE_UNRESOLVED / PRODUCTION_NO-GO。** F10-A [PR #3133](https://github.com/sanqin888/sanqinMVP/pull/3133) 最终 head `0b234bf63bb310ae6d177ff8bcfeed31f807a9a3`，[CI #7995](https://github.com/sanqin888/sanqinMVP/actions/runs/50600575327) SUCCESS，squash dev `4b5a37437e5fde240c2f023a816af9417f2a91f6`；独立 dev push [CI #7996](https://github.com/sanqin888/sanqinMVP/actions/runs/50606632403) SUCCESS（两次均 4 成功、6 按范围跳过）。
 

@@ -3986,8 +3986,10 @@ def _saved_writer_args(intent, raw, identity, role, action):
     _need(role in INSTALL_WRITER_ROLES and action in ("disable-restart", "stop"),
           "unreviewed saved writer action")
     identifier = value["containers"][role]["containerId"]
+    # -t is shared by older --time and Docker 28+ --timeout clients without
+    # emitting the deprecated long flag warning into the strict stdout receipt.
     return ([*DOCKER, "update", "--restart=no", identifier] if action == "disable-restart" else
-            [*DOCKER, "stop", "--time", "30", identifier])
+            [*DOCKER, "stop", "-t", "30", identifier])
 
 
 def _save_installation_writers(retention_id, *, fetch=release.github_json):
