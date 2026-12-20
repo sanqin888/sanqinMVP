@@ -22,17 +22,17 @@ def sha(raw):
     return hashlib.sha256(raw).hexdigest()
 
 
-def original_set():
+def original_set(*, intent_time=CREATED, writer_time=CREATED, completion_time=LATER):
     raw = {}
     raw["intent.json"] = frames._canonical({
         "schemaVersion": 1, "kind": result.INTENT_KIND, "installationId": INSTALL,
         "retentionId": RET, "targetSourceSha": SOURCE,
         "installedRuntimeSourceSha": "d" * 40, "observationSha256": "e" * 64,
-        "createdAt": CREATED, "canExecute": False})
+        "createdAt": intent_time, "canExecute": False})
     raw["writers.json"] = frames._canonical({
         "schemaVersion": 1, "kind": result.WRITERS_KIND, "installationId": INSTALL,
         "intentSha256": sha(raw["intent.json"]), "applicationSha": SOURCE,
-        "dockerEngineSha256": "0" * 64, "containers": {}, "createdAt": CREATED,
+        "dockerEngineSha256": "0" * 64, "containers": {}, "createdAt": writer_time,
         "canExecute": False})
     raw["recovery.tar"] = b"synthetic test only; never a recovery archive"
     raw["recovery.json"] = frames._canonical({
@@ -67,7 +67,7 @@ def original_set():
     hashes = {digest: sha(raw[name]) for digest, name in result.COMPLETION_DIGESTS}
     raw["completion.json"] = frames._canonical({
         "schemaVersion": 1, "kind": result.COMPLETION_KIND,
-        "installationId": INSTALL, "createdAt": LATER,
+        "installationId": INSTALL, "createdAt": completion_time,
         "phase": "PREPARED_BEFORE_MARKER_CLEAR", **hashes,
         "markerSha256": sha(marker), "verificationSha256": "f" * 64,
         "installationComplete": False, "canExecute": False, "restoreProven": False})
@@ -96,6 +96,19 @@ class PreclearReviewTests(unittest.TestCase):
                       "managerGenerationVerified", "applicationHealthVerified",
                       "installationComplete", "canExecute", "readyToInstall", "restoreProven"):
             self.assertIs(report[field], False)
+
+    def test_variable_fraction_times_compare_as_instants_without_rewriting_digests(self):
+        start = "2026-11-01T15:00:00"
+        same = original_set(intent_time=start + "Z", writer_time=start + ".0Z",
+                            completion_time=start + ".000001Z")
+        self.assertEqual(self.review(same)["completionInputSha256"], sha(same["completion.json"]))
+        for times in (
+            (start + ".1Z", start + "Z", LATER),
+            (start + "Z", start + ".1Z", start + "Z"),
+        ):
+            with self.subTest(times=times), self.assertRaises(frames.FrameRejected):
+                self.review(original_set(intent_time=times[0], writer_time=times[1],
+                                         completion_time=times[2]))
 
     def test_wrong_request_identity_rejected(self):
         for key, bad in (("installation_id", "d" * 64), ("source_sha", "f" * 40),

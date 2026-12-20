@@ -753,7 +753,7 @@ def _material_jobs_idle(folders):
             _need(isinstance(stamp, str) and re.fullmatch(
                 r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z", stamp),
                 "invalid observation job time")
-            stamps.append(dt.datetime.fromisoformat(stamp[:-1] + "+00:00"))
+            stamps.append(release.parse_rfc3339_microseconds(stamp))
         _need(stamps[1] >= stamps[0] and raw == _json(value), "job time or canonical bytes differ")
 
 
@@ -1696,7 +1696,7 @@ def _installation_configuration_value(files):
     _need(isinstance(stamp, str) and re.fullmatch(
           r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?(?:Z|\+00:00)", stamp),
           "installation release state timestamp is not UTC")
-    dt.datetime.fromisoformat(stamp.replace("Z", "+00:00"))
+    release.parse_rfc3339_microseconds(stamp)
     _need(files[".sanq-backup-layout-activated"].decode("utf-8").strip() == "SANQ_BACKUP_LAYOUT_C4_V1",
           "installation C4 activation marker differs")
     return {"applicationSha": application, "previousApplicationSha": state["previous"],
@@ -1946,6 +1946,9 @@ def _docker_snapshot(application, compose_source, run, fetch):
                            "configurationSha256": _hash(_json(config)), "mountSha256": _hash(_json(mounts))}
     _need(set(result) == set(roles) and result["api"]["imageId"] == result["ubereats-worker"]["imageId"],
           "service inventory or API/worker image pair differs")
+    # Host Preflight and the initial normal observation must validate every
+    # original row before any intent, marker or temporary gate may be written.
+    _installation_writer_rows(result)
     return {"containers": result, "currentImageSeal": paired,
             "renderedComposeSha256": _hash(_json(expanded)),
             "dockerEngine": {key: engine[key] for key in ("ID", "DockerRootDir", "ServerVersion", "OSType", "Architecture")},
@@ -2927,7 +2930,7 @@ def _installation_record_value(raw, identity, *, marker=False):
         _need(value["canExecute"] is False and isinstance(stamp, str)
               and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z", stamp),
               "installation intent is not an inert UTC audit record")
-        dt.datetime.fromisoformat(stamp[:-1] + "+00:00")
+        release.parse_rfc3339_microseconds(stamp)
     _need(_json(value) == raw, "installation record must use canonical original bytes")
     return value
 
@@ -3779,6 +3782,50 @@ INSTALL_WRITERS_KIND = "sanq-minimal-executor-saved-writers"
 INSTALL_WRITER_ROLES = ("api", "ubereats-worker", "web")
 
 
+def _installation_docker_lifetime(value):
+    """Validate Docker RFC3339Nano UTC; compare seconds and exact nanoseconds.
+
+    Never pass the fractional part to datetime.fromisoformat (3.10 rejects
+    nanoseconds and later versions truncate to microseconds). The tuple is
+    local comparison data only; original StartedAt strings remain byte-bound.
+    """
+    match = re.fullmatch(
+        r"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(?:\.([0-9]{1,9}))?Z",
+        value) if type(value) is str else None
+    _need(match is not None, "invalid saved container lifetime")
+    try:
+        seconds = dt.datetime.fromisoformat(match.group(1) + "+00:00")
+    except ValueError:
+        raise release.ReleaseContractError("invalid saved container lifetime") from None
+    return seconds, int((match.group(2) or "").ljust(9, "0"))
+
+
+def _installation_writer_rows(rows):
+    """The same pure original-row contract at read-only observation and persistence."""
+    _need(type(rows) is dict and set(rows) == {*INSTALL_WRITER_ROLES, "db"}, "saved container roles differ")
+    identifiers = set()
+    for row in rows.values():
+        _need(type(row) is dict and set(row) == {"containerId", "imageId", "restartPolicy",
+              "restartCount", "startedAt", "configurationSha256", "mountSha256"},
+              "saved container fields differ")
+        for key in ("containerId", "configurationSha256", "mountSha256"):
+            _need(isinstance(row[key], str) and re.fullmatch(r"[a-f0-9]{64}", row[key]),
+                  "invalid saved container identity or digest")
+        _need(row["containerId"] not in identifiers, "saved containers share an identity")
+        identifiers.add(row["containerId"])
+        release.checked_digest(row["imageId"])
+        policy = row["restartPolicy"]
+        _need(type(policy) is dict and set(policy) == {"Name", "MaximumRetryCount"}
+              and policy["Name"] in ("no", "always", "unless-stopped", "on-failure")
+              and type(policy["MaximumRetryCount"]) is int and policy["MaximumRetryCount"] >= 0
+              and (policy["Name"] == "on-failure" or policy["MaximumRetryCount"] == 0),
+              "invalid saved restart policy")
+        _need(type(row["restartCount"]) is int and row["restartCount"] >= 0,
+              "invalid saved container lifetime")
+        _installation_docker_lifetime(row["startedAt"])
+    _need(rows["api"]["imageId"] == rows["ubereats-worker"]["imageId"], "saved API/worker image pair differs")
+
+
 def _installation_writers_value(raw, identity):
     _need(type(raw) is bytes and 0 < len(raw) <= MAX_INSTALL_RECORD
           and isinstance(identity, str) and re.fullmatch(r"[a-f0-9]{64}", identity),
@@ -3802,37 +3849,10 @@ def _installation_writers_value(raw, identity):
         r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z", stamp),
         "saved writer record requires UTC time")
     try:
-        dt.datetime.fromisoformat(stamp[:-1] + "+00:00")
+        release.parse_rfc3339_microseconds(stamp)
     except ValueError:
         raise release.ReleaseContractError("invalid saved writer UTC time") from None
-    rows = value["containers"]
-    _need(type(rows) is dict and set(rows) == {*INSTALL_WRITER_ROLES, "db"}, "saved container roles differ")
-    identifiers = set()
-    for row in rows.values():
-        _need(type(row) is dict and set(row) == {"containerId", "imageId", "restartPolicy",
-              "restartCount", "startedAt", "configurationSha256", "mountSha256"},
-              "saved container fields differ")
-        for key in ("containerId", "configurationSha256", "mountSha256"):
-            _need(isinstance(row[key], str) and re.fullmatch(r"[a-f0-9]{64}", row[key]),
-                  "invalid saved container identity or digest")
-        _need(row["containerId"] not in identifiers, "saved containers share an identity")
-        identifiers.add(row["containerId"])
-        release.checked_digest(row["imageId"])
-        policy = row["restartPolicy"]
-        _need(type(policy) is dict and set(policy) == {"Name", "MaximumRetryCount"}
-              and policy["Name"] in ("no", "always", "unless-stopped", "on-failure")
-              and type(policy["MaximumRetryCount"]) is int and policy["MaximumRetryCount"] >= 0
-              and (policy["Name"] == "on-failure" or policy["MaximumRetryCount"] == 0),
-              "invalid saved restart policy")
-        _need(type(row["restartCount"]) is int and row["restartCount"] >= 0
-              and isinstance(row["startedAt"], str) and re.fullmatch(
-                  r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?Z", row["startedAt"]),
-              "invalid saved container lifetime")
-        try:
-            dt.datetime.fromisoformat(row["startedAt"][:-1] + "+00:00")
-        except ValueError:
-            raise release.ReleaseContractError("invalid saved container lifetime") from None
-    _need(rows["api"]["imageId"] == rows["ubereats-worker"]["imageId"], "saved API/worker image pair differs")
+    _installation_writer_rows(value["containers"])
     _need(_json(value) == raw, "saved writer record requires canonical original bytes")
     return value
 
@@ -5446,7 +5466,7 @@ def _snapshot_timestamp(value):
         _need(not value.endswith("-00:00"), "unknown snapshot timezone offset")
         offset = value[-6:] if not value.endswith("Z") else "+00:00"
         _need(int(offset[1:3]) < 24 and int(offset[4:]) < 60, "invalid snapshot timezone offset")
-        parsed = dt.datetime.fromisoformat(value[:-1] + "+00:00" if value.endswith("Z") else value)
+        parsed = release.parse_rfc3339_microseconds(value)
         return parsed.astimezone(dt.timezone.utc)
     except (ValueError, OverflowError):
         raise release.ReleaseContractError("invalid snapshot timestamp") from None
@@ -6921,12 +6941,9 @@ def _installation_application_lifetime(info, saved):
           and type(info.get("State")) is dict, "restarted application identity or state differs")
     state, count = info["State"], info.get("RestartCount")
     stamp = state.get("StartedAt")
-    _need(type(stamp) is str and re.fullmatch(
-          r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,9})?Z", stamp)
-          and type(count) is int and count >= 0 and count in (0, saved["restartCount"]),
+    _need(type(count) is int and count >= 0 and count in (0, saved["restartCount"]),
           "restarted application lifetime differs")
-    _need(dt.datetime.fromisoformat(stamp[:-1] + "+00:00")
-          > dt.datetime.fromisoformat(saved["startedAt"][:-1] + "+00:00"),
+    _need(_installation_docker_lifetime(stamp) > _installation_docker_lifetime(saved["startedAt"]),
           "saved application did not enter a new lifetime")
     return {"startedAt": stamp, "restartCount": count}
 
@@ -7146,7 +7163,7 @@ def _installation_completion_value(raw, identity):
         _need(type(stamp) is str and re.fullmatch(
             r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}(?:\.[0-9]{1,6})?Z", stamp),
             "invalid completion UTC audit time")
-        dt.datetime.fromisoformat(stamp[:-1] + "+00:00")
+        release.parse_rfc3339_microseconds(stamp)
         _need(_json(value) == raw, "completion record requires canonical original bytes")
         return value
     except (ValueError, TypeError, KeyError, UnicodeError, RecursionError):

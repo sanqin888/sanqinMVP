@@ -9,6 +9,7 @@ from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import test_installation_gate_load as gates
+from test_installation_docker import F7_STARTED_AT
 import install_minimal_executor as installer
 from release_contract import ReleaseContractError
 
@@ -51,6 +52,29 @@ class InstallationSavedWritersTests(unittest.TestCase):
         self.assertEqual(containers, self.base.combined.docker.containers)
         self.assertEqual(len(installer.PRIVATE_FILES), 4)
         self.assertNotIn("writers.json", installer.PRIVATE_FILES)
+
+    def test_f7_nanosecond_writer_originals_are_persisted_and_bound_without_truncation(self):
+        docker = self.base.combined.docker
+        for role, ident in zip(docker.roles, docker.ids):
+            docker.containers[ident]["State"]["StartedAt"] = F7_STARTED_AT[role]
+        before = copy.deepcopy(docker.containers)
+        result = self.observe()
+        intent, raw, identity = self.originals()
+        rows = installer._installation_writers_match(intent, raw, identity)["containers"]
+        self.assertEqual({role: row["startedAt"] for role, row in rows.items()}, F7_STARTED_AT)
+        self.assertEqual(rows, result["docker"]["containers"])
+        self.assertEqual(docker.containers, before)
+
+    def test_bad_original_lifetime_blocks_normal_path_before_intent_or_gates(self):
+        docker = self.base.combined.docker
+        docker.containers[docker.ids[0]]["State"]["StartedAt"] = "2026-02-30T00:00:00.123456789Z"
+        with patch.object(installer, "_installation_record_write", side_effect=AssertionError("record")), \
+             patch.object(installer, "_write_temporary_gate_files", side_effect=AssertionError("gate")), \
+             self.assertRaises(ReleaseContractError):
+            self.observe()
+        self.assertFalse(self.base.namespace.exists())
+        self.assertFalse(self.base.marker.exists())
+        self.assertEqual(self.base.reloads, [])
 
     def test_original_locks_and_loaded_gates_precede_all_three_record_writes(self):
         write = installer._installation_record_write

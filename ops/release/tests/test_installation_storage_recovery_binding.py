@@ -13,6 +13,7 @@ import test_installation_recovery_retention as retention
 import test_installation_snapshot_storage as storage
 import test_installation_supervised_writers as supervised
 from test_installation_systemd import jammy_host_reader
+from test_installation_docker import F7_STARTED_AT
 import install_minimal_executor as installer
 from release_contract import ReleaseContractError
 
@@ -130,8 +131,10 @@ class InstallationStorageRecoveryBindingTests(unittest.TestCase):
         manager.rows["docker.socket"]["SubState"] = "running"
         sparse = jammy_host_reader(manager.observe_command)
         # Combine the observed Compose 5 null inheritance, Jammy sparse
-        # show, and Lightsail's system disk without isAttached. A fix that
-        # works only in a leaf validator must not pass this full path.
+        # show, Lightsail's system disk without isAttached, and F7 nanosecond
+        # lifetimes. A leaf-only fix must not pass this full path.
+        for role, ident in zip(self.combined.docker.roles, self.combined.docker.ids):
+            self.combined.docker.containers[ident]["State"]["StartedAt"] = F7_STARTED_AT[role]
         for role, service in self.combined.docker.expanded["services"].items():
             service["entrypoint"] = None
             if role != "ubereats-worker":
@@ -155,6 +158,23 @@ class InstallationStorageRecoveryBindingTests(unittest.TestCase):
         self.assertFalse(result["canExecute"])
         self.assertFalse(self.base.phase.gate.namespace.exists())
         self.assertFalse(self.base.phase.gate.marker.exists())
+
+    def test_independent_preflight_rejects_bad_writer_lifetime_before_any_record_or_gate(self):
+        supervised.provision_bound_sources(self, self.combined.materials, "b" * 40)
+        self.combined.docker.containers[self.combined.docker.ids[0]]["State"]["StartedAt"] = \
+            "2026-12-12T04:01:23.1234567890Z"
+        with patch.object(installer, "_write_installation_intent_locked", side_effect=AssertionError("intent")), \
+             patch.object(installer, "_write_temporary_gate_files", side_effect=AssertionError("gate")), \
+             patch.object(installer, "_installation_writer_command", side_effect=AssertionError("writer")), \
+             patch.object(installer.os, "write", side_effect=AssertionError("write")), \
+             patch.object(installer.os, "fsync", side_effect=AssertionError("sync")):
+            result, _ = self.readonly_preflight()
+        self.assertEqual(result["outcome"], "BLOCKED")
+        self.assertEqual((result["stage"], result["check"]), ("HOST_PREFLIGHT", "DOCKER"))
+        self.assertFalse(result["canExecute"])
+        self.assertFalse(self.base.phase.gate.namespace.exists())
+        self.assertFalse(self.base.phase.gate.marker.exists())
+        self.assertEqual(self.base.phase.actions, [])
 
     def test_capacity_204_sql_with_historical_drift_fits_shared_300s_observation_budget(self):
         # Production shape: 204 applied SQL, two historical originals, six

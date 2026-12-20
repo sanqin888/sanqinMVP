@@ -47,6 +47,18 @@ def _frame(raw, maximum):
         raise FrameRejected("first-install request is not canonical bounded JSON") from None
 
 
+def _rfc3339_microseconds(value):
+    """Isolated Mac peer parser: preserve original bytes and exact microseconds."""
+    match = re.fullmatch(
+        r"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(?:\.([0-9]{1,6}))?(Z|[+-][0-9]{2}:[0-9]{2})",
+        value) if type(value) is str else None
+    _need(match is not None)
+    base, fraction, zone = match.groups()
+    offset = "+00:00" if zone == "Z" else zone
+    _need(offset != "-00:00" and int(offset[1:3]) < 24 and int(offset[4:]) < 60)
+    return dt.datetime.fromisoformat(base + "." + (fraction or "").ljust(6, "0") + offset)
+
+
 def _time(value):
     _need(type(value) is str and re.fullmatch(
         r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}\.[0-9]{6}Z", value) is not None)

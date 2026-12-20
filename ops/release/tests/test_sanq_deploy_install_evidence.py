@@ -164,6 +164,18 @@ class EvidenceReviewTests(unittest.TestCase):
                     frames._canonical(self.reply), request_sent_at=sent,
                     reply_received_at=received)
 
+    def test_microsecond_widths_match_vm_rfc3339_policy(self):
+        for digits in range(7):
+            fraction = "123456"[:digits]
+            value = "2026-10-31T11:02:02" + ("." + fraction if fraction else "") + "-04:00"
+            with self.subTest(value=value):
+                observed = review._timestamp(value)
+                self.assertEqual(observed.strftime("%Y-%m-%dT%H:%M:%S.%fZ"),
+                                 "2026-10-31T15:02:02." + fraction.ljust(6, "0") + "Z")
+        for raw in ("2026-10-31T15:02:02.1234567Z", "2026-10-31T15:02:02-00:00"):
+            with self.subTest(raw=raw), self.assertRaises(frames.FrameRejected):
+                review._timestamp(raw)
+
     def test_rejected_input_never_reuses_same_evidence_session(self):
         wrong = copy.deepcopy(self.reply)
         wrong["evidence"]["instanceSnapshot"]["state"] = "pending"

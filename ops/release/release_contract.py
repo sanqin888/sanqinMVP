@@ -56,6 +56,29 @@ class ReleaseContractError(ValueError):
     """Invalid or incomplete published-release evidence."""
 
 
+def parse_rfc3339_microseconds(value: str) -> dt.datetime:
+    """Parse explicit-zone RFC3339 seconds or 1–6 decimal digits on CPython 3.10+.
+
+    This only normalizes the temporary parser input, never original evidence.
+    Callers retain their narrower UTC/field contracts. Docker nanoseconds must
+    not be parsed here.
+    """
+    match = re.fullmatch(
+        r"([0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2})(?:\.([0-9]{1,6}))?(Z|[+-][0-9]{2}:[0-9]{2})",
+        value) if isinstance(value, str) else None
+    if match is None:
+        raise ReleaseContractError("invalid RFC3339 microsecond timestamp")
+    base, fraction, zone = match.groups()
+    offset = "+00:00" if zone == "Z" else zone
+    if offset == "-00:00" or int(offset[1:3]) >= 24 or int(offset[4:]) >= 60:
+        raise ReleaseContractError("invalid RFC3339 timezone offset")
+    try:
+        return dt.datetime.fromisoformat(
+            base + "." + (fraction or "").ljust(6, "0") + offset)
+    except ValueError:
+        raise ReleaseContractError("invalid RFC3339 microsecond timestamp") from None
+
+
 # Per-call transport budget, never a global task permit. Cleanup calls outside
 # this scope retain their original independent transport and manager deadlines.
 _SOURCE_BUDGET = contextvars.ContextVar("release_source_budget", default=())

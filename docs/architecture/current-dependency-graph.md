@@ -1,6 +1,18 @@
 # Current 12-context dependency graph
 
-## 2026-12-18 UTC — Runtime R6-E5-F7 正式首装材料晋级前收口审查（本地待审）
+## 2026-12-19 UTC — Runtime R6-E5-F9 正式首装材料重新晋级前收口审查（本地待审）
+
+F8 [PR #3130](https://github.com/sanqin888/sanqinMVP/pull/3130) 最终 head `d49aff3d3df54c40892a36e70f2e515f78b0c3bf`，[CI #7987](https://github.com/sanqin888/sanqinMVP/actions/runs/50501532537) SUCCESS（4 成功、6 按范围跳过），squash dev `657dd3188a0ef29281f2fe42f071a0b5817ebb12`；head 与 squash 的 21 文件补丁一致。实际 ops 日志：Release 默认解释器 1938 项 / 619.878s，真实 CPython3.10.22 1938 项 / 846.400s，Mac CPython3.14.10 Linux 离线 264 项、Runtime 1086 项、C1 CPython3.12.15 412 项均 OK；默认解释器精确补丁版本未打印。独立 dev push [CI #7988](https://github.com/sanqin888/sanqinMVP/actions/runs/50505549575) 初审运行中，远端交付前复核已 SUCCESS（4 成功、6 按范围跳过）；晋级前仍须重新核最新 dev 精确 CI，不得以 PR CI 替代。
+
+F9 仅文档收口：main/dev 共基、F8 精确差异及固定的 17 Runtime 两许可成员差异复核，无新的生产源代码、依赖边、SCC、业务 context、schema、migration、清单或 CI workflow 修改；未运行架构 scanner。既有 Runtime/Ops owner 与独立 Mac/VM/CloudShell 权威不变。对旧 App `ff5be8d5f3fefe2b30861fe59c1b859e110ce3b8` 实际源码的启动/定时处理器（DataRetention、Orders、Clover、Uber、Accounting）审阅仅形成现场独立业务及后台隔离准入要求；没有修改业务边、DB、配置或扩展权限。F8 CI 不授予生产或 G5 执行权，详 [FI-MAC-1B9 §0T.10](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。NO MIGRATION REQUIRED。
+
+F8_MERGED_DEV_PR_CI_VERIFIED / F9_LOCAL_REVIEW / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO；完整 Lab 前置豁免非 PASS，G5_FORMAL_E2E_NOT_RUN，D4 deferred，restoreProven=false。
+
+## 2026-12-19 UTC — Runtime R6-E5-F7 现场失败及安全退出 / F8 时间精度修复（历史本地审阅；实际远端核验见上节）
+
+F7 正式首装现场 SAVED_WRITERS/ORIGINAL_RECORD 阻断及 StopPost 拒绝，后独立技术安全退出/原业务恢复，旧 Runtime/App 保持；非 G5/恢复验收。F8 同一 Runtime/Ops owner：`install_minimal_executor.py` 单一 Docker 原行合同同时供只读 baseline 与 saved writer 原件验证，精确纳秒代际比较，依赖既有 `release_contract.py`（普通微秒时间）及 `deployment_plan.py` 现有导入。Mac 独立 `sanq_install_frames.py` 纯微秒 helper 供既有 evidence/result 消费，保持独立分发，不引入 VM runtime 执行器到 Mac。业务 12-context、依赖方向、SCC/架构基线、数据库 schema、持久字段、CLI、权限、协议、CI workflow、五 bootstrap/17+Manifest/9 helper/3 drop-in/32 kit 不变；仅现有许可的 release_contract Runtime 成员变化，未新增 ALLOWED_CHANGES。未运行 scanner/CI，NO MIGRATION REQUIRED。F8_LOCAL_REVIEW / PRODUCTION_NO-GO；G5_NOT_RUN、D4 deferred、restoreProven=false，完整 Lab WAIVED 非 PASS。详 [FI-MAC-1B9 §0T.9](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+## 2026-12-18 UTC — Runtime R6-E5-F7 正式首装材料晋级前收口审查（历史审阅；正式实测见上节）
 
 F6 [PR #3127](https://github.com/sanqin888/sanqinMVP/pull/3127) 最终 head `ffccd7aee24758064ecc39fbedc13c247f54b53a` / [CI #7979](https://github.com/sanqin888/sanqinMVP/actions/runs/50377340772) SUCCESS（4 成功、6 按范围跳过），squash dev `b9f6d2923e72ac97ea9b877c53785bdae507ee17`。实际日志 Release 默认 Python 与 CPython3.10.22 各1928 tests OK，Mac3.14.10 262、Runtime1086、C1 3.12.15 412 tests OK；非现场容量验收。 F7 仅文档审计，既有 Runtime/Ops owner、单一来源/原件/任务状态权威、12-context 依赖方向、SCC、现有架构基线不变（未运行 scanner）。核 main/dev 分叉及固定五 bootstrap、17+Manifest、9 helper、3 drop-in、32 kit，旧来源→dev 仅允许的 deploy_release.py/release_contract.py 两 Git blob 变化，非正式新 archive 或现场证据。F6 stage 限额与独立 containment/StopPost 不新增权限/依赖；没有改变业务模块职责、schema、持久协议、CLI 或 CI。后续独立正式 main 全量 CI/双 seal、精确新材料与全部现场门禁 [FI-MAC-1B9 §0T.8](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。F7_LOCAL_REVIEW / PROMOTION_AUTH_PENDING / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO；完整 Lab WAIVED 非 PASS，G5_FORMAL_E2E_NOT_RUN、D4 deferred、restoreProven=false。 NO MIGRATION REQUIRED；本地分支未提交/推送。
 

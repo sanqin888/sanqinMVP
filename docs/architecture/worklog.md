@@ -1,6 +1,20 @@
 # SanQ 项目持续工作日志
 
-## 2026-12-18 UTC — Runtime R6-E5-F7 正式首装材料晋级前收口审查（本地待审）
+## 2026-12-19 UTC — Runtime R6-E5-F9 正式首装材料重新晋级前收口审查（本地待审）
+
+F8 [PR #3130](https://github.com/sanqin888/sanqinMVP/pull/3130) 最终 head `d49aff3d3df54c40892a36e70f2e515f78b0c3bf`，[CI #7987](https://github.com/sanqin888/sanqinMVP/actions/runs/50501532537) SUCCESS（4 成功、6 按范围跳过），squash dev `657dd3188a0ef29281f2fe42f071a0b5817ebb12`；head 与 squash 的 21 文件补丁一致。实际 ops 日志：Release 默认解释器 1938 项 / 619.878s，真实 CPython3.10.22 1938 项 / 846.400s，Mac CPython3.14.10 Linux 离线 264 项、Runtime 1086 项、C1 CPython3.12.15 412 项均 OK；默认解释器精确补丁版本未打印。独立 dev push [CI #7988](https://github.com/sanqin888/sanqinMVP/actions/runs/50505549575) 初审运行中，远端交付前复核已 SUCCESS（4 成功、6 按范围跳过）；晋级前仍须重新核最新 dev 精确 CI，不得以 PR CI 替代。
+
+从干净隔离工作区最新 dev 建立 `docs/runtime-r6-f9-first-install-repromotion-audit`，完整审阅 AGENTS、CI/change_scope/publish/scoped lab、安装合同/计划/依赖/工作日志/FI-MAC/G5。核 F1–F6 实际 Actions，F3 systemd249 scoped lab、F7 main 全 CI + 双 seal、F8 head/squash、main/dev 各一独有提交（main 无文件变化），固定成员 34 次单独 blob 核验、旧 Runtime 工件可用性。2026-12-19 15:37Z 生产只读样本四原容器健康、旧 App SHA 保持；未读私有锁/运行目录/manifest，不冒充现场准入。旧 App 实际后台源审查发现 DataRetention 不止 Session，另有业务处理器；当前聚合计数不证明未来窗口无写入，明确新窗必须审阅真实配置、候选/队列/租约/重试/启动行为及独立用户决策。无额外代码修复，未执行本地 lint/build/test、未操作生产写入、未提交推送或晋级 main。六中文文档收口；完整证据、缺项及门禁见 [FI-MAC-1B9 §0T.10](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+F8_MERGED_DEV_PR_CI_VERIFIED / F9_LOCAL_REVIEW / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO；完整 Lab 前置豁免非 PASS，G5_FORMAL_E2E_NOT_RUN，D4 deferred，restoreProven=false。 等待本地审阅后单独授权远端。
+
+## 2026-12-19 UTC — Runtime R6-E5-F7 现场失败及安全退出 / F8 时间精度修复（历史本地审阅；实际远端核验见上节）
+
+F7 [PR #3129](https://github.com/sanqin888/sanqinMVP/pull/3129) 正式 main `de79704de81935fbf5d8c9505214cd34258ac4b0` / [CI #7986](https://github.com/sanqin888/sanqinMVP/actions/runs/50434491158) / [publish #23](https://github.com/sanqin888/sanqinMVP/actions/runs/50438374047)。操作者回执：Kit/Retain/独立预检通过，13:15Z 单次 Attempt 已消费，13:18:37Z SAVED_WRITERS/ORIGINAL_RECORD CONTRACT_REJECTED，13:18:59Z StopPost INTENT_MARKER_ONLY CONTRACT_REJECTED；四原 StartedAt 在 VM Python3.10.12 的旧解析器全部 REJECTED。独立批准安全退出保留完整事故原件及失败 unit，撤销两 exact grants/三临时 gate，旧 Runtime 18/18、10新文件 absent、32/32 retention、4/4容器不变；独立复业恢复精确 Nginx/Clover/timer，本地 readiness 3/3、公网5/5、Origin 4×200、根308，人工业务和 timer catch-up 未补证。详 [FI-MAC-1B9 §0T.9](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)（含精确 S/RID/IID/Invocation/原件）。
+
+F8 本地：完整 AGENTS/CI/publish、安装合同/架构/依赖/工作日志/FI-MAC/G5 审阅，隔离工作区从最新 dev `af82229945f4e73b74ee0b93b77e041d081a54fe` 建立 `fix/runtime-r6-f8-nanosecond-timestamps`。同 owner Docker Nanosecond 精确值比较、原行校验前置且持久复核不减；其余严格微秒字段共享兼容解析、Mac 离线真实时间顺序。新增六源/九既有测试文件改动及六中文文档、无迁移/外部依赖/交付清单变更。编写真实四样本、整秒及变宽分秒、无效 calendar/zone/精度、同秒1ns及原始摘要不变、完整独立预检和正常路径前置阻断回归；未运行本地 lint/build/test/CI，未提交推送，未做生产操作。F8_LOCAL_REVIEW / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO；G5未运行、D4 deferred、完整 Lab WAIVED 非 PASS、restoreProven=false。等待用户审阅和明确远端授权。
+
+## 2026-12-18 UTC — Runtime R6-E5-F7 正式首装材料晋级前收口审查（历史审阅；正式实测见上节）
 
 F6 [PR #3127](https://github.com/sanqin888/sanqinMVP/pull/3127) 最终 head `ffccd7aee24758064ecc39fbedc13c247f54b53a` / [CI #7979](https://github.com/sanqin888/sanqinMVP/actions/runs/50377340772) SUCCESS（4 成功、6 按范围跳过），squash dev `b9f6d2923e72ac97ea9b877c53785bdae507ee17`。实际日志 Release 默认 Python 与 CPython3.10.22 各1928 tests OK，Mac3.14.10 262、Runtime1086、C1 3.12.15 412 tests OK；非现场容量验收。 未发生 CI 修复，按用户既有授权实际 squash 成功；F7 工作区无冲突，以最新 origin/dev 独立开支 `docs/runtime-r6-f7-first-install-promotion-audit`。读 AGENTS/CI/publish/F3 workflow/安装合同/FI-MAC/G5，复查 F1–F6 最终 PR Actions 和 F3 真日志，双向 main/dev 当前分叉、17×2 个精确 Git blob、固定集合及 F6 时间合同。生产 20:42Z MCP 只读 Docker/system 与 migration count 204 applied/1 rolled-back/0 unresolved；无生产写入。成果：架构计划、依赖图、本日志、FI-MAC §0T.8、安装合同、G5 的当前证据及剩余门禁；未运行本地 lint/build/test，未提交/推送 F7。F7_LOCAL_REVIEW / PROMOTION_AUTH_PENDING / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO；完整 Lab WAIVED 非 PASS，G5_FORMAL_E2E_NOT_RUN、D4 deferred、restoreProven=false。 禁止自动晋级/发布/部署/快照/安装或重提；等待用户审阅授权。NO MIGRATION REQUIRED。详见 [FI-MAC-1B9 §0T.8](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
 

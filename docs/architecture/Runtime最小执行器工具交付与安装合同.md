@@ -1,6 +1,22 @@
 # Runtime 最小执行器工具交付与安装合同
 
-## 2026-12-18 UTC — Runtime R6-E5-F7 正式首装材料晋级前收口审查（本地待审）
+## 2026-12-19 UTC — Runtime R6-E5-F9 正式首装材料重新晋级前收口审查（本地待审）
+
+F8 [PR #3130](https://github.com/sanqin888/sanqinMVP/pull/3130) 最终 head `d49aff3d3df54c40892a36e70f2e515f78b0c3bf`，[CI #7987](https://github.com/sanqin888/sanqinMVP/actions/runs/50501532537) SUCCESS（4 成功、6 按范围跳过），squash dev `657dd3188a0ef29281f2fe42f071a0b5817ebb12`；head 与 squash 的 21 文件补丁一致。实际 ops 日志：Release 默认解释器 1938 项 / 619.878s，真实 CPython3.10.22 1938 项 / 846.400s，Mac CPython3.14.10 Linux 离线 264 项、Runtime 1086 项、C1 CPython3.12.15 412 项均 OK；默认解释器精确补丁版本未打印。独立 dev push [CI #7988](https://github.com/sanqin888/sanqinMVP/actions/runs/50505549575) 初审运行中，远端交付前复核已 SUCCESS（4 成功、6 按范围跳过）；晋级前仍须重新核最新 dev 精确 CI，不得以 PR CI 替代。
+
+当前 main 仍为 F7 `de79704de81935fbf5d8c9505214cd34258ac4b0`；旧 Runtime 已认证 S `a84b72007e6b4e82c981101e56c897355757c0ff` 与目标 dev 的 17×2 独立 Git blob 比对，仅 `ops/release/deploy_release.py` / `ops/release/release_contract.py` 不同，15 相同。五独立 bootstrap、17 Runtime + 生成 Manifest、9 helpers、3 drop-ins、32 Kit（27 源文件 + 原归档 + 3 drop-ins + delivery.json），安装工具树 27 成员不变；Kit bootstrapCount=1 不替代独立五源认证。15 个 Mac live client 同一新来源复核，不以旧包或额外离线工具代替。旧 Runtime 原始 sealed tar.gz/proof 仍可取得（Actions 工件到期 2027-01-06T15:33:33Z），ZIP transport digest 不等于内部归档 seal；旧归档可以作为重新认证的 current 输入，旧目标 Kit/RID/Attempt/Challenge 不可复用。
+
+F8 真实 CI 支持纳秒解析和前置拒绝合同，并不证明真机冻结、写入、恢复或期限内完成。重新晋级后必须独立取得新 main 全必需 CI、双 seal、独立五源、Kit/RID、新 Attempt 与全 Host Preflight；旧 bootstrap 原件在锁内独立保全、active bootstrap root 仅新 S；新窗另批授权。原 App 后台启动及运行中自然写入必须重新核查真实配置和候选，F7 Session 单轮许可及 Drive 额外读回豁免不得自动沿用。不能证明无未授权写入或另获精确许可则不准 START。独立保护快照与冻结后 Challenge 快照须分开；独立操作员见证、Mac durable Offhost ACK 及 VM 复核在工具写入前，G5、独立复业及恢复证明均非本次审阅结果。详 [FI-MAC-1B9 §0T.10](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。
+
+F8_MERGED_DEV_PR_CI_VERIFIED / F9_LOCAL_REVIEW / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO；完整 Lab 前置豁免非 PASS，G5_FORMAL_E2E_NOT_RUN，D4 deferred，restoreProven=false。
+
+## 2026-12-19 UTC — Runtime R6-E5-F7 现场失败及安全退出 / F8 时间精度修复（历史本地审阅；实际远端核验见上节）
+
+F7 已形成正式 main `de79704de81935fbf5d8c9505214cd34258ac4b0`（[PR #3129](https://github.com/sanqin888/sanqinMVP/pull/3129)，[CI #7986](https://github.com/sanqin888/sanqinMVP/actions/runs/50434491158)，[publish #23](https://github.com/sanqin888/sanqinMVP/actions/runs/50438374047)）；独立材料核验、Retain、新鲜 Host Preflight 113s 均通过，实际首装单次任务在 SAVED_WRITERS/ORIGINAL_RECORD 拒绝，StopPost INTENT_MARKER_ONLY 拒绝，未进入冻结、冻结后快照、离机 ACK 或工具写入；已独立安全退出及恢复原系统（详 [FI-MAC-1B9 §0T.9](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)），旧 Runtime 18/18、10 新文件 absent、四容器原代、历史材料 32/32。F7_FAILED / TECHNICAL_SAFE_EXIT / ORIGINAL_SERVICE_RESTORED，非首装成功。
+
+F8 合同：Docker StartedAt 只接受严格 UTC Z、整秒或 1–9 位分秒、有效日历；精确比较（UTC 整秒、整数纳秒）且原始字符串/规范 JSON/摘要不改写。共用原 writer 行验证在两锁下只读 Docker baseline 与持久化均执行；畸形首先阻断独立预检及正式初段，在 intent/marker/gate 前拒绝，不能免除后续复核。其余已有 RFC3339 微秒合同保留 0–6 位及各自 UTC/offset 限制，仅临时解析输入右补零，拒绝未知偏移/非法日期等；Mac 独立原件离线审核按真实瞬间排序、原字节摘要不变。六 production source 文件（含 bootstrap/Runtime 共享 release_contract、installer、既有 helper deployment_plan 与 Mac 三文件）修改；五独立 bootstrap/17+Manifest/9 helper/3 drop-in/32 kit 不变，现有两许可 Runtime 差异集合不扩大。F6 阶段期限/权限/单次提交/冻结后 Challenge/G5/恢复门禁不变。F8 回归已编写、未运行；需新精确最终 CI（默认与真实 CPython3.10、Mac3.14、Runtime/C1）、独立新 main CI/双 seal/Kit/RID/Attempt、全新现场准入。F8_LOCAL_REVIEW / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO；完整 Lab WAIVED 非 PASS，G5_NOT_RUN、D4 deferred、restoreProven=false；NO MIGRATION REQUIRED。
+
+## 2026-12-18 UTC — Runtime R6-E5-F7 正式首装材料晋级前收口审查（历史审阅；正式实测见上节）
 
 F6 [PR #3127](https://github.com/sanqin888/sanqinMVP/pull/3127) 最终 head `ffccd7aee24758064ecc39fbedc13c247f54b53a` / [CI #7979](https://github.com/sanqin888/sanqinMVP/actions/runs/50377340772) SUCCESS（4 成功、6 按范围跳过），squash dev `b9f6d2923e72ac97ea9b877c53785bdae507ee17`。实际日志 Release 默认 Python 与 CPython3.10.22 各1928 tests OK，Mac3.14.10 262、Runtime1086、C1 3.12.15 412 tests OK；非现场容量验收。 本节明确当前正常时间合同优先于下文历史300s描述：独立只读 Host Preflight 仍300s，正式初段600s、工具固定900s含27项及末尾复核、每项≤300s且不超过阶段/全任务余量；run 入口7200s总限额、manager≤30s、其他正常阶段300s、两次人工各≤1800s受总余量约束；systemd Start7200/StopPost900、Mac10000、人工窗口、所有身份/原件/复核/单次授权及独立 containment/StopPost 不变。同步调用迟到无法保证撤销，保留部分/未知原件，拒绝后续正常操作。F7 源码互核五独立 bootstrap、17 Runtime+canonical Manifest、9 helper、3 drop-in、32 kit 不变；逐 17×2 Git blob 仅两允许的旧 Runtime→dev 差异。新 main 独立全部 CI/双 seal、正式 archive/Kit/RID、独立 Host Preflight、另批保护快照/权限/停写准入、新单次 Attempt、冻结后 Challenge/独立见证/离机 ACK、真实完成证据/G5/独立恢复业务全部仍待证；不降低原门禁，不替代现场容量或恢复证明。F7_LOCAL_REVIEW / PROMOTION_AUTH_PENDING / FIELD_ADMISSION_PENDING / PRODUCTION_NO-GO；完整 Lab WAIVED 非 PASS，G5_FORMAL_E2E_NOT_RUN、D4 deferred、restoreProven=false。 [FI-MAC-1B9 §0T.8](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md)。仅文档更新，未推送。
 
