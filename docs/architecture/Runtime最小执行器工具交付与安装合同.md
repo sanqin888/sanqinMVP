@@ -1,5 +1,11 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-20 UTC — Runtime R6-E5-F10-A 冻结事故复盘与诊断修复（本地候选）
+
+独立 F10 分支只调整 bootstrap installer 的诊断路径，新增固定 role/action/client phase、writer readback 细分检查、WRITER_FREEZE／WRITER_CONTAINMENT／STOP_POST 独立诊断 stage 的 COMMAND_ENTER/COMMAND_ACK（后者仅命令回执，不是冻结证明）、PRIMARY_REJECTED（首次拒绝在 containment 前记录）、COMMAND_UNKNOWN（精确动作未知）及最终不确定拒绝。仍采用单次 root-owned exact IDs、两个锁、原 gate、全 identity/config/mount/restart/policy/state/DB/source/backup 检查；不新增容器目标、Docker 命令、启动/恢复/重提权限，不改 30s stop/45s client、F6 预算、stdout 协议、文件 schemas 或完成 criteria。日志仍是固定非阻塞 journal ≤512B，无原始异常、容器 ID、argv、输出/秘密；诊断失败不是授权。独立 StopPost 继续原有六个精确动作最多各一次，未知回执即使最终观察 stopped 也不转成功。
+
+真实 F8/F9 双合同拒绝原因仍未定位；保护快照不是冻结后 Challenge 或 restore，工具未写、旧 Runtime 18/18、9 helper absent，R1–R4 旧业务恢复。固定五独立 bootstrap、17 Runtime+Manifest、9 helpers、3 drop-ins、32 kit、15 Mac 源及旧 Runtime 两允许差异不扩展；本轮 installer 非 Runtime 17成员，未修改受信白名单。生产 NO-GO，待隔离复现与新源独立认证审查。详 [FI-MAC-1B9 §0T.11](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0t11-f10)。
+
 ## 2026-12-19 UTC — Runtime R6-E5-F9 正式首装材料重新晋级前收口审查（本地待审）
 
 F8 [PR #3130](https://github.com/sanqin888/sanqinMVP/pull/3130) 最终 head `d49aff3d3df54c40892a36e70f2e515f78b0c3bf`，[CI #7987](https://github.com/sanqin888/sanqinMVP/actions/runs/50501532537) SUCCESS（4 成功、6 按范围跳过），squash dev `657dd3188a0ef29281f2fe42f071a0b5817ebb12`；head 与 squash 的 21 文件补丁一致。实际 ops 日志：Release 默认解释器 1938 项 / 619.878s，真实 CPython3.10.22 1938 项 / 846.400s，Mac CPython3.14.10 Linux 离线 264 项、Runtime 1086 项、C1 CPython3.12.15 412 项均 OK；默认解释器精确补丁版本未打印。独立 dev push [CI #7988](https://github.com/sanqin888/sanqinMVP/actions/runs/50505549575) 初审运行中，远端交付前复核已 SUCCESS（4 成功、6 按范围跳过）；晋级前仍须重新核最新 dev 精确 CI，不得以 PR CI 替代。

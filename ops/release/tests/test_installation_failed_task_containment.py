@@ -261,6 +261,34 @@ class FailedTaskContainmentTests(unittest.TestCase):
         self.assert_stopped()
         self.assertTrue(self.writer.base.marker.exists())
 
+    def test_failure_diagnostics_keep_each_unknown_action_and_final_rejection_distinct(self):
+        token = installer._installation_diagnostic_begin("cleanup", "a" * 40, "b" * 64, True)
+        self.addCleanup(installer._INSTALL_DIAGNOSTIC.reset, token)
+        events = []
+
+        def emit(state, event, reason):
+            if state is not None:
+                events.append((state["current"], event, reason))
+
+        def unknown(*args, **kwargs):
+            self.command(*args, **kwargs)
+            if len(self.actions) in (1, 6):
+                raise OSError("private lost reply")
+
+        with patch.object(installer, "_installation_diagnostic_emit", side_effect=emit):
+            with self.assertRaisesRegex(ReleaseContractError, "FENCE_UNCONFIRMED") as caught:
+                self.contain(unknown)
+            installer._installation_diagnostic_blocked(caught.exception)
+        self.assertEqual(len(self.actions), 6)
+        self.assertEqual(len(set(self.actions)), 6)
+        self.assert_stopped()
+        self.assertTrue(self.writer.base.marker.exists())
+        self.assertEqual([row for row in events if row[1] in ("COMMAND_UNKNOWN", "BLOCKED")], [
+            (("STOP_POST", "API_DISABLE_RESTART_ADMISSION"), "COMMAND_UNKNOWN", "IO_ERROR"),
+            (("STOP_POST", "API_STOP_ADMISSION"), "COMMAND_UNKNOWN", "IO_ERROR"),
+            (("STOP_POST", "CONTAINMENT_UNKNOWN_COMMAND"), "BLOCKED", "CONTRACT_REJECTED"),
+        ])
+
     def test_acknowledgments_without_stopped_state_do_not_claim_a_fence(self):
         def ineffective(intent, writers, identity, role, action, **kwargs):
             args = installer._saved_writer_args(intent, writers, identity, role, action)
@@ -269,6 +297,28 @@ class FailedTaskContainmentTests(unittest.TestCase):
             self.contain(ineffective)
         self.assertEqual(len(self.actions), 6)
         self.assertTrue(self.docker.containers[self.docker.ids[0]]["State"]["Running"])
+
+    def test_final_readback_rejection_identifies_host_policy_even_after_all_command_replies(self):
+        token = installer._installation_diagnostic_begin("cleanup", "a" * 40, "b" * 64, True)
+        self.addCleanup(installer._INSTALL_DIAGNOSTIC.reset, token)
+        events = []
+
+        def emit(state, event, reason):
+            if state is not None:
+                events.append((state["current"], event, reason))
+
+        def drift():
+            if len(self.actions) == 6:
+                self.docker.containers[self.docker.ids[0]]["HostConfig"]["RestartPolicy"]["MaximumRetryCount"] = False
+        self.after_action = drift
+        with patch.object(installer, "_installation_diagnostic_emit", side_effect=emit):
+            with self.assertRaisesRegex(ReleaseContractError, "FENCE_UNCONFIRMED") as caught:
+                self.contain()
+            installer._installation_diagnostic_blocked(caught.exception)
+        self.assertEqual(len(self.actions), 6)
+        self.assertEqual([row for row in events if row[1] in ("COMMAND_UNKNOWN", "BLOCKED")], [
+            (("STOP_POST", "OBSERVE_API_HOST"), "BLOCKED", "CONTRACT_REJECTED"),
+        ])
 
     def test_boolean_restart_retry_count_cannot_pass_final_state_verification(self):
         def malformed():

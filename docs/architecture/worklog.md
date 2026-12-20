@@ -1,5 +1,9 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-20 UTC — Runtime R6-E5-F10-A 冻结事故复盘与诊断修复（本地候选）
+
+从干净 origin/dev `c20b1213a1148d104d9c0e54258519fbb5122e10` 建立 `fix/runtime-r6-f10-writer-freeze-containment`；独立核 F9 dev push #7990 SUCCESS、main 8c60000e 独立 #7994 10/10、Publish #24 3/3 及双 seal；dev→main ahead3/behind0、文件增量 0；归档 bootstrap blob 与 dev 相同。复核事故 tar SHA256 522da57544c025e4ae372363a1053bfa25ab4cd33fc064b6f908de3da49bb00b、内部38项 SHA256；主任务 WRITER_FREEZE / StopPost FAILURE_CONTAINMENT CONTRACT_REJECTED、停写后退出；无 Challenge/ACK/工具写入。先前 R1–R3 回执与用户 R4 三项加载实测通过归档，旧 App 已独立复业。F10-A 在 install_minimal_executor.py 内修复确定性诊断缺口，三个既有测试文件增加七项测试（固定/私密日志、exit137、primary/containment 区分、CLI ACK/exit/output、正常冻结身份漂移、StopPost 多 UNKNOWN 仍失败及最终策略拒绝），不改变合同或业务行为。在隔离 scratch 对实际四个源码/测试 diff 从原 Git blob 静态应用、核新 blob、Python 3.10 语法解析全部通过；非测试执行。未在 MCP 执行 lint/build/test；CI 待授权提交。真实生产根因未定，后续 scoped lab 复现建议独立审批，不直接重新晋级。详 [FI-MAC-1B9 §0T.11](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0t11-f10)。
+
 ## 2026-12-19 UTC — Runtime R6-E5-F9 正式首装材料重新晋级前收口审查（本地待审）
 
 F8 [PR #3130](https://github.com/sanqin888/sanqinMVP/pull/3130) 最终 head `d49aff3d3df54c40892a36e70f2e515f78b0c3bf`，[CI #7987](https://github.com/sanqin888/sanqinMVP/actions/runs/50501532537) SUCCESS（4 成功、6 按范围跳过），squash dev `657dd3188a0ef29281f2fe42f071a0b5817ebb12`；head 与 squash 的 21 文件补丁一致。实际 ops 日志：Release 默认解释器 1938 项 / 619.878s，真实 CPython3.10.22 1938 项 / 846.400s，Mac CPython3.14.10 Linux 离线 264 项、Runtime 1086 项、C1 CPython3.12.15 412 项均 OK；默认解释器精确补丁版本未打印。独立 dev push [CI #7988](https://github.com/sanqin888/sanqinMVP/actions/runs/50505549575) 初审运行中，远端交付前复核已 SUCCESS（4 成功、6 按范围跳过）；晋级前仍须重新核最新 dev 精确 CI，不得以 PR CI 替代。
