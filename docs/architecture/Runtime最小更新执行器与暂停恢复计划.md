@@ -1,5 +1,11 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
+## 2026-12-20 UTC — Runtime R6-E5-F10-A 冻结事故复盘与诊断修复（本地候选）
+
+**F8_F9_FORMAL_INSTALL_FAILED / R1–R4_ORIGINAL_SERVICE_RESTORED / F10_A_LOCAL_REVIEW / ROOT_CAUSE_UNRESOLVED / PRODUCTION_NO-GO。** F9 晋级 main `8c60000e7b3d6ace31ad912217c751cd70f57de2` 独立 CI #7994 10/10、Publish #24 3/3 与双 seal 成功；新材料/RID、两轮 Host Preflight、现场隔离/备份/精确权限/一次 START 实际完成，主任务在 WRITER_FREEZE、独立 StopPost 在 FAILURE_CONTAINMENT 双拒绝，没有取得冻结后 Challenge 或 ACK，没有写入工具。旧 Runtime 18/18、9 helper absent，原件独立保全；R1 原代恢复、R2 精确清门禁、R3 外围恢复，操作者另确认 R4 顾客主页/菜单、Admin 登录后订单页、原 POS 设备登录后点餐及订单列表加载均正常。恢复原业务不等于安装成功或全量恢复证明。
+
+F10-A 修复已确认的诊断信息丢失，不将 exit137、Docker 30s grace、CLI 回执或断言猜测当根因。仍需隔离 scoped Docker/systemd 复现及按证据修复（F10-B，另议执行计划），不以新 CI 绿灯直接批准新 main／正式 START。原失败 Attempt/RID/IID/manager/retention 必须保存、禁止重交。详 [FI-MAC-1B9 §0T.11](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0t11-f10)。G5 未验、D4 deferred、restoreProven=false；完整 Lab 既往豁免非 PASS。
+
 ## 2026-12-19 UTC — Runtime R6-E5-F9 正式首装材料重新晋级前收口审查（本地待审）
 
 F8 [PR #3130](https://github.com/sanqin888/sanqinMVP/pull/3130) 最终 head `d49aff3d3df54c40892a36e70f2e515f78b0c3bf`，[CI #7987](https://github.com/sanqin888/sanqinMVP/actions/runs/50501532537) SUCCESS（4 成功、6 按范围跳过），squash dev `657dd3188a0ef29281f2fe42f071a0b5817ebb12`；head 与 squash 的 21 文件补丁一致。实际 ops 日志：Release 默认解释器 1938 项 / 619.878s，真实 CPython3.10.22 1938 项 / 846.400s，Mac CPython3.14.10 Linux 离线 264 项、Runtime 1086 项、C1 CPython3.12.15 412 项均 OK；默认解释器精确补丁版本未打印。独立 dev push [CI #7988](https://github.com/sanqin888/sanqinMVP/actions/runs/50505549575) 初审运行中，远端交付前复核已 SUCCESS（4 成功、6 按范围跳过）；晋级前仍须重新核最新 dev 精确 CI，不得以 PR CI 替代。

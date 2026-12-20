@@ -90,6 +90,25 @@ def _need(condition, message):
 
 # R5-B: advisory diagnostics only. Never print exception text, protocol bytes,
 # commands, environment, paths, credentials or records; never grant authority.
+# Fixed public diagnostic vocabulary, not container IDs, exception messages or argv.
+_WRITER_ACTION_CHECKS = tuple(
+    role + "_" + action + "_" + detail
+    for role in ("API", "UBEREATS_WORKER", "WEB")
+    for action in ("DISABLE_RESTART", "STOP")
+    for detail in ("ADMISSION", "DEADLINE", "LAUNCH", "READ", "READ_TIMEOUT", "READ_LIMIT",
+                   "WAIT", "EXIT", "DECODE", "OUTPUT")
+)
+_WRITER_OBSERVATION_CHECKS = (
+    "OBSERVE_OWNERSHIP", "OBSERVE_GATES", "OBSERVE_INVENTORY", "OBSERVE_ENGINE", "OBSERVE_VOLUME",
+    "OBSERVE_BASELINE", "VERIFY_CONTEXT", "VERIFY_FINAL_CONTEXT",
+    "CONTEXT_OWNERSHIP", "CONTEXT_SOURCE", "CONTEXT_MATERIALS", "CONTEXT_RUNTIME",
+    "CONTEXT_CONFIGURATION", "CONTEXT_FILESYSTEM", "CONTEXT_BACKUP", "CONTEXT_STORAGE",
+    "CONTEXT_SYSTEMD", "CONTEXT_DATABASE", "CONTEXT_BINDING",
+) + tuple(
+    "OBSERVE_" + role + "_" + detail
+    for role in ("API", "UBEREATS_WORKER", "WEB", "DB")
+    for detail in ("IDENTITY", "HOST", "STATE", "STOPPED", "HEALTH")
+)
 _INSTALL_DIAGNOSTIC_CHECKS = {
     "SUBMIT": ("BOOTSTRAP", "LIVE_CHANNEL", "RETAINED_MATERIALS", "API_BUDGET",
                "TRANSACTION_ABSENCE", "MANAGER_LAUNCH", "WAIT_RESULT", "RETURN_RECHECK"),
@@ -106,7 +125,8 @@ _INSTALL_DIAGNOSTIC_CHECKS = {
     "INSTALLATION_INTENT": ("OWNERSHIP", "INTENT_RECORD", "MAINTENANCE_MARKER"),
     "TEMPORARY_GATES": ("LOAD_AND_VERIFY",),
     "SAVED_WRITERS": ("ORIGINAL_RECORD", "TASK_HANDOFF"),
-    "WRITER_FREEZE": ("FREEZE_AND_VERIFY",),
+    "WRITER_FREEZE": ("FREEZE_AND_VERIFY",) + _WRITER_ACTION_CHECKS + _WRITER_OBSERVATION_CHECKS,
+    "WRITER_CONTAINMENT": ("CONTAINMENT",) + _WRITER_ACTION_CHECKS,
     "RECOVERY_RETENTION": ("DURABLE_PAIR",),
     "SNAPSHOT_REVIEW": ("CHALLENGE_EXCHANGE", "EVIDENCE_VALIDATION", "DURABLE_REVIEW"),
     "OFFHOST_ACK": ("INDEX_EXCHANGE", "DURABLE_ACK"),
@@ -116,7 +136,8 @@ _INSTALL_DIAGNOSTIC_CHECKS = {
     "POLICY_RESTORE": ("RESTORE_AND_READINESS",),
     "COMPLETION": ("PREPARED_RECORD", "MARKER_CLEAR", "FINAL_RECHECK"),
     "STOP_POST": ("CLASSIFY", "ORIGINALS", "ORIGINALS_ABSENT", "INTENT_MARKER_ONLY",
-                  "WRITERS_WITHOUT_HANDOFF", "CLEAN_AUDIT", "FAILURE_CONTAINMENT", "RETURN_RECHECK"),
+                  "WRITERS_WITHOUT_HANDOFF", "CLEAN_AUDIT", "FAILURE_CONTAINMENT", "RETURN_RECHECK",
+                  "CONTAINMENT_UNKNOWN_COMMAND") + _WRITER_ACTION_CHECKS + _WRITER_OBSERVATION_CHECKS,
 }
 _INSTALL_DIAGNOSTIC = contextvars.ContextVar("install_diagnostic", default=None)
 
@@ -199,16 +220,33 @@ def _installation_diagnostic_emit(state, event, reason):
             return
         stage, check = state["current"]
         if (check not in _INSTALL_DIAGNOSTIC_CHECKS.get(stage, ())
-                or event not in ("ENTER", "BLOCKED")
+                or event not in ("ENTER", "BLOCKED", "PRIMARY_REJECTED", "COMMAND_UNKNOWN",
+                                  "COMMAND_ENTER", "COMMAND_ACK")
                 or reason not in ("NONE", "CONTRACT_REJECTED", "IO_ERROR", "INTERRUPTED",
                                   "UNEXPECTED_FAILURE")):
+            return
+        if event in ("PRIMARY_REJECTED", "COMMAND_UNKNOWN", "COMMAND_ENTER", "COMMAND_ACK") and state["role"] not in (
+                "run", "manual-run", "cleanup", "manual-cleanup"):
+            return
+        if event == "PRIMARY_REJECTED" and (
+                stage not in ("WRITER_FREEZE", "MANAGER_CONTEXT") or state["role"] not in ("run", "manual-run")
+                or reason == "NONE"):
+            return
+        if event == "COMMAND_UNKNOWN" and (
+                stage not in ("WRITER_CONTAINMENT", "STOP_POST") or check not in _WRITER_ACTION_CHECKS
+                or reason == "NONE"):
+            return
+        if event in ("COMMAND_ENTER", "COMMAND_ACK") and (
+                stage not in ("WRITER_FREEZE", "WRITER_CONTAINMENT", "STOP_POST") or check not in _WRITER_ACTION_CHECKS
+                or not check.endswith("_ADMISSION" if event == "COMMAND_ENTER" else "_OUTPUT")
+                or reason != "NONE"):
             return
         payload = (
             "MESSAGE=SANQ_INSTALL_DIAGNOSTIC role=" + state["role"] + " stage=" + stage
             + " check=" + check + " event=" + event + " reason=" + reason
             + " source=" + state["source"] + " retention=" + state["retained"]
             + "\nSYSLOG_IDENTIFIER=sanq-install-diagnostic\nPRIORITY="
-            + ("4" if event == "BLOCKED" else "6") + "\n"
+            + ("6" if event in ("ENTER", "COMMAND_ENTER", "COMMAND_ACK") else "4") + "\n"
         ).encode("ascii")
         if len(payload) <= 512:
             _installation_diagnostic_send(payload)
@@ -272,7 +310,36 @@ def _installation_diagnostic_nested():
         state["current"] = previous
 
 
-def _installation_diagnostic_blocked(error):
+def _writer_diagnostic_checkpoint(check):
+    state = _INSTALL_DIAGNOSTIC.get()
+    if state is not None and state["current"][0] in ("WRITER_FREEZE", "WRITER_CONTAINMENT", "STOP_POST"):
+        _installation_diagnostic_checkpoint(state["current"][0], check)
+
+
+def _writer_action_checkpoint(role, action, detail):
+    # All strings must resolve to a fixed allowlisted check. No user input,
+    # container identity or raw command output is admitted to the journal.
+    if role in ("api", "ubereats-worker", "web") and action in ("disable-restart", "stop"):
+        _writer_diagnostic_checkpoint(role.upper().replace("-", "_") + "_"
+                                      + action.upper().replace("-", "_") + "_" + detail)
+
+
+def _writer_action_event(event):
+    try:
+        state = _INSTALL_DIAGNOSTIC.get()
+        if state is not None and state["current"][0] in ("WRITER_FREEZE", "WRITER_CONTAINMENT", "STOP_POST"):
+            _installation_diagnostic_emit(state, event, "NONE")
+    except BaseException:
+        # Diagnostics must never turn a successful mutation into a failure.
+        pass
+
+
+def _writer_observation_checkpoint(role, detail):
+    if role in ("api", "ubereats-worker", "web", "db"):
+        _writer_diagnostic_checkpoint("OBSERVE_" + role.upper().replace("-", "_") + "_" + detail)
+
+
+def _installation_diagnostic_failure(error, event):
     if isinstance(error, release.ReleaseContractError):
         reason = "CONTRACT_REJECTED"
     elif isinstance(error, (OSError, EOFError)):
@@ -282,10 +349,14 @@ def _installation_diagnostic_blocked(error):
     else:
         reason = "UNEXPECTED_FAILURE"
     try:
-        _installation_diagnostic_emit(_INSTALL_DIAGNOSTIC.get(), "BLOCKED", reason)
+        _installation_diagnostic_emit(_INSTALL_DIAGNOSTIC.get(), event, reason)
     except BaseException:
         # Preserve the original failed role and its containment path.
         pass
+
+
+def _installation_diagnostic_blocked(error):
+    _installation_diagnostic_failure(error, "BLOCKED")
 
 
 def _json(value):
@@ -1224,22 +1295,32 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
             def freeze_writers(check_owned, intent, writers, installation_id, loaded):
                 nonlocal frozen_recheck, frozen_local_recheck
                 def verify_local_context():
+                    _writer_diagnostic_checkpoint("CONTEXT_OWNERSHIP")
                     check_owned()
+                    _writer_diagnostic_checkpoint("CONTEXT_MATERIALS")
                     _need(_retained_contents(root, identity) == (kit, old, value),
                           "installation materials changed during writer freeze")
+                    _writer_diagnostic_checkpoint("CONTEXT_RUNTIME")
                     if tool_progress is None:
                         _need(_installed_runtime_snapshot(old, value["currentArchiveSourceSha"]) == before[0],
                               "installed files or recovery baseline changed during writer freeze")
                     else:
                         _installation_tool_progress_check(tool_progress)
-                    _need(_configuration_snapshot() == before[1]
-                          and _host_filesystem_snapshot(deadline=deadline) == before[4]
-                          and _external_backup_snapshot(before[0][0]) == before[9],
+                    _writer_diagnostic_checkpoint("CONTEXT_CONFIGURATION")
+                    _need(_configuration_snapshot() == before[1],
+                          "installed files or recovery baseline changed during writer freeze")
+                    _writer_diagnostic_checkpoint("CONTEXT_FILESYSTEM")
+                    _need(_host_filesystem_snapshot(deadline=deadline) == before[4],
+                          "installed files or recovery baseline changed during writer freeze")
+                    _writer_diagnostic_checkpoint("CONTEXT_BACKUP")
+                    _need(_external_backup_snapshot(before[0][0]) == before[9],
                           "installed files or recovery baseline changed during writer freeze")
                     if target is not None:
+                        _writer_diagnostic_checkpoint("CONTEXT_STORAGE")
                         _need(_json(_installation_storage_snapshot(target, before[2], before[5],
                               lambda args: _runtime_command(args, deadline=deadline), deadline=deadline))
                               == _json(before[10]), "bound target storage changed during writer freeze")
+                    _writer_diagnostic_checkpoint("CONTEXT_SYSTEMD")
                     if gate_handover is None:
                         _temporary_gate_systemd_parity(before[3],
                             lambda args: _systemd_command(args, deadline=deadline), loaded["files"],
@@ -1248,6 +1329,7 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                         _temporary_gate_systemd_parity(before[3],
                             lambda args: _systemd_command(args, deadline=deadline), loaded["files"],
                             _original_exec_starts=gate_exec_originals, _handover=gate_handover)
+                    _writer_diagnostic_checkpoint("CONTEXT_DATABASE")
                     database = _docker_json(_installation_history_args(before[2]["containers"]["db"]["containerId"]),
                                              lambda args: _runtime_command(args, deadline=deadline))
                     _need(type(database) is dict and set(database) == {*before[5]["databaseIdentity"], "history"}
@@ -1255,11 +1337,15 @@ def _observe_installed_runtime(identity, *, fetch=release.github_json, include_c
                           and _hash(_json(database["history"])) == before[5]["migrationHistorySha256"],
                           "database identity or migration history changed during writer freeze")
                     if application_progress.get("binding") is not None:
+                        _writer_diagnostic_checkpoint("CONTEXT_BINDING")
                         _need(_application_binding_snapshot(before[2], run) == application_progress["binding"],
                               "restarted application binding changed after verification")
+                    _writer_diagnostic_checkpoint("CONTEXT_OWNERSHIP")
                     check_owned()
                 def verify_context():
+                    _writer_diagnostic_checkpoint("CONTEXT_OWNERSHIP")
                     check_owned()
+                    _writer_diagnostic_checkpoint("CONTEXT_SOURCE")
                     _need(review_transition(kit, value["sourceSha"], old, value["currentArchiveSourceSha"], fetch=fetch)
                           == review, "installation materials changed during writer freeze")
                     verify_local_context()
@@ -1771,8 +1857,13 @@ def _bounded_host_client(args, *, deadline, _writer=None, _installation_gate_api
     _need(not any(os.environ.get(key) for key in (
           "DOCKER_HOST", "DOCKER_CONTEXT", "DOCKER_TLS_VERIFY", "DOCKER_CERT_PATH")),
           "non-default Docker endpoint requires separate review")
+    def writer_checkpoint(detail):
+        if _writer is not None:
+            _writer_action_checkpoint(_writer[3], _writer[4], detail)
+    writer_checkpoint("DEADLINE")
     stop = min(deadline, time.monotonic() + (45 if _writer is not None and _writer[4] == "stop" else 30))
     _need(stop > time.monotonic(), "Host observation deadline exhausted")
+    writer_checkpoint("LAUNCH")
     try:
         process = subprocess.Popen(args, stdin=subprocess.DEVNULL, stdout=subprocess.PIPE,
             stderr=subprocess.PIPE, start_new_session=True, cwd="/opt/sanq/runtime",
@@ -1782,12 +1873,15 @@ def _bounded_host_client(args, *, deadline, _writer=None, _installation_gate_api
         raise release.ReleaseContractError("Host observation client unavailable") from None
     try:
         output, total = [], 0
+        writer_checkpoint("READ")
         with selectors.DefaultSelector() as selector:
             for stream in (process.stdout, process.stderr):
                 os.set_blocking(stream.fileno(), False)
                 selector.register(stream, selectors.EVENT_READ)
             while selector.get_map():
                 remaining = stop - time.monotonic()
+                if remaining <= 0:
+                    writer_checkpoint("READ_TIMEOUT")
                 _need(remaining > 0, "Host observation timed out")
                 for key, _ in selector.select(min(remaining, 0.25)):
                     chunk = os.read(key.fileobj.fileno(), 65536)
@@ -1795,13 +1889,18 @@ def _bounded_host_client(args, *, deadline, _writer=None, _installation_gate_api
                         selector.unregister(key.fileobj)
                         continue
                     total += len(chunk)
+                    if total > MAX_HOST_OUTPUT:
+                        writer_checkpoint("READ_LIMIT")
                     _need(total <= MAX_HOST_OUTPUT, "Host observation output exceeds budget")
                     if key.fileobj is process.stdout:
                         output.append(chunk)
+        writer_checkpoint("WAIT")
         remaining = stop - time.monotonic()
         _need(remaining > 0, "Host observation timed out")
         code = process.wait(timeout=remaining)
+        writer_checkpoint("EXIT")
         _need(code == 0, "Host observation command failed")
+        writer_checkpoint("DECODE")
         try:
             return b"".join(output).decode("utf-8")
         except UnicodeError:
@@ -3903,27 +4002,37 @@ def _save_installation_writers(retention_id, *, fetch=release.github_json):
 
 def _installation_writer_command(intent, writers, identity, role, action, *, deadline):
     """Fixed saved-ID mutation client. Its caller must hold and recheck the owned flow."""
+    _writer_action_checkpoint(role, action, "ADMISSION")
     args = _saved_writer_args(intent, writers, identity, role, action)
+    _writer_action_event("COMMAND_ENTER")
     output = _bounded_host_client(args, deadline=deadline, _writer=(intent, writers, identity, role, action))
+    _writer_action_checkpoint(role, action, "OUTPUT")
     _need(output in (args[-1], args[-1] + "\n"), "unexpected installation writer command output")
+    # The command's acknowledgement is not a subsequent Docker state observation.
+    _writer_action_event("COMMAND_ACK")
 
 
 def _installation_writer_observation(value, docker, run, disabled, stopped, *, _allow_starting=False):
     _need(type(_allow_starting) is bool, "invalid saved application health mode")
     health = {}
+    _writer_diagnostic_checkpoint("OBSERVE_BASELINE")
     _need(set(stopped) <= set(disabled) <= set(INSTALL_WRITER_ROLES), "invalid writer observation stage")
+    _writer_diagnostic_checkpoint("OBSERVE_INVENTORY")
     identifiers = run(list(PROJECT_PS)).splitlines()
     _need(len(identifiers) == 4 and set(identifiers) == {
         row["containerId"] for row in value["containers"].values()}, "saved project container inventory changed")
+    _writer_diagnostic_checkpoint("OBSERVE_ENGINE")
     engine = _docker_json((*DOCKER, "info", "--format", "{{json .}}"), run)
     _need(type(engine) is dict and engine.get("LiveRestoreEnabled") is False
           and type(engine.get("Swarm")) is dict and engine["Swarm"].get("LocalNodeState") == "inactive"
           and {key: engine.get(key) for key in docker["dockerEngine"]} == docker["dockerEngine"]
           and _hash(_json(docker["dockerEngine"])) == value["dockerEngineSha256"],
           "saved Docker engine or cold-start fence changed")
+    _writer_diagnostic_checkpoint("OBSERVE_VOLUME")
     volume = _docker_json((*DOCKER, "volume", "inspect", "--format", "{{json .}}", "sanq-app_pgdata"), run)
     _need(_hash(_json(volume)) == docker["databaseVolumeSha256"], "saved database volume changed")
     for role, saved in value["containers"].items():
+        _writer_observation_checkpoint(role, "IDENTITY")
         info = _docker_json((*DOCKER, "inspect", "--type", "container", "--format", "{{json .}}", saved["containerId"]), run)
         _need(type(info) is dict and info.get("Id") == saved["containerId"] and info.get("Image") == saved["imageId"]
               and _hash(_json(info.get("Config"))) == saved["configurationSha256"]
@@ -3933,17 +4042,21 @@ def _installation_writer_observation(value, docker, run, disabled, stopped, *, _
         host, state = info.get("HostConfig"), info.get("State")
         policy = {"Name": "no", "MaximumRetryCount": 0} if role in disabled else saved["restartPolicy"]
         ports = {str(port) + "/tcp": [{"HostIp": "127.0.0.1", "HostPort": str(port)}] for port in INSTALL_PORTS[role]}
+        _writer_observation_checkpoint(role, "HOST")
         _need(type(host) is dict and type(host.get("RestartPolicy")) is dict
               and _json(host["RestartPolicy"]) == _json(policy) and host.get("Privileged") is False
               and host.get("AutoRemove") is False and host.get("PublishAllPorts") is False
               and host.get("PortBindings") == ports, "saved container host settings or restart policy changed")
+        _writer_observation_checkpoint(role, "STATE")
         _need(type(state) is dict and state.get("StartedAt") == saved["startedAt"]
               and state.get("Paused") is False and state.get("Restarting") is False and state.get("Dead") is False,
               "saved container state changed")
         if role in stopped:
+            _writer_observation_checkpoint(role, "STOPPED")
             _need(state.get("Running") is False and state.get("Status") == "exited",
                   "saved writer is not confirmed stopped")
         else:
+            _writer_observation_checkpoint(role, "HEALTH")
             _need(state.get("Running") is True and state.get("Status") == "running"
                   and type(state.get("Health")) is dict and state["Health"].get("Status") in (
                        ("starting", "healthy") if _allow_starting and role in INSTALL_WRITER_ROLES else ("healthy",)),
@@ -3955,43 +4068,62 @@ def _installation_writer_observation(value, docker, run, disabled, stopped, *, _
 def _freeze_saved_installation_writers(intent, writers, identity, files, docker, *,
                                         run, check_owned, verify_context, mutate, systemd_run):
     """One in-memory owned continuation. A saved file alone never calls this stage."""
+    _writer_diagnostic_checkpoint("OBSERVE_BASELINE")
     value = _installation_writers_match(intent, writers, identity)
     _need(value["containers"] == docker["containers"], "saved original container baseline differs")
     disabled, stopped = set(), set()
     def observe():
+        _writer_diagnostic_checkpoint("OBSERVE_OWNERSHIP")
         check_owned()
+        _writer_diagnostic_checkpoint("OBSERVE_GATES")
         _need(_verify_temporary_gates(systemd_run)["files"] == files, "temporary gates changed during writer freeze")
         _installation_writer_observation(value, docker, run, disabled, stopped)
+        _writer_diagnostic_checkpoint("OBSERVE_OWNERSHIP")
         check_owned()
     observe()
+    _writer_diagnostic_checkpoint("VERIFY_CONTEXT")
     verify_context()
     started = False
     try:
         for role in INSTALL_WRITER_ROLES:
             observe()
             started = True
+            _writer_action_checkpoint(role, "disable-restart", "ADMISSION")
             mutate(role, "disable-restart")
             disabled.add(role)
             observe()
         for role in reversed(INSTALL_WRITER_ROLES):
             observe()
+            _writer_action_checkpoint(role, "stop", "ADMISSION")
             mutate(role, "stop")
             stopped.add(role)
             observe()
+        _writer_diagnostic_checkpoint("VERIFY_FINAL_CONTEXT")
         verify_context()
         observe()
-    except BaseException:
+    except BaseException as error:
         if not started:
             raise
+        # Record the first rejection before any containment, including when
+        # the later exact-ID actions succeed or the process is interrupted.
+        diagnostic = _INSTALL_DIAGNOSTIC.get()
+        primary = diagnostic["current"] if diagnostic is not None else None
+        _installation_diagnostic_failure(error, "PRIMARY_REJECTED")
         # Containment only: keep the original ID set even if records or inventory drift.
         # Use the caller's remaining bounded budget; never start, restore policy or replay the installer.
-        for action, roles in (("disable-restart", INSTALL_WRITER_ROLES),
-                              ("stop", tuple(reversed(INSTALL_WRITER_ROLES)))):
-            for role in roles:
-                try:
-                    mutate(role, action)
-                except BaseException:
-                    pass
+        try:
+            _installation_diagnostic_checkpoint("WRITER_CONTAINMENT", "CONTAINMENT")
+            for action, roles in (("disable-restart", INSTALL_WRITER_ROLES),
+                                  ("stop", tuple(reversed(INSTALL_WRITER_ROLES)))):
+                for role in roles:
+                    try:
+                        _writer_action_checkpoint(role, action, "ADMISSION")
+                        mutate(role, action)
+                    except BaseException as containment_error:
+                        _installation_diagnostic_failure(containment_error, "COMMAND_UNKNOWN")
+        finally:
+            if diagnostic is not None:
+                diagnostic["current"] = primary
         raise release.ReleaseContractError("FENCE_UNCONFIRMED: review retained installation and original writer evidence") from None
     return {"writersFrozen": True, "savedWritersSha256": _hash(writers),
             "canExecute": False, "recoveryReady": False, "requiresHostRecheck": True}
@@ -7960,26 +8092,39 @@ def _contain_failed_installation_task(retention_id, source_sha, *, fetch=release
         for action, roles in (("disable-restart", INSTALL_WRITER_ROLES),
                               ("stop", tuple(reversed(INSTALL_WRITER_ROLES)))):
             for role in roles:
+                _writer_diagnostic_checkpoint("OBSERVE_OWNERSHIP")
                 check()
                 try:
+                    _writer_action_checkpoint(role, action, "ADMISSION")
                     _installation_writer_command(intent, writers, identity, role, action, deadline=deadline)
-                except BaseException:
+                except BaseException as error:
                     command_unknown = True  # Continue the other exact IDs once; never replay this action.
+                    _installation_diagnostic_failure(error, "COMMAND_UNKNOWN")
+                _writer_diagnostic_checkpoint("OBSERVE_OWNERSHIP")
                 check()
         for role in INSTALL_WRITER_ROLES:
+            _writer_diagnostic_checkpoint("OBSERVE_OWNERSHIP")
             check()
+            _writer_observation_checkpoint(role, "IDENTITY")
             actual = _docker_json((*DOCKER, "inspect", "--type", "container", "--format", "{{json .}}",
                 value["containers"][role]["containerId"]),
                 lambda args: _docker_command(args, deadline=deadline))
-            _need(type(actual) is dict and actual.get("Id") == value["containers"][role]["containerId"]
-                  and type(actual.get("HostConfig")) is dict
-                  and _json(actual["HostConfig"].get("RestartPolicy")) == _json({"Name": "no", "MaximumRetryCount": 0})
-                  and type(actual.get("State")) is dict
-                  and actual["State"].get("Running") is False and actual["State"].get("Status") == "exited"
-                  and actual["State"].get("Restarting") is False and actual["State"].get("Paused") is False
-                  and actual["State"].get("Dead") is False,
-                  "FENCE_UNCONFIRMED: original writer is not observed stopped with restart inhibited")
+            failure = "FENCE_UNCONFIRMED: original writer is not observed stopped with restart inhibited"
+            _need(type(actual) is dict and actual.get("Id") == value["containers"][role]["containerId"], failure)
+            _writer_observation_checkpoint(role, "HOST")
+            _need(type(actual.get("HostConfig")) is dict
+                  and _json(actual["HostConfig"].get("RestartPolicy")) == _json({"Name": "no", "MaximumRetryCount": 0}),
+                  failure)
+            _writer_observation_checkpoint(role, "STOPPED")
+            _need(type(actual.get("State")) is dict
+                  and actual["State"].get("Running") is False and actual["State"].get("Status") == "exited", failure)
+            _writer_observation_checkpoint(role, "STATE")
+            _need(actual["State"].get("Restarting") is False and actual["State"].get("Paused") is False
+                  and actual["State"].get("Dead") is False, failure)
+        _writer_diagnostic_checkpoint("OBSERVE_OWNERSHIP")
         check()
+        if command_unknown:
+            _writer_diagnostic_checkpoint("CONTAINMENT_UNKNOWN_COMMAND")
         _need(not command_unknown, "FENCE_UNCONFIRMED: failed task command outcome requires review")
         result = {"outcome": "FAILED_INSTALLATION_ORIGINAL_WRITERS_STOPPED",
             "installationId": identity, "invocationId": context["invocationId"],
