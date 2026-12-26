@@ -1,5 +1,10 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-26 UTC — Runtime R4-P2 外围隔离和安全退出核心（本地待审）
+
+2026-12-23 R3 Protection 成功但 Outer 因旧 Source SHA 命名的 Nginx 候选存在，在 live 变更前拒绝；R3 已安全恢复原 Nginx/Clover/timer、业务四容器及公网。本批用户单独批准新增 ops/release 内的外围/安全退出组件；隔离分支 feat/runtime-r4-perimeter-isolation-exit 基于干净 origin/dev。新增 sanq_outer_perimeter.py 与离线 unittest：同 Source 不同完整 round 候选名、持久 create-only journal、私有 Nginx preview、各步 intent/ack、UNKNOWN 不重放、独立审批绑定的 Nginx/Clover 安全退出、timer/业务验证后才写复业检查回执。更新两份 Runtime 架构合同与独立 R4-P2 runbook；历史文件保留，不修改正式 installer/StopPost、Kit/Runtime 成员、sudoers、依赖、数据库和生产。未执行测试（MCP workspace 限制），未推远端/建 PR；Root/Mac live adapter/真实 Nginx+systemd+Docker fixture/操作员认证另批，G5 未验、D4 deferred、DB Drive readback deferred、restoreProven=false、NO MIGRATION REQUIRED / PRODUCTION_NO-GO。详 [R4-P2 合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
+
+
 ## 2026-12-20 UTC — Runtime R6-E5-F10-B2 Docker stop 回执修复（本地待审）
 
 F10-B1 [PR #3134](https://github.com/sanqin888/sanqinMVP/pull/3134) head `a7e4f6344d03be878aac64c70a02fe909ee61d6d`，[标准 CI #7997](https://github.com/sanqin888/sanqinMVP/actions/runs/50651582930) SUCCESS；[真实隔离 lab](https://github.com/sanqin888/sanqinMVP/actions/runs/50651583057) 三组 FAILURE。Docker client/server 28.0.4 / API 1.48、systemd 249.11-0ubuntu3.23、CPython 3.10.12；真实 `stop --time 30` rc0、stderr 空、stdout 为弃用警告加完整 ID，严格回执拒绝。 基于同一干净已推分支 `test/runtime-r6-f10b-writer-freeze-lab`，F10-B2 单独审批本地修改。F10-B2 只修改 bootstrap installer 固定 saved-ID argv 为 `stop -t 30`（[Docker 28 弃用说明](https://docs.docker.com/engine/deprecated/#--time-option-on-docker-stop-and-docker-restart)，旧 CLI `--time` 与新 CLI `--timeout` 共享 `-t`）；不采用动态探测、重试、容错过滤，不改变 30s grace / 45s client、两锁、原代、DB 禁入、stdout 精确回执、任何 gate/权限/交付成员。更新固定 argv、有效 proof 拒绝非规范 argv、实际警告仍拒绝的回归。 仍属 Runtime/Ops 私有内部原子修复，无业务/公共/持久合同、依赖边/SCC 或基线变更。仅确认合成真实原语所复现的合同失败机制，历史生产原始 CLI stdout 与版本缺失，不能断言唯一事故根因。MCP 未运行测试，候选未推送，原三组 lab 判据与标准 CI 均不变，须最终 head 全绿；原 Attempt 禁止重交、G5 未验、D4 deferred、restoreProven=false、PRODUCTION_NO-GO；NO MIGRATION REQUIRED。 详 [FI-MAC-1B9 §0T.11](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0t11-f10)。

@@ -1,5 +1,10 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-26 — R4-P2 外围隔离/安全退出隔离模块（本地待审）
+
+依据 2026-12-23 R3 候选同名拒绝，本批在 ops/release 新增不带执行入口的外部隔离状态机与离线测试：候选按完整 24-hex round ID 区分，不覆盖历史文件；私有 Nginx preview 必须先于 live 链接切换；操作 intent/ack 单次持久化，UNKNOWN 不重放；独立 exit review/审批绑定后才能将准确原链接和 Clover 恢复。**该模块不是正式 installer 或 StopPost 的改动，也不加入现有五 bootstrap、17+Manifest、九 helper、三 drop-in、32 Kit、十五 Mac 文件，不增加 sudo/正式发布权限。** 生产 Host adapter、独立身份与 Mac/VM 绑定、真实隔离 fixture、Origin/Public 仍待单独审阅/授权。MCP workspace 未执行测试；新源码无 CI，不能晋级 main 或生产。既有两锁、原代、完整备份、初装门禁、G5/D4、Drive DB deferred、restoreProven=false 及 NO-GO 不变。详 [R4-P2 组件合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
+
+
 ## 2026-12-20 UTC — Runtime R6-E5-F10-B2 Docker stop 回执修复（本地待审）
 
 F10-B1 [PR #3134](https://github.com/sanqin888/sanqinMVP/pull/3134) head `a7e4f6344d03be878aac64c70a02fe909ee61d6d`，[标准 CI #7997](https://github.com/sanqin888/sanqinMVP/actions/runs/50651582930) SUCCESS；[真实隔离 lab](https://github.com/sanqin888/sanqinMVP/actions/runs/50651583057) 三组 FAILURE。Docker client/server 28.0.4 / API 1.48、systemd 249.11-0ubuntu3.23、CPython 3.10.12；真实 `stop --time 30` rc0、stderr 空、stdout 为弃用警告加完整 ID，严格回执拒绝。 F10-B2 只修改 bootstrap installer 固定 saved-ID argv 为 `stop -t 30`（[Docker 28 弃用说明](https://docs.docker.com/engine/deprecated/#--time-option-on-docker-stop-and-docker-restart)，旧 CLI `--time` 与新 CLI `--timeout` 共享 `-t`）；不采用动态探测、重试、容错过滤，不改变 30s grace / 45s client、两锁、原代、DB 禁入、stdout 精确回执、任何 gate/权限/交付成员。更新固定 argv、有效 proof 拒绝非规范 argv、实际警告仍拒绝的回归。 固定五独立 bootstrap、17 Runtime+Manifest、9 helpers、3 drop-ins、32 kit、15 Mac 源及旧 Runtime 两许可差异集合不变；installer 字节需新来源独立认证。仅确认合成真实原语所复现的合同失败机制，历史生产原始 CLI stdout 与版本缺失，不能断言唯一事故根因。MCP 未运行测试，候选未推送，原三组 lab 判据与标准 CI 均不变，须最终 head 全绿；原 Attempt 禁止重交、G5 未验、D4 deferred、restoreProven=false、PRODUCTION_NO-GO；NO MIGRATION REQUIRED。 详 [FI-MAC-1B9 §0T.11](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0t11-f10)。
