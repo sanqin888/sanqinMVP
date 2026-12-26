@@ -1,5 +1,10 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
+## 2026-12-26 — R4-P2 外围隔离与独立安全退出核心（本地待审）
+
+R3 于 2026-12-23 因历史同 Source 候选名冲突阻断于 live 变更前；其 Protection 成功，最终已独立恢复旧业务、Nginx、Clover、三个原 timer 与公网健康。R3 Outer 与 Mac consumed intent、历史候选及回执均保留。本批在独立 ops/release/sanq_outer_perimeter.py 内新增按完整 Round ID 的候选命名、私有预览门禁、create-only 单次操作 journal、UNKNOWN 拒绝重放、独立受审恢复及复业后验核心；在 ops/release/tests/test_sanq_outer_perimeter.py 添加离线故障注入。正式 installer、Kit/Runtime 成员、sudoers/业务容器和生产 VM 不变；无 DB schema/迁移。当前仅源代码/测试候选，**尚未执行测试、未接 live Host adapter、未获生产资格**，须 CI 与真实非生产 Nginx/systemd/Docker 取证以及独立新轮次现场授权。Google Drive DB readback DEFERRED、G5 NOT RUN、D4 deferred、restoreProven=false、PRODUCTION_NO-GO。详 [R4-P2 合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
+
+
 ## 2026-12-20 UTC — Runtime R6-E5-F10-B2 Docker stop 回执修复（本地待审）
 
 **F10_B1_SCOPED_LAB_CONTRACT_REPRODUCED / F10_B2_LOCAL_REVIEW / PRODUCTION_NO-GO。** F10-B1 [PR #3134](https://github.com/sanqin888/sanqinMVP/pull/3134) head `a7e4f6344d03be878aac64c70a02fe909ee61d6d`，[标准 CI #7997](https://github.com/sanqin888/sanqinMVP/actions/runs/50651582930) SUCCESS；[真实隔离 lab](https://github.com/sanqin888/sanqinMVP/actions/runs/50651583057) 三组 FAILURE。Docker client/server 28.0.4 / API 1.48、systemd 249.11-0ubuntu3.23、CPython 3.10.12；真实 `stop --time 30` rc0、stderr 空、stdout 为弃用警告加完整 ID，严格回执拒绝。 F10-B2 只修改 bootstrap installer 固定 saved-ID argv 为 `stop -t 30`（[Docker 28 弃用说明](https://docs.docker.com/engine/deprecated/#--time-option-on-docker-stop-and-docker-restart)，旧 CLI `--time` 与新 CLI `--timeout` 共享 `-t`）；不采用动态探测、重试、容错过滤，不改变 30s grace / 45s client、两锁、原代、DB 禁入、stdout 精确回执、任何 gate/权限/交付成员。更新固定 argv、有效 proof 拒绝非规范 argv、实际警告仍拒绝的回归。 仅确认合成真实原语所复现的合同失败机制，历史生产原始 CLI stdout 与版本缺失，不能断言唯一事故根因。MCP 未运行测试，候选未推送，原三组 lab 判据与标准 CI 均不变，须最终 head 全绿；原 Attempt 禁止重交、G5 未验、D4 deferred、restoreProven=false、PRODUCTION_NO-GO；NO MIGRATION REQUIRED。 详 [FI-MAC-1B9 §0T.11](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0t11-f10)。

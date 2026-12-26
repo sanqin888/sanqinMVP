@@ -1,5 +1,10 @@
 # Current 12-context dependency graph
 
+## 2026-12-26 UTC — Runtime R4-P2 独立外围组件（本地待审）
+
+新 ops/release/sanq_outer_perimeter.py 是 Runtime/Ops 私有同所有者模块，仅依赖 Python 标准库，不导入正式安装器、业务 context 或数据库，也不反向引入正式 install/Runtime/Kit 路径。12-context 依赖边、SCC、基线债务、既有接口与构建成员均未改变（尚未运行架构 scanner、Release 测试或 CI）；无迁移。其授权/恢复边界及未完成的 Host adapter 见 [R4-P2 合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
+
+
 ## 2026-12-20 UTC — Runtime R6-E5-F10-B2 Docker stop 回执修复（本地待审）
 
 F10-B1 PR #3134 的标准 CI #7997 SUCCESS 及三组真实 lab FAILURE 已核，明确复现既有 Runtime/Ops bootstrap owner 私有 CLI 回执拒绝。F10-B2 仅改变固定 stop 选项及离线回归，不扩大既有调用者、权限、成员、公共/持久合同、业务上下文依赖边/SCC 或基线；独立 lab 与标准 CI 不改。不动另属运行时日常维护的 maintenance_guard。仅本地差异审阅，未运行 scanner/CI，NO MIGRATION REQUIRED。详 [FI-MAC-1B9 §0T.11](../runbooks/Runtime-FI-MAC-1B9-人工准入与VM协议扩展审计-20261205.md#0t11-f10)。
