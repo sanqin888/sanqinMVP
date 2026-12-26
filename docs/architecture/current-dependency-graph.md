@@ -1,5 +1,13 @@
 # Current 12-context dependency graph
 
+## 2026-12-26 UTC — Runtime R4-P3-B 授权与受控写入接口（本地待审）
+
+P3-B 在同 Runtime/Ops owner 新增私有三模块：`sanq_outer_live_authority` → `sanq_outer_perimeter`；`sanq_outer_live_signatures` → `sanq_outer_perimeter`；`sanq_outer_live_mutations` → `sanq_outer_live_authority` / `sanq_outer_live_probe` / `sanq_outer_perimeter`。不导入应用业务 context、Prisma、正式 installer 或 Mac transport；不新增 12-context 依赖边/SCC、外部依赖、公共 API、Kit成员或基线例外（架构 scanner 尚未运行），无数据库迁移。生产写入仍硬拒绝，不提升边界权限。
+
+## 2026-12-26 — Runtime R4-P3-A Live Host 只读取证
+
+新 `ops/release/sanq_outer_live_probe.py` 只依赖 Python 标准库与同 owner 的 `sanq_outer_perimeter.py` 类型，不导入业务/Prisma、正式安装器或 Mac 传输接口。Runtime/Ops 单向依赖未新增业务 context、跨上下文导入、SCC、公共 API 或运行时 Kit 成员。未运行架构 scanner，**不声称计算验证已通过**；NO MIGRATION REQUIRED / PRODUCTION NO-GO。
+
 ## 2026-12-26 UTC — Runtime R4-P2 独立外围组件（本地待审）
 
 新 ops/release/sanq_outer_perimeter.py 是 Runtime/Ops 私有同所有者模块，仅依赖 Python 标准库，不导入正式安装器、业务 context 或数据库，也不反向引入正式 install/Runtime/Kit 路径。12-context 依赖边、SCC、基线债务、既有接口与构建成员均未改变（尚未运行架构 scanner、Release 测试或 CI）；无迁移。其授权/恢复边界及未完成的 Host adapter 见 [R4-P2 合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
