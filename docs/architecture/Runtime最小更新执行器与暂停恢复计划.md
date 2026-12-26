@@ -1,8 +1,16 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
-## 2026-12-26 — R4-P2 外围隔离与独立安全退出核心（本地待审）
+## 2026-12-26 — R4-P3-B 授权绑定与受控写入候选（本地待审）
 
-R3 于 2026-12-23 因历史同 Source 候选名冲突阻断于 live 变更前；其 Protection 成功，最终已独立恢复旧业务、Nginx、Clover、三个原 timer 与公网健康。R3 Outer 与 Mac consumed intent、历史候选及回执均保留。本批在独立 ops/release/sanq_outer_perimeter.py 内新增按完整 Round ID 的候选命名、私有预览门禁、create-only 单次操作 journal、UNKNOWN 拒绝重放、独立受审恢复及复业后验核心；在 ops/release/tests/test_sanq_outer_perimeter.py 添加离线故障注入。正式 installer、Kit/Runtime 成员、sudoers/业务容器和生产 VM 不变；无 DB schema/迁移。当前仅源代码/测试候选，**尚未执行测试、未接 live Host adapter、未获生产资格**，须 CI 与真实非生产 Nginx/systemd/Docker 取证以及独立新轮次现场授权。Google Drive DB readback DEFERRED、G5 NOT RUN、D4 deferred、restoreProven=false、PRODUCTION_NO-GO。详 [R4-P2 合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
+承接 R4-P3-A 同一未提交分支，本批在 Runtime/Ops 新增 `sanq_outer_live_authority.py`（独立 Mac/VM/operator 三份签名原文、完整 Scope/nonce/候选 sha256/过期时效/exit review 绑定、create-only 单独授权 journal）、`sanq_outer_live_signatures.py`（仅公钥的 SSH detached signature 验证、固定信任目录和被独立绑定的指纹）、`sanq_outer_live_mutations.py`（同 root 进程原有两把锁的 FD 持有、受约束候选创建与 Nginx 链接/Reload、精确原代 Clover stop/start，P2 durable intent 和动作一次性检查）。**生产写入硬保险 `LIVE_MUTATION_ENABLED=False`，无真正 trust root、根目录 Mac 原件消费、快照/备份现场准入、Nginx 私有 preview/旧 worker 排空及 Origin/Public tagged log；不能执行生产外围隔离或首装。** 新增对应 synthetic tests 未执行，MCP Workspace 无 test 权限。既有 Kit/Runtime/installer/sudoers、数据库和 12-context 依赖不变，NO MIGRATION REQUIRED。R4-P2 PR #3136 CI #8004 SUCCESS 合并 dev，不意味着本 P3 分支已受测。Google Drive DB 回读 DEFERRED、G5 NOT RUN、D4 deferred、restoreProven=false，PRODUCTION NO-GO。详 [R4-P3-B 合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md#r4-p3-b-独立授权绑定与受控写入适配器2026-12-26本地待审)。
+
+## 2026-12-26 — R4-P3-A Live Host 只读取证适配层（本地待审）
+
+R4-P2 [PR #3136](https://github.com/sanqin888/sanqinMVP/pull/3136) head `fa9a08485877a85e5b376048e4b8028933c731d2`，CI [#8004](https://github.com/sanqin888/sanqinMVP/actions/runs/52011500998) SUCCESS，Squash 合并 dev `81c857a75aedcc34b7400ad1de5cbdf217c377ae`。基于最新 dev 建立独立分支 `feat/runtime-r4-live-host-adapter`，本批仅新增 `ops/release/sanq_outer_live_probe.py` 与配套离线负例，构建真实 VM Nginx / Docker / systemd / 目录空闲状态的受限**只读**观察。固定命令白名单、五个已保护 Docker 原 ID、Nginx manager/原 site hash、三个 timer、四业务容器原 generation、Clover 原 generation、历史 failed task 不误判 active；所有 stdout 只驻内存用于最小投影，拒绝输出密钥和完整配置。返回 `locks_held=false`、Origin/Public 证明位 false，`guard` 永远拒绝，所有 mutating 方法不可调用；未接入受审 Root/Mac operator authority、真实 2 locks/backup/protection、同轮 tagged probe、Nginx 私有 preview/链接写入和 Clover stop/start。原 R4-P2 核心、正式 installer、Kit/Runtime 成员、sudoers/业务/DB 不动。MCP workspace 尚无测试权限，本地测试代码已写未运行，不得将此阶段当可执行 Live Adapter 或首装许可。G5 NOT RUN、D4 deferred、Google Drive DB 回读 DEFERRED、restoreProven=false、PRODUCTION NO-GO。详 [R4-P3 审计](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md#r4-p3-a-live-host-只读取证适配层)。
+
+## 2026-12-26 — R4-P2 外围隔离与独立安全退出核心（已合并 dev / CI PASS）
+
+R3 于 2026-12-23 因历史同 Source 候选名冲突阻断于 live 变更前；其 Protection 成功，最终已独立恢复旧业务、Nginx、Clover、三个原 timer 与公网健康。R3 Outer 与 Mac consumed intent、历史候选及回执均保留。本批在独立 ops/release/sanq_outer_perimeter.py 内新增按完整 Round ID 的候选命名、私有预览门禁、create-only 单次操作 journal、UNKNOWN 拒绝重放、独立受审恢复及复业后验核心；在 ops/release/tests/test_sanq_outer_perimeter.py 添加离线故障注入。正式 installer、Kit/Runtime 成员、sudoers/业务容器和生产 VM 不变；无 DB schema/迁移。本批源码及离线测试已通过 PR #3136 最终 CI #8004 并合并 dev；**尚未接入获准的 live Host Adapter、未验真实非生产 Nginx/systemd/Docker、未获生产资格**；独立新轮次现场授权仍待。Google Drive DB readback DEFERRED、G5 NOT RUN、D4 deferred、restoreProven=false、PRODUCTION_NO-GO。详 [R4-P2 合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
 
 
 ## 2026-12-20 UTC — Runtime R6-E5-F10-B2 Docker stop 回执修复（本地待审）

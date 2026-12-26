@@ -1,8 +1,16 @@
 # Runtime 最小执行器工具交付与安装合同
 
-## 2026-12-26 — R4-P2 外围隔离/安全退出隔离模块（本地待审）
+## 2026-12-26 — R4-P3-B 有界签名授权与 Linux 写原语（本地待审）
 
-依据 2026-12-23 R3 候选同名拒绝，本批在 ops/release 新增不带执行入口的外部隔离状态机与离线测试：候选按完整 24-hex round ID 区分，不覆盖历史文件；私有 Nginx preview 必须先于 live 链接切换；操作 intent/ack 单次持久化，UNKNOWN 不重放；独立 exit review/审批绑定后才能将准确原链接和 Clover 恢复。**该模块不是正式 installer 或 StopPost 的改动，也不加入现有五 bootstrap、17+Manifest、九 helper、三 drop-in、32 Kit、十五 Mac 文件，不增加 sudo/正式发布权限。** 生产 Host adapter、独立身份与 Mac/VM 绑定、真实隔离 fixture、Origin/Public 仍待单独审阅/授权。MCP workspace 未执行测试；新源码无 CI，不能晋级 main 或生产。既有两锁、原代、完整备份、初装门禁、G5/D4、Drive DB deferred、restoreProven=false 及 NO-GO 不变。详 [R4-P2 组件合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
+P3-B 保留现有 P2/P3A 接口，单向新增 Mac consumed intent、VM protection witness、operator 独立 action approval 三原文精确 digest、nonce、候选 SHA、有效期核验，并另存 create-only 私有授权回执；新增 root-only 同进程双 `flock` 原锁，以及严格 allowlist 的 Linux候选/链接/Nginx/Clover 原语，必须存在 P2 意图回执。`LIVE_MUTATION_ENABLED=False`、公网/Origin/私有 preview/worker drain 权威未接线、Mac/VM 签名信任根未批准或安装，禁止实际生产运行。没有扩展 sudo、信任密钥部署、固定 Kit/Runtime/Mac 工具成员、installer/StopPost、后台任务或数据库，更不升级恢复证明。测试仅为尚未执行的模拟正负例，GitHub Actions 仍需首次远端审阅授权后运行。G5/D4/Drive DB DEFERRED、PRODUCTION NO-GO。详 [R4-P3-B](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md#r4-p3-b-独立授权绑定与受控写入适配器2026-12-26本地待审)。
+
+## 2026-12-26 — R4-P3-A Live Host 受限只读取证（本地待审）
+
+R4-P2 PR #3136 合并 dev `81c857a75aedcc34b7400ad1de5cbdf217c377ae`，CI #8004 SUCCESS。新 `ops/release/sanq_outer_live_probe.py` 只读取精确 Nginx、四业务容器+原 Clover、timer、systemd 失败历史与空闲事务空间，不直接进行写操作；精确 Docker 原代白名单，原 Nginx SHA、manager PID/InvocationID 严格核对。**所有返回值不授予两锁、Source/AWS 操作员认证、Origin/Public tagged probe 或任何安装/维护变更许可**，`guard` 必定拒绝；不是已安装 Live Host Adapter。既有 R4-P2 create-only journal、独立安全退出/UNKNOWN 不重放和正式 installer、5 bootstrap/17 Runtime+Manifest/9 helper/3 drop-in/32 Kit/15 Mac、sudo 授权及所有 G5/D4/DB defer 门禁均不变。后续独立 Root/Mac 可信授权与写入 adapter 及真实 Nginx/systemd/Docker Lab 验证是 NO-GO 剩余项。配套离线测试尚未执行，MCP workspace 限制不变。
+
+## 2026-12-26 — R4-P2 外围隔离/安全退出隔离模块（已合并 dev / CI PASS）
+
+依据 2026-12-23 R3 候选同名拒绝，本批在 ops/release 新增不带执行入口的外部隔离状态机与离线测试：候选按完整 24-hex round ID 区分，不覆盖历史文件；私有 Nginx preview 必须先于 live 链接切换；操作 intent/ack 单次持久化，UNKNOWN 不重放；独立 exit review/审批绑定后才能将准确原链接和 Clover 恢复。**该模块不是正式 installer 或 StopPost 的改动，也不加入现有五 bootstrap、17+Manifest、九 helper、三 drop-in、32 Kit、十五 Mac 文件，不增加 sudo/正式发布权限。** 生产 Host adapter、独立身份与 Mac/VM 绑定、真实隔离 fixture、Origin/Public 仍待单独审阅/授权。MCP workspace 未执行测试；PR #3136 的最终 CI #8004 已 SUCCESS、合并 dev，仍不能以此晋级 main 或生产。既有两锁、原代、完整备份、初装门禁、G5/D4、Drive DB deferred、restoreProven=false 及 NO-GO 不变。详 [R4-P2 组件合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
 
 
 ## 2026-12-20 UTC — Runtime R6-E5-F10-B2 Docker stop 回执修复（本地待审）
