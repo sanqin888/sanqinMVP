@@ -21,6 +21,7 @@ from sanq_outer_nginx_drain import WorkerDrain, process_snapshot
 from sanq_outer_tagged_http import TaggedProbes
 from sanq_outer_protection_binding import read_protection, derive_protection
 from sanq_outer_public_exchange import VMExchange
+from sanq_outer_live_foundation import R3Foundation, wait_clover_listener
 from sanq_outer_live_authority import (
     BoundGrant, recheck_grant, verify_admission_receipt,
 )
@@ -182,6 +183,7 @@ class BoundedLinuxMutations:
         self._probe = None
         self._worker_drain = None
         self._http_evidence = None
+        self._foundation = None
 
     def _bind_clover_generation(self, probe):
         need(type(probe) is LiveReadOnlyProbe
@@ -197,6 +199,33 @@ class BoundedLinuxMutations:
             self.scope, self.grant, probe.pins, probe.runner,
             self.journal_root, self._gate, lambda: digest(self._nginx_dump()))
         return self._clover_generation
+
+    def _bind_foundation(self, foundation):
+        need(type(foundation) is R3Foundation and foundation.scope == self.scope
+             and foundation.locks is self.locks and foundation.probe is self._probe
+             and foundation.action == self.grant.action and self._foundation is None,
+             "unbound or consumed R3 foundation")
+        self._foundation = foundation
+
+    def _check_foundation(self, observed):
+        restored = False
+        if self.grant.action == "exit":
+            try:
+                self.journal_root.lstat()
+            except FileNotFoundError:
+                pass
+            else:
+                with Journal(self.journal_root) as journal:
+                    if "perimeter-restored.json" in journal.names():
+                        row = journal.read("perimeter-restored.json")
+                        need(row.get("kind") == "sanq-perimeter-restore-observed"
+                             and row.get("scopeSha256") == self.scope.sha256
+                             and row.get("outcome") == "PERIMETER_RESTORED_PENDING_BUSINESS"
+                             and row.get("restoreProven") is False, "invalid restored perimeter")
+                        restored = True
+        need(type(self._foundation) is R3Foundation
+             and self._foundation.check(observed, restored=restored) is True,
+             "live R3 foundation differs")
 
     def _bind_http_evidence(self, certificate_sha256, mac_exchange):
         """P4-C must authenticate the original pin and Mac channel first.
@@ -258,6 +287,7 @@ class BoundedLinuxMutations:
                 self._worker_drain.current()
         # Even an exit with no reload must retain the same live Nginx process
         # generation for the entire fresh business probe exchange.
+        self._check_foundation(observed)
         nginx = process_snapshot(self._probe.runner, self._probe.pins)
         if reloaded:
             need(nginx == self._worker_drain.after, "Nginx drained generation changed")
@@ -298,8 +328,9 @@ class BoundedLinuxMutations:
         # Do not begin any real operation if the proof path is still absent.
         # P4-C must independently authenticate the pin and Mac exchange.
         need(type(self._worker_drain) is WorkerDrain
-             and type(self._http_evidence) is TaggedProbes,
-             "TAGGED_HTTP_TRANSPORT_NOT_BOUND")
+             and type(self._http_evidence) is TaggedProbes
+             and type(self._foundation) is R3Foundation,
+             "LIVE_FOUNDATION_OR_TAGGED_HTTP_NOT_BOUND")
         recheck_grant(self.scope, self.grant, self.grant.action)
         verify_admission_receipt(self.scope, self.grant, self.admission_root)
         self.locks.check()
@@ -442,6 +473,7 @@ class BoundedLinuxMutations:
         self._clover_generation.prepare_start(stopped)
         self._run((*DOCKER, "start", identity), 45)
         self._clover_generation.record_restarted(self._capture_clover())
+        wait_clover_listener(self._probe, identity, self._gate)
 
     @staticmethod
     def _read_owned_source(path, maximum):
@@ -651,8 +683,10 @@ class AuthorizedHost:
         if self.grant.action == "isolate":
             need(observed.timers_paused is True, "maintenance timers not paused")
         if type(self.operations) is BoundedLinuxMutations:
+            self.operations._check_foundation(observed)
             self.operations._recheck_evidence(drained=self._drained,
                 origin=self._origin_ok, public=self._public_ok)
+            self.operations._gate()
 
     def observe(self):
         self.guard(self.scope)

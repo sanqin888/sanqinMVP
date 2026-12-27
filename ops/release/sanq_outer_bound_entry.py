@@ -21,6 +21,7 @@ from sanq_outer_protection_binding import (
     read_protection, derive_protection, evidence_original, bind_evidence)
 from sanq_outer_public_exchange import PipeFrames, VMExchange, MacPeer
 from sanq_outer_tagged_http import log_anchor
+from sanq_outer_live_foundation import R3Foundation
 
 
 def _paths(scope, nonce):
@@ -78,6 +79,8 @@ def vm_witness_original(scope, mac, candidate_raw, verifier, sign_vm, locks, *, 
          and observed.original_writers_healthy is True and observed.no_formal_installation is True
          and not any(leaf in observed.candidate_hashes for leaf in scope.candidate_names.values()),
          "VM witness does not observe protected original perimeter")
+    foundation = R3Foundation(scope, protection, locks, probe, action="isolate")
+    foundation.check(observed)
     clover = probe.runner((*DOCKER,"inspect","--type","container","--format","{{json .}}",
                            scope.clover_container_id), maximum=MAX_DOCKER, timeout=20)
     evidence = evidence_original(scope, protection, clover)
@@ -101,6 +104,8 @@ def vm_witness_original(scope, mac, candidate_raw, verifier, sign_vm, locks, *, 
     need(verifier.verify("vm", signed.raw, signed.signature) is None
          and locks.check() is True and dt.datetime.now(dt.timezone.utc) < expires
          and read_protection(scope) == protection, "VM witness signer or freshness differs")
+    foundation.check(probe.inspect())
+    need(dt.datetime.now(dt.timezone.utc) < expires, "VM witness expired during foundation readback")
     return signed, evidence
 
 
@@ -118,6 +123,7 @@ class _ReadOnlyReview:
     """Historical signed authority is never passed to a mutating adapter."""
     def __init__(self, scope, probe, locks, protection):
         self.scope, self.probe, self.locks, self.protection = scope, probe, locks, protection
+        self.foundation = R3Foundation(scope, protection, locks, probe, action="exit")
 
     def guard(self, scope):
         need(scope == self.scope and self.locks.check() is True
@@ -126,6 +132,7 @@ class _ReadOnlyReview:
     def observe(self):
         self.guard(self.scope)
         observed = self.probe.inspect()
+        self.foundation.check(observed)
         self.guard(self.scope)
         return dataclasses.replace(observed, locks_held=True)
 
@@ -227,11 +234,15 @@ def open_bound_session(scope, evidence, mac, vm, approval, verifier, channel, si
         # The original action receipt is always created by the existing core.
         need(not action_root.exists() and not action_root.is_symlink(), "action already consumed")
         probe = LiveReadOnlyProbe(scope, original.pins)
-        # Read only: refuse incompatible log metadata before consuming admission.
+        # Read only: refuse incompatible log metadata or original foundation
+        # before consuming the action admission. The lease is already held.
+        foundation = R3Foundation(scope, protection, locks, probe, action=grant.action)
+        foundation.check(probe.inspect())
         log_anchor()
         persist_admission(scope, grant, admission)
         ops = writer.BoundedLinuxMutations(scope, grant, locks, admission, action_root)
         host = writer.AuthorizedHost(scope, grant, locks, probe, ops, admission)
+        ops._bind_foundation(foundation)
         exchange = VMExchange(scope, grant, channel, verifier, sign_vm, ops._gate)
         ops._bind_http_evidence(original.origin_certificate_sha256, exchange)
         host.guard(scope)
