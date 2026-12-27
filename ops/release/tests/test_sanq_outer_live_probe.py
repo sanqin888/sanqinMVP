@@ -121,6 +121,12 @@ class ReadOnlyHostTests(unittest.TestCase):
         self.assertTrue(all(live._allowed_argv(v, ids) for v in self.runner.commands))
         self.assertEqual(len(self.runner.commands), 12)
 
+    def test_readonly_probe_rejects_caller_supplied_clover_pin_override(self):
+        changed = dataclasses.replace(self.pins.clover, started_at="2026-12-27T05:00:00Z")
+        with self.assertRaisesRegex(outer.PerimeterRejected, "unbound Clover"):
+            self.probe._inspect(changed)
+        self.assertEqual(self.runner.commands, [])
+
     def test_real_probe_cannot_be_passed_as_live_mutator(self):
         with self.assertRaisesRegex(outer.PerimeterRejected, "NOT_ADMITTED"):
             self.probe.guard(self.scope)

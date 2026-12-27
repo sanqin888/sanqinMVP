@@ -1,5 +1,9 @@
 # Current 12-context dependency graph
 
+## 2026-12-27 UTC — R4-P4-A 私有 Clover 代际交接（本地待审）
+
+既有 Runtime/Ops owner 内 `sanq_outer_live_identity` 提供原 ContainerPin/LivePins/原代解析（原 probe 重新导出）；`sanq_outer_clover_generation` 依赖 identity、authority、perimeter；probe 与 mutations 依赖 generation，identity 无反向导入。无新的业务 context 边/SCC、公开 API、外部依赖、交付成员或基线例外；按静态审阅 12-context 图及计数不变，CI/scanner 未运行。[R4-P4-A 交接合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
+
 ## 2026-12-27 UTC — R4-P3-D8 原语实测与私有校验收紧（本地待审）
 
 只调整 Runtime/Ops 既有私有状态机及 lab verifier 和对应测试，不增加直接 import、跨 context 边/SCC、公开 API、外部依赖、交付成员或基线例外；按源码审阅依赖图与基线计数不变，实际 CI/scanner 尚未运行。[D8 实验原始证据及边界](../runbooks/Runtime-R4-P3C-真实原语独立验证计划-20261226.md)。

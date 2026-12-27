@@ -68,6 +68,7 @@ class IndependentAdmissionTests(unittest.TestCase):
              "nonce": mac_nonce, "macIntentSha256": outer.digest(ms.raw),
              "protectionSha256": self.scope.protection_sha256,
              "vmInstanceId": "Sanq-AWS", "vmEvidenceSha256": "c"*64,
+             "cloverBaselineSha256": "d"*64,
              "candidateSha256": self.candidates.copy(),
              "createdUtc": created, "expiresUtc": expires,
              "startAuthorized": False, "canExecute": False}
@@ -94,6 +95,7 @@ class IndependentAdmissionTests(unittest.TestCase):
         grant = self.bind(self.create())
         self.assertEqual(grant.action, "isolate")
         self.assertEqual(grant.candidate_sha256, self.candidates)
+        self.assertEqual(grant.clover_baseline_sha256, "d"*64)
         self.assertEqual(grant.nonce, "a"*24)
         self.assertIsNone(grant.review_sha256)
         self.assertTrue(auth.recheck_grant(self.scope, grant, "isolate", now=self.now) is None)
@@ -136,6 +138,21 @@ class IndependentAdmissionTests(unittest.TestCase):
         vm["candidateSha256"]["api"] = "0"*64
         with self.assertRaisesRegex(outer.PerimeterRejected, "candidate"):
             self.bind([parts[0], self.verifier.sign("vm", vm), parts[2]])
+
+    def test_vm_signature_must_bind_clover_baseline(self):
+        for value in (None, "short", "z"*64):
+            parts = self.create()
+            vm = __import__("json").loads(parts[1].raw)
+            if value is None:
+                del vm["cloverBaselineSha256"]
+            else:
+                vm["cloverBaselineSha256"] = value
+            parts[1] = self.verifier.sign("vm", vm)
+            approval = __import__("json").loads(parts[2].raw)
+            approval["vmWitnessSha256"] = outer.digest(parts[1].raw)
+            parts[2] = self.verifier.sign("approval", approval)
+            with self.subTest(value=value), self.assertRaises(outer.PerimeterRejected):
+                self.bind(parts)
 
     def test_expired_operator_approval_or_window_blocks(self):
         parts = self.create()

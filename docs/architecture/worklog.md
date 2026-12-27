@@ -1,8 +1,12 @@
 # SanQ 项目持续工作日志
 
-## 2026-12-27 UTC — Runtime R4-P3-D8 原语实验收口及局部修正（本地待审）
+## 2026-12-27 UTC — Runtime R4-P4-A Clover 受控新代际（本地待审）
 
-P3-C PR #3138 / CI #8008 SUCCESS / dev `3f2c1f54cea7411dbd1b51b7dade995e42622106`。分支 `fix/runtime-r4-p3d-lab-closeout`。D4-E/D5/D6/D7 私有 Lab 原语和故障注入已运行，D8 复核上传的 296 个原始文件；Nginx 两站点完整字节/恢复、三份 Docker inspect 同 ID/新 StartedAt、systemd 与双锁、部分切换/无效配置/模拟回执丢失均取得非生产证据。D8 加强 lab-only 三原件校验、P2 顺序/异常链接/单次 exit/完成时排空条件，回归测试已编写，尚未运行新 CI。真实正式 Adapter 未接线，原 LivePins 仍拒绝新代际，需单独审阅授权持久交接；不解锁 LIVE_MUTATION_ENABLED=False、不新增正式成员/sudoers/依赖/DB 迁移，G5 NOT RUN、D4 正式恢复及 Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO。 无新 owner/依赖图边。MCP 未运行测试，无远端推送。详 [D8 实验原始证据及边界](../runbooks/Runtime-R4-P3C-真实原语独立验证计划-20261226.md)。
+分支 `feat/runtime-r4-p4a-clover-generation`。D8 PR #3139 / CI #8010 SUCCESS 已合并 dev `cb80081180e8a0606f0c3d370534455c959c7e9b`。用户授权 P4-A：在既有 Runtime/Ops 内实现 Clover 原始签名 baseline、独立 create-only 同轮次回执链、固定 ID stop/start 前后读回和新代际只读校验；原 Protection 与四业务容器 pin 不变，缺 ACK/漂移/重放拒绝。旧 VM witness 缺新字段拒绝；P4-C 签名原件生产者/信任与入口仍待，P4-B Worker/Origin/Public 未接线。共享纯身份类型保持原导入兼容，不增加循环依赖。回归测试已编写，MCP 未运行，P4-A CI 待。正式 installer、固定 5/17+Manifest/9/3/32/15 交付成员、sudoers、依赖/DB 不变；LIVE_MUTATION_ENABLED=False，G5 NOT RUN、正式 D4/Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO。 详 [R4-P4-A 交接合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
+
+## 2026-12-27 UTC — Runtime R4-P3-D8 原语实验收口及局部修正（已合并 dev / CI #8010 SUCCESS）
+
+P3-C PR #3138 / CI #8008 SUCCESS / dev `3f2c1f54cea7411dbd1b51b7dade995e42622106`。分支 `fix/runtime-r4-p3d-lab-closeout`。D4-E/D5/D6/D7 私有 Lab 原语和故障注入已运行，D8 复核上传的 296 个原始文件；Nginx 两站点完整字节/恢复、三份 Docker inspect 同 ID/新 StartedAt、systemd 与双锁、部分切换/无效配置/模拟回执丢失均取得非生产证据。D8 加强 lab-only 三原件校验、P2 顺序/异常链接/单次 exit/完成时排空条件，回归测试已编写并经上述 PR CI 验证。真实正式 Adapter 未接线，原 LivePins 仍拒绝新代际，需单独审阅授权持久交接；不解锁 LIVE_MUTATION_ENABLED=False、不新增正式成员/sudoers/依赖/DB 迁移，G5 NOT RUN、D4 正式恢复及 Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO。 无新 owner/依赖图边。MCP 本地未运行测试；[PR #3139](https://github.com/sanqin888/sanqinMVP/pull/3139) 最终 head `1d5e5f74f2b80468258f666b2a70602fd2efa24d` / [CI #8010](https://github.com/sanqin888/sanqinMVP/actions/runs/52055925164) SUCCESS，已 squash 合并 dev `cb80081180e8a0606f0c3d370534455c959c7e9b`。详 [D8 实验原始证据及边界](../runbooks/Runtime-R4-P3C-真实原语独立验证计划-20261226.md)。
 
 ## 2026-12-26 UTC — Runtime R4-P3-C 非生产真实原语证据合同（本地待审）
 
