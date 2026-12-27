@@ -320,6 +320,7 @@ def isolate(scope, root, originals, candidates, candidate_raw, host):
         final = _bound(scope, host, require_window=True)
         need(final.links == candidates and not final.clover_running and
              final.timers_paused and final.origin_ok and final.public_ok and
+             final.old_workers_drained is True and
              final.effective_sha256 == scope.maintenance_effective_sha256,
              "isolation final state drift")
         journal.append("isolation-complete.json", {
@@ -358,9 +359,12 @@ def review_exit(scope, journal, host):
         need(stat.S_ISDIR(info.st_mode) and info.st_uid == os.geteuid()
              and stat.S_IMODE(info.st_mode) == 0o700,
              "untrusted existing exit directory")
+    preceding_ack = True
     for step in ACTIONS:
         intent, ack = step + "-intent.json", step + "-ack.json"
         need(ack not in names or intent in names, "ack without intent")
+        need(intent not in names or preceding_ack, "out-of-order perimeter intent")
+        preceding_ack = preceding_ack and ack in names
         for leaf in (intent, ack):
             if leaf in names:
                 value = journal.read(leaf)
@@ -386,7 +390,13 @@ def review_exit(scope, journal, host):
         if "candidate-" + role + "-ack.json" in names:
             need(observed.candidate_hashes.get(scope.candidate_names[role]) ==
                  data["candidateSha256"][role], "staged Nginx original changed")
-    if dangerous:
+    unexpected_link = any(
+        (observed.links[role] == candidate[role] and
+         "link-" + role + "-intent.json" not in names)
+        or (observed.links[role] == original[role] and
+            "link-" + role + "-ack.json" in names)
+        for role in ROLES)
+    if exits or dangerous or unexpected_link:
         classification = "UNKNOWN"
     elif (observed.links == original and observed.clover_running and not link_mutated
           and observed.effective_sha256 == scope.original_effective_sha256):
@@ -434,6 +444,8 @@ def safe_exit(scope, journal, review, approval, host):
           "ISOLATED_UNVERIFIED", "ISOLATED"),
          "exit review is stale or uncertain")
     original, candidate = review["originalLinks"], review["candidateLinks"]
+    need(not any(re.fullmatch(r"exit-[0-9a-f]{24}", name)
+                 for name in journal.names()), "original round exit already consumed")
     root = journal.root / ("exit-" + exit_nonce)
     with Journal(root, create=True) as receipt:
         receipt.append("00-exit.json", {
@@ -456,8 +468,9 @@ def safe_exit(scope, journal, review, approval, host):
         host.nginx_syntax()
         need(host.observe().effective_sha256 == scope.original_effective_sha256,
              "original full Nginx digest differs")
-        if any(step + "-ack.json" in receipt.names()
-               for step in ("link-api", "link-web")):
+        reloaded = any(step + "-ack.json" in receipt.names()
+                       for step in ("link-api", "link-web"))
+        if reloaded:
             _run_once(receipt, "nginx-reload", scope, host.nginx_reload,
                       lambda: host.observe().effective_sha256 ==
                       scope.original_effective_sha256)
@@ -471,6 +484,7 @@ def safe_exit(scope, journal, review, approval, host):
                       host.observe().clover_container_id == scope.clover_container_id)
         final = _bound(scope, host, require_window=False)
         need(final.links == original and final.clover_running
+             and (not reloaded or final.old_workers_drained is True)
              and final.effective_sha256 == scope.original_effective_sha256,
              "perimeter not restored")
         receipt.append("perimeter-restored.json", {

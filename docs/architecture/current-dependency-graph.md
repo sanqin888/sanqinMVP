@@ -1,5 +1,9 @@
 # Current 12-context dependency graph
 
+## 2026-12-27 UTC — R4-P3-D8 原语实测与私有校验收紧（本地待审）
+
+只调整 Runtime/Ops 既有私有状态机及 lab verifier 和对应测试，不增加直接 import、跨 context 边/SCC、公开 API、外部依赖、交付成员或基线例外；按源码审阅依赖图与基线计数不变，实际 CI/scanner 尚未运行。[D8 实验原始证据及边界](../runbooks/Runtime-R4-P3C-真实原语独立验证计划-20261226.md)。
+
 ## 2026-12-26 UTC — Runtime R4-P3-C 离线证据核对（本地待审）
 
 新增私有 `ops/release/sanq_outer_lab_verifier.py`，仅单向导入同 Runtime/Ops owner 的 `sanq_outer_perimeter` 与 `sanq_outer_live_probe.ContainerPin`，没有新的业务 context import、schema、公开 API、部署入口、外部依赖或 Kit 成员；12-context 依赖边/SCC/基线计数按源代码边界不变，实际 scanner 和测试尚未运行。验证结果永不授权安装或修改生产。

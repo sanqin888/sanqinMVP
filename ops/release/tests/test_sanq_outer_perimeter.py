@@ -364,6 +364,61 @@ class OuterPerimeterTests(unittest.TestCase):
             self.exit(review)
         self.assertEqual(self.host.links, self.host.candidates)
 
+    def test_unjournaled_live_link_is_unknown(self):
+        self.host.fail = "preview"
+        with self.assertRaises(RuntimeError):
+            self.isolate()
+        self.host.links["api"] = self.host.candidates["api"]
+        review = self.review()
+        self.assertEqual(review["classification"], "UNKNOWN")
+        with self.assertRaises(outer.PerimeterRejected):
+            self.exit(review)
+
+    def test_out_of_order_intent_is_rejected(self):
+        self.host.fail = "candidate-api"
+        with self.assertRaises(RuntimeError):
+            self.isolate()
+        with outer.Journal(self.root) as journal:
+            journal.append("link-web-intent.json", {
+                "kind": "sanq-perimeter-intent",
+                "scopeSha256": self.scope.sha256, "step": "link-web"})
+        with self.assertRaisesRegex(outer.PerimeterRejected, "out-of-order"):
+            self.review()
+
+    def test_new_nonce_cannot_repeat_consumed_exit(self):
+        self.host.fail = "preview"
+        with self.assertRaises(RuntimeError):
+            self.isolate()
+        self.host.fail = None
+        self.exit(self.review())
+        review = self.review()
+        self.assertEqual(review["classification"], "UNKNOWN")
+        with self.assertRaises(outer.PerimeterRejected):
+            self.exit(review, self.approval(review, nonce="d" * 24))
+        self.assertFalse((self.root / ("exit-" + "d" * 24)).exists())
+
+    def test_drain_drift_blocks_isolation_completion(self):
+        original_public = self.host.verify_public
+        def lose_drain():
+            original_public()
+            self.host.drained = False
+        self.host.verify_public = lose_drain
+        with self.assertRaisesRegex(outer.PerimeterRejected, "final state drift"):
+            self.isolate()
+        self.assertFalse((self.root / "isolation-complete.json").exists())
+
+    def test_drain_drift_blocks_restore_completion(self):
+        self.isolate()
+        original_start = self.host.start_clover
+        def lose_drain(identity):
+            original_start(identity)
+            self.host.drained = False
+        self.host.start_clover = lose_drain
+        with self.assertRaisesRegex(outer.PerimeterRejected, "not restored"):
+            self.exit(self.review())
+        self.assertFalse((self.root / ("exit-" + "c" * 24) /
+                          "perimeter-restored.json").exists())
+
     def test_expired_window_blocks_before_journal_creation(self):
         old = dt.datetime.now(dt.timezone.utc) - dt.timedelta(hours=2)
         expired = dataclasses.replace(
