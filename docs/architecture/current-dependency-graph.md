@@ -1,6 +1,10 @@
 # Current 12-context dependency graph
 
-## 2026-12-26 UTC — Runtime R4-P3-B 授权与受控写入接口（本地待审）
+## 2026-12-26 UTC — Runtime R4-P3-C 离线证据核对（本地待审）
+
+新增私有 `ops/release/sanq_outer_lab_verifier.py`，仅单向导入同 Runtime/Ops owner 的 `sanq_outer_perimeter` 与 `sanq_outer_live_probe.ContainerPin`，没有新的业务 context import、schema、公开 API、部署入口、外部依赖或 Kit 成员；12-context 依赖边/SCC/基线计数按源代码边界不变，实际 scanner 和测试尚未运行。验证结果永不授权安装或修改生产。
+
+## 2026-12-26 UTC — Runtime R4-P3-B 授权与受控写入接口（已合并 dev / CI #8006 SUCCESS）
 
 P3-B 在同 Runtime/Ops owner 新增私有三模块：`sanq_outer_live_authority` → `sanq_outer_perimeter`；`sanq_outer_live_signatures` → `sanq_outer_perimeter`；`sanq_outer_live_mutations` → `sanq_outer_live_authority` / `sanq_outer_live_probe` / `sanq_outer_perimeter`。不导入应用业务 context、Prisma、正式 installer 或 Mac transport；不新增 12-context 依赖边/SCC、外部依赖、公共 API、Kit成员或基线例外（架构 scanner 尚未运行），无数据库迁移。生产写入仍硬拒绝，不提升边界权限。
 

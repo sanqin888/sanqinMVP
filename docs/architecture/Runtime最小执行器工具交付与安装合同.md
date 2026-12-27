@@ -1,12 +1,16 @@
 # Runtime 最小执行器工具交付与安装合同
 
-## 2026-12-26 — R4-P3-B 有界签名授权与 Linux 写原语（本地待审）
+## 2026-12-26 — R4-P3-C 非生产 Nginx/Clover 原语证据合同（本地待审）
 
-P3-B 保留现有 P2/P3A 接口，单向新增 Mac consumed intent、VM protection witness、operator 独立 action approval 三原文精确 digest、nonce、候选 SHA、有效期核验，并另存 create-only 私有授权回执；新增 root-only 同进程双 `flock` 原锁，以及严格 allowlist 的 Linux候选/链接/Nginx/Clover 原语，必须存在 P2 意图回执。`LIVE_MUTATION_ENABLED=False`、公网/Origin/私有 preview/worker drain 权威未接线、Mac/VM 签名信任根未批准或安装，禁止实际生产运行。没有扩展 sudo、信任密钥部署、固定 Kit/Runtime/Mac 工具成员、installer/StopPost、后台任务或数据库，更不升级恢复证明。测试仅为尚未执行的模拟正负例，GitHub Actions 仍需首次远端审阅授权后运行。G5/D4/Drive DB DEFERRED、PRODUCTION NO-GO。详 [R4-P3-B](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md#r4-p3-b-独立授权绑定与受控写入适配器2026-12-26本地待审)。
+P3-A/B 经 PR #3137，CI #8006 全绿已合并 `dev`，仅证明离线状态机与接口测试，并非现场准入。P3-C 在同 Runtime/Ops 私有 Owner 内新增**只读内存实验数据核对**：原始完整 `nginx -T` 前后配置段路径集合/遍历顺序、API/Web 两份 site 精确候选内容及未改变的其余 Nginx 区段；Docker Clover 原 ID/镜像/Created/HostConfig/Config/Name、stop old StartedAt/FinishedAt、restart new StartedAt 严格单调验证。所有可见授权位仍 false；不自动转发运行结果到生产 Host、不新增执行入口、无持久化/schema/Kit/Runtime/正式 installer/sudoers/业务合同变化。新测试与真正可丢弃 Linux 实验尚未执行，详 [P3-C 实验计划](../runbooks/Runtime-R4-P3C-真实原语独立验证计划-20261226.md)。保留 G5、D4、Google Drive DB 回读及 PRODUCTION NO-GO 门禁。
 
-## 2026-12-26 — R4-P3-A Live Host 受限只读取证（本地待审）
+## 2026-12-26 — R4-P3-B 有界签名授权与 Linux 写原语（已合并 dev / CI PASS）
 
-R4-P2 PR #3136 合并 dev `81c857a75aedcc34b7400ad1de5cbdf217c377ae`，CI #8004 SUCCESS。新 `ops/release/sanq_outer_live_probe.py` 只读取精确 Nginx、四业务容器+原 Clover、timer、systemd 失败历史与空闲事务空间，不直接进行写操作；精确 Docker 原代白名单，原 Nginx SHA、manager PID/InvocationID 严格核对。**所有返回值不授予两锁、Source/AWS 操作员认证、Origin/Public tagged probe 或任何安装/维护变更许可**，`guard` 必定拒绝；不是已安装 Live Host Adapter。既有 R4-P2 create-only journal、独立安全退出/UNKNOWN 不重放和正式 installer、5 bootstrap/17 Runtime+Manifest/9 helper/3 drop-in/32 Kit/15 Mac、sudo 授权及所有 G5/D4/DB defer 门禁均不变。后续独立 Root/Mac 可信授权与写入 adapter 及真实 Nginx/systemd/Docker Lab 验证是 NO-GO 剩余项。配套离线测试尚未执行，MCP workspace 限制不变。
+P3-B 保留现有 P2/P3A 接口，单向新增 Mac consumed intent、VM protection witness、operator 独立 action approval 三原文精确 digest、nonce、候选 SHA、有效期核验，并另存 create-only 私有授权回执；新增 root-only 同进程双 `flock` 原锁，以及严格 allowlist 的 Linux候选/链接/Nginx/Clover 原语，必须存在 P2 意图回执。`LIVE_MUTATION_ENABLED=False`、公网/Origin/私有 preview/worker drain 权威未接线、Mac/VM 签名信任根未批准或安装，禁止实际生产运行。没有扩展 sudo、信任密钥部署、固定 Kit/Runtime/Mac 工具成员、installer/StopPost、后台任务或数据库，更不升级恢复证明。模拟正负例随后通过 PR #3137 CI #8006 SUCCESS 并合并 dev，真实系统验证仍未执行。G5/D4/Drive DB DEFERRED、PRODUCTION NO-GO。详 [R4-P3-B](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md#r4-p3-b-独立授权绑定与受控写入适配器2026-12-26本地待审)。
+
+## 2026-12-26 — R4-P3-A Live Host 受限只读取证（已合并 dev / CI PASS）
+
+R4-P2 PR #3136 合并 dev `81c857a75aedcc34b7400ad1de5cbdf217c377ae`，CI #8004 SUCCESS。新 `ops/release/sanq_outer_live_probe.py` 只读取精确 Nginx、四业务容器+原 Clover、timer、systemd 失败历史与空闲事务空间，不直接进行写操作；精确 Docker 原代白名单，原 Nginx SHA、manager PID/InvocationID 严格核对。**所有返回值不授予两锁、Source/AWS 操作员认证、Origin/Public tagged probe 或任何安装/维护变更许可**，`guard` 必定拒绝；不是已安装 Live Host Adapter。既有 R4-P2 create-only journal、独立安全退出/UNKNOWN 不重放和正式 installer、5 bootstrap/17 Runtime+Manifest/9 helper/3 drop-in/32 Kit/15 Mac、sudo 授权及所有 G5/D4/DB defer 门禁均不变。后续独立 Root/Mac 可信授权与写入 adapter 及真实 Nginx/systemd/Docker Lab 验证是 NO-GO 剩余项。MCP workspace 没有本地执行权限，配套离线测试之后已通过 PR #3137 CI #8006；真实系统验证仍未执行。
 
 ## 2026-12-26 — R4-P2 外围隔离/安全退出隔离模块（已合并 dev / CI PASS）
 
