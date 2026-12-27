@@ -19,6 +19,8 @@ from sanq_outer_live_probe import LiveReadOnlyProbe, BoundedReadOnlyCommands, MA
 from sanq_outer_clover_generation import CloverGeneration
 from sanq_outer_nginx_drain import WorkerDrain, process_snapshot
 from sanq_outer_tagged_http import TaggedProbes
+from sanq_outer_protection_binding import read_protection, derive_protection
+from sanq_outer_public_exchange import VMExchange
 from sanq_outer_live_authority import (
     BoundGrant, recheck_grant, verify_admission_receipt,
 )
@@ -203,7 +205,13 @@ class BoundedLinuxMutations:
         The hard gate remains closed; no caller argument can enable it.
         """
         need(type(self._probe) is LiveReadOnlyProbe
-             and self._http_evidence is None, "unbound or consumed HTTP evidence")
+             and self._http_evidence is None and type(mac_exchange) is VMExchange
+             and mac_exchange.scope == self.scope and mac_exchange.grant is self.grant,
+             "unbound or consumed HTTP evidence")
+        original = derive_protection(self.scope, read_protection(self.scope))
+        need(original.pins == self._probe.pins
+             and original.origin_certificate_sha256 == certificate_sha256,
+             "HTTP evidence differs from original Protection")
         self._http_evidence = TaggedProbes(
             self.scope, self.grant, self.journal_root, certificate_sha256,
             mac_exchange, self._gate, self._probe_stage)
@@ -296,6 +304,10 @@ class BoundedLinuxMutations:
         verify_admission_receipt(self.scope, self.grant, self.admission_root)
         self.locks.check()
         need(os.geteuid() == 0, "root-only perimeter operation")
+        original = derive_protection(self.scope, read_protection(self.scope))
+        need(original.pins == self._probe.pins
+             and original.origin_certificate_sha256 == self._http_evidence.certificate_sha256,
+             "live Protection binding changed")
         for parent in ("/etc", "/etc/nginx", str(AVAILABLE), str(ENABLED)):
             s = Path(parent).lstat()
             need(stat.S_ISDIR(s.st_mode) and s.st_uid == 0
@@ -628,6 +640,8 @@ class AuthorizedHost:
         recheck_grant(scope, self.grant, self.grant.action)
         verify_admission_receipt(scope, self.grant, self.admission_root)
         need(self.locks.check() is True, "original lock lease unavailable")
+        if type(self.operations) is BoundedLinuxMutations:
+            self.operations._gate()
         observed = self._inspect()
         need(type(observed) is Observation
              and observed.no_formal_installation is True

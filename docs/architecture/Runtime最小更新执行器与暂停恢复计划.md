@@ -1,8 +1,12 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
-## 2026-12-27 UTC — R4-P4-B Worker 与 HTTP 证据（本地待审）
+## 2026-12-27 UTC — R4-P4-C 可信原件与候选会话（本地待审）
 
-P4-A [PR #3140](https://github.com/sanqin888/sanqinMVP/pull/3140) / [CI #8012](https://github.com/sanqin888/sanqinMVP/actions/runs/52064199423) SUCCESS，squash 合并 dev `37289de10bd21f3c5d23c937bbeac5f043434fe2`。P4-B 从该基线建立 `feat/runtime-r4-p4b-nginx-evidence`，在同 Runtime/Ops owner 内接入固定 systemd/ps 与 /proc PID+startTicks/bootId/manager 代际，reload 前后 create-only 回执、120s drain 验收及实时复核；按 R3 固定隔离 Origin/Public 各 16 HTTPS+3 HTTP、后端三 readiness，复业仅三 HTTPS GET/端、实际日志 nonce 对应与 Mac 公网 receipt 候选。缺失/过期/漂移/未知拒绝；无自动重试 reload 或 POST。P4-C 仍须独立认证原 Origin leaf pin 与 Mac exchange、保护原件、实际 log 元数据及固定 Root/Mac 入口，统一真实集成验收；P4-B 不是已获准的现场工具。新增 synthetic 回归，MCP 未执行，CI 待。无正式安装器、固定交付成员、sudoers、依赖清单、DB 变化；LIVE_MUTATION_ENABLED=False、G5 NOT RUN、正式 D4/Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO。 详 [R4-P4-B 证据与接口合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
+P4-B [PR #3141](https://github.com/sanqin888/sanqinMVP/pull/3141) 最终 head `1fbbb17e0c2c4dd2573476431fe3e2ca78ce5746` / [CI #8015](https://github.com/sanqin888/sanqinMVP/actions/runs/52106423722) SUCCESS，squash 合并 dev `2ea2efe4f38e50d6f5bdea1ddd885a686a58875b`。P4-C 本地分支 `feat/runtime-r4-p4c-bound-entry`：复用 R3 原 Protection 精确摘要及 root 私有原件、原 LivePins/Origin 证书与 VM 签名 evidence 绑定；Mac consumed intent、VM witness 原件生产候选、双端签名 challenge/reply 及受限单次 pipe、同进程双锁状态机组装、历史签名只读退出审查。新签名消息沿用原 signer roles/namespace，不部署信任根或私钥，不修改正式 installer、固定交付成员、sudoers、依赖/DB。新增 14 个 synthetic 测试方法，MCP 未执行，CI 待；实际受信 launcher/签名配置与 R3 foundation 的 retained/backup parity、MCP/listener 等实况保护、端到端进程终止和 timer 独立恢复交互尚待收口，不能仅翻转 live gate 即上线。LIVE_MUTATION_ENABLED=False，G5 NOT RUN、正式 D4/Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO。 详 [R4-P4-C 候选集成合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
+
+## 2026-12-27 UTC — R4-P4-B Worker 与 HTTP 证据（已合并 dev / CI #8015 SUCCESS）
+
+P4-A [PR #3140](https://github.com/sanqin888/sanqinMVP/pull/3140) / [CI #8012](https://github.com/sanqin888/sanqinMVP/actions/runs/52064199423) SUCCESS，squash 合并 dev `37289de10bd21f3c5d23c937bbeac5f043434fe2`。P4-B 从该基线建立 `feat/runtime-r4-p4b-nginx-evidence`，在同 Runtime/Ops owner 内接入固定 systemd/ps 与 /proc PID+startTicks/bootId/manager 代际，reload 前后 create-only 回执、120s drain 验收及实时复核；按 R3 固定隔离 Origin/Public 各 16 HTTPS+3 HTTP、后端三 readiness，复业仅三 HTTPS GET/端、实际日志 nonce 对应与 Mac 公网 receipt 候选。缺失/过期/漂移/未知拒绝；无自动重试 reload 或 POST。P4-C 仍须独立认证原 Origin leaf pin 与 Mac exchange、保护原件、实际 log 元数据及固定 Root/Mac 入口，统一真实集成验收；P4-B 不是已获准的现场工具。新增 synthetic 回归，MCP 本地未执行；PR #3141 修复测试目录 fixture 后 CI #8015 SUCCESS，已合并 dev `2ea2efe4f38e50d6f5bdea1ddd885a686a58875b`。无正式安装器、固定交付成员、sudoers、依赖清单、DB 变化；LIVE_MUTATION_ENABLED=False、G5 NOT RUN、正式 D4/Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO。 详 [R4-P4-B 证据与接口合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
 
 ## 2026-12-27 UTC — R4-P4-A Clover 新代际交接（已合并 dev / CI #8012 SUCCESS）
 
