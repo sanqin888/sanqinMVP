@@ -273,7 +273,13 @@ class TaggedEvidenceTests(unittest.TestCase):
 
     def session(self, root, action="isolate", exchange=None, stage=None):
         s = scope()
-        return http.TaggedProbes(s, grant(action), root/"round", "a"*64,
+        g = grant(action)
+        round_root = root / "round"
+        action_root = (round_root if action == "isolate" else
+                       round_root / ("exit-" + g.nonce))
+        # Match safe_exit's actual nesting; the companion journal belongs
+        # under the private temporary root, not its shared parent.
+        return http.TaggedProbes(s, g, action_root, "a"*64,
                    exchange or (lambda ch, **kwargs: public_raw(ch)),
                    lambda: None, stage or (lambda: "b"*64))
 
@@ -302,6 +308,7 @@ class TaggedEvidenceTests(unittest.TestCase):
         with tempfile.TemporaryDirectory() as temp:
             exchange = Mock(side_effect=RuntimeError("lost exchange"))
             session = self.session(Path(temp), action="exit", exchange=exchange)
+            self.assertEqual(session.root.parent, Path(temp))
             with patch.object(http, "log_anchor", return_value={"offset":0}), patch.object(
                     http, "_readiness", return_value={"4000":200,"4001":200,"3000":200}), patch.object(
                     http, "_origin_status", side_effect=lambda case,*args: case[3]), patch.object(
