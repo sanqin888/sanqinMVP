@@ -92,46 +92,78 @@ class PinnedOpenSSHVerifier:
                      "vm": vm_allowed_signers_sha256}
 
     def verify(self, role, raw, signature):
-        need(role in TRUST_PATHS and type(raw) is bytes
-             and 0 < len(raw) <= 8192 and type(signature) is bytes
-             and 0 < len(signature) <= MAX_SIGNATURE
-             and signature.startswith(b"-----BEGIN SSH SIGNATURE-----\n")
-             and signature.endswith(b"-----END SSH SIGNATURE-----\n"),
-             "unreviewed detached signature")
-        trustfile = TRUST_PATHS[role]
+        _check_signature(role, raw, signature)
         need(os.geteuid() == 0, "root-only on-host signature verifier")
-        trust_original = _trusted_root_bytes(trustfile, self.pins[role])
-        with tempfile.TemporaryDirectory(prefix=".sanq-r4-verify-", dir="/root") as folder:
-            signature_file = Path(folder) / "signature"
-            pinned_copy = Path(folder) / "pinned-allowed-signers"
-            # Never make ssh-keygen re-open a raceable trust-root path after
-            # the original's identity and pinned hash have been validated.
-            for path, payload in ((signature_file, signature),
-                                  (pinned_copy, trust_original)):
-                fd = os.open(path,
-                             os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
-                             0o600)
-                try:
-                    written = 0
-                    while written < len(payload):
-                        n = os.write(fd, payload[written:])
-                        need(n > 0, "short verifier input write")
-                        written += n
-                    os.fsync(fd)
-                finally:
-                    os.close(fd)
-            argv = ["/usr/bin/ssh-keygen", "-Y", "verify", "-f", str(pinned_copy),
-                    "-I", TRUST_PRINCIPALS[role], "-n", NAMESPACE,
-                    "-s", str(signature_file)]
+        trust_original = _trusted_root_bytes(TRUST_PATHS[role], self.pins[role])
+        _verify_signature(role, raw, signature, trust_original, directory="/root")
+
+
+def _check_signature(role, raw, signature):
+    need(role in TRUST_PATHS and type(raw) is bytes
+         and 0 < len(raw) <= 8192 and type(signature) is bytes
+         and 0 < len(signature) <= MAX_SIGNATURE
+         and signature.startswith(b"-----BEGIN SSH SIGNATURE-----\n")
+         and signature.endswith(b"-----END SSH SIGNATURE-----\n"),
+         "unreviewed detached signature")
+
+
+def _verify_signature(role, raw, signature, trust_original, *, directory):
+    with tempfile.TemporaryDirectory(prefix=".sanq-r4-verify-", dir=directory) as folder:
+        signature_file = Path(folder) / "signature"
+        pinned_copy = Path(folder) / "pinned-allowed-signers"
+        # Never make ssh-keygen re-open a raceable trust-root path after
+        # the original's identity and pinned hash have been validated.
+        for path, payload in ((signature_file, signature),
+                              (pinned_copy, trust_original)):
+            fd = os.open(path,
+                         os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW,
+                         0o600)
             try:
-                result = subprocess.run(argv, input=raw, stdout=subprocess.PIPE,
-                                        stderr=subprocess.PIPE, timeout=15,
-                                        cwd="/", env={"LC_ALL": "C",
-                                                     "PATH": "/usr/bin:/bin"},
-                                        check=False)
-            except (OSError, subprocess.TimeoutExpired) as error:
-                raise PerimeterRejected("public signature verification unavailable") from error
-            need(result.returncode == 0 and len(result.stdout) <= 4096
-                 and len(result.stderr) <= 4096,
-                 "independent signature verification failed")
-        # Deliberately return None: signer verifier cannot mint boolean approvals.
+                written = 0
+                while written < len(payload):
+                    n = os.write(fd, payload[written:])
+                    need(n > 0, "short verifier input write")
+                    written += n
+                os.fsync(fd)
+            finally:
+                os.close(fd)
+        argv = ["/usr/bin/ssh-keygen", "-Y", "verify", "-f", str(pinned_copy),
+                "-I", TRUST_PRINCIPALS[role], "-n", NAMESPACE,
+                "-s", str(signature_file)]
+        try:
+            result = subprocess.run(argv, input=raw, stdout=subprocess.PIPE,
+                                    stderr=subprocess.PIPE, timeout=15,
+                                    cwd="/", env={"LC_ALL": "C",
+                                                 "PATH": "/usr/bin:/bin"},
+                                    check=False)
+        except (OSError, subprocess.TimeoutExpired) as error:
+            raise PerimeterRejected("public signature verification unavailable") from error
+        need(result.returncode == 0 and len(result.stdout) <= 4096
+             and len(result.stderr) <= 4096,
+             "independent signature verification failed")
+    # Deliberately return None: signer verifier cannot mint boolean approvals.
+
+
+class PinnedMacOpenSSHVerifier:
+    """Same signer roles and namespace using independently pinned public bytes.
+
+    The reviewed Mac launcher must obtain BOTH allowed-signers originals and
+    their SHA pins independently of the SSH peer/frame. This constructor is
+    not an enrollment or trust-on-first-use mechanism. No private keys.
+    """
+    def __init__(self, operator_original, vm_original, *,
+                 operator_allowed_signers_sha256, vm_allowed_signers_sha256):
+        pins = (operator_allowed_signers_sha256, vm_allowed_signers_sha256)
+        need(all(type(pin) is str and re.fullmatch(r"[0-9a-f]{64}", pin)
+                 for pin in pins) and pins[0] != pins[1],
+             "operator and VM signing authorities must be distinct")
+        for original, pin in zip((operator_original, vm_original), pins):
+            need(type(original) is bytes and 0 < len(original) <= 4096
+                 and hmac.compare_digest(hashlib.sha256(original).hexdigest(), pin),
+                 "Mac public authority differs from independently pinned bytes")
+        self.originals = {"mac": operator_original, "approval": operator_original,
+                          "vm": vm_original}
+
+    def verify(self, role, raw, signature):
+        _check_signature(role, raw, signature)
+        _verify_signature(role, raw, signature, self.originals[role], directory=None)
