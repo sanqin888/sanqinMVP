@@ -1,6 +1,10 @@
 # SanQ 项目持续工作日志
 
-## 2026-12-27 UTC — Runtime R4-P4-C 可信原件与候选会话（本地待审）
+## 2026-12-27 UTC — Runtime R4-P4-C R3 实况保护（本地待审）
+
+P4-C 原件/候选会话 [PR #3142](https://github.com/sanqin888/sanqinMVP/pull/3142) 最终 head `46ba25d42934ce17a5cd4f311e73fb330f109f13` / [CI #8017](https://github.com/sanqin888/sanqinMVP/actions/runs/52116669121) SUCCESS，squash 合并 dev `9be36237ad1bf067421440a495e86046b3ba9f46`。本轮 `feat/runtime-r4-p4c-foundation` 复用真实 R3 Protection 现有字段与 installer 原只读 helper，在同进程原双锁下核 retained/current archive、18 Runtime 文件、配置、外部备份和 systemd 定义，校验三个本地备份原始 bytes/gzip/必需成员/parity/隔离前 26h 新鲜度、真实 timer/service clock、MCP、Docker 全局 inventory/restart policy 及监听；隔离前与关键 guard 重新观察，退出时不以原备份年龄阻断，Timer 恢复后须 waiting/idle/success 且无 queued job，不自动 start timer。Clover 新代际后最长 30s 只读等监听，不重启或重试 Docker。原 R3 历史事故归档/旧 bootstrap 受信 pin、固定 SSH source launcher、实际 signer 配置及跨端进程终止仍待，完整现场验收 NOT RUN，不能仅翻转 gate；本地回归未运行、CI 待。正式安装器、固定交付成员、sudoers、依赖/DB 不变；LIVE_MUTATION_ENABLED=False，G5 NOT RUN、正式 D4/Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO。 详 [R4-P4-C 实况保护合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
+
+## 2026-12-27 UTC — Runtime R4-P4-C 可信原件与候选会话（已合并 dev / CI #8017 SUCCESS）
 
 P4-B [PR #3141](https://github.com/sanqin888/sanqinMVP/pull/3141) 最终 head `1fbbb17e0c2c4dd2573476431fe3e2ca78ce5746` / [CI #8015](https://github.com/sanqin888/sanqinMVP/actions/runs/52106423722) SUCCESS，squash 合并 dev `2ea2efe4f38e50d6f5bdea1ddd885a686a58875b`。P4-C 本地分支 `feat/runtime-r4-p4c-bound-entry`：复用 R3 原 Protection 精确摘要及 root 私有原件、原 LivePins/Origin 证书与 VM 签名 evidence 绑定；Mac consumed intent、VM witness 原件生产候选、双端签名 challenge/reply 及受限单次 pipe、同进程双锁状态机组装、历史签名只读退出审查。新签名消息沿用原 signer roles/namespace，不部署信任根或私钥，不修改正式 installer、固定交付成员、sudoers、依赖/DB。新增 14 个 synthetic 测试方法，MCP 未执行，CI 待；实际受信 launcher/签名配置与 R3 foundation 的 retained/backup parity、MCP/listener 等实况保护、端到端进程终止和 timer 独立恢复交互尚待收口，不能仅翻转 live gate 即上线。LIVE_MUTATION_ENABLED=False，G5 NOT RUN、正式 D4/Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO。 详 [R4-P4-C 候选集成合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
 

@@ -142,6 +142,7 @@ class CloverHandoffTests(unittest.TestCase):
             ops.scope, ops.grant = self.scope, generation.grant
             ops.journal_root = generation.action_root
             ops._clover_generation = generation
+            ops._probe = object()
             return ops
 
         ops = adapter(self.isolator)
@@ -165,8 +166,10 @@ class CloverHandoffTests(unittest.TestCase):
             self.assertFalse((exit.root / gen.RESTARTED).exists())
         with patch.object(ops, "_gate"), patch.object(ops, "_capture_clover",
                 side_effect=[self.stopped, self.restarted]), patch.object(
-                ops, "_run", side_effect=started_command):
+                ops, "_run", side_effect=started_command), patch.object(
+                writer, "wait_clover_listener") as wait:
             ops.start_clover(self.pin.container_id)
+            wait.assert_called_once_with(ops._probe, self.pin.container_id, ops._gate)
         self.assertTrue(exit.current(self.restarted)["State"]["Running"])
         self.assertFalse(writer.LIVE_MUTATION_ENABLED)
 

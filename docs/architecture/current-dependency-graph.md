@@ -1,6 +1,10 @@
 # Current 12-context dependency graph
 
-## 2026-12-27 UTC — R4-P4-C 私有候选入口（本地待审）
+## 2026-12-27 UTC — R4-P4-C 私有 R3 foundation（本地待审）
+
+既有 Runtime/Ops 内 `sanq_outer_live_foundation` → perimeter/protection_binding/live_probe，延迟复用同 source 的 install_minimal_executor 只读 helper；live_mutations/bound_entry → foundation，无反向 import 或新增 context 边/SCC、公开 API、外部依赖、固定交付成员或例外。按静态审阅 12-context 图/计数不变，CI/scanner 待。[R4-P4-C 实况保护合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
+
+## 2026-12-27 UTC — R4-P4-C 私有候选入口（已合并 dev / CI #8017 SUCCESS）
 
 既有 Runtime/Ops 内 `sanq_outer_protection_binding` → perimeter/authority/identity/clover_generation；`sanq_outer_public_exchange` → perimeter/authority/tagged_http；live_mutations → 上述二者；`sanq_outer_bound_entry` 组装现有模块，原 verifier 共享精确签名校验。无反向 import/业务 context 边/SCC、公开 API、第三方依赖、固定交付成员或基线例外；静态审阅 12-context 图及计数不变，CI/scanner 待。[R4-P4-C 候选集成合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
 
