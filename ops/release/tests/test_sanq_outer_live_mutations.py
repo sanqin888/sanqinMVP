@@ -188,6 +188,7 @@ class ControlledOperationTests(unittest.TestCase):
             "protectionSha256": self.scope.protection_sha256,
             "vmInstanceId": "Sanq-AWS",
             "vmEvidenceSha256": "7"*64,
+            "cloverBaselineSha256": "8"*64,
             "candidateSha256": self.candidate_sha.copy(),
             "createdUtc": stamp_now, "expiresUtc": stamp_later,
             "startAuthorized": False, "canExecute": False})

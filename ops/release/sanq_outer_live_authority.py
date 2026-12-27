@@ -22,6 +22,7 @@ SCHEMA_KEYS = {
             "startAuthorized", "canExecute"},
     "vm": {"kind", "scopeSha256", "nonce", "macIntentSha256",
            "protectionSha256", "vmInstanceId", "vmEvidenceSha256",
+           "cloverBaselineSha256",
            "candidateSha256", "createdUtc", "expiresUtc", "startAuthorized",
            "canExecute"},
     "approval": {"kind", "scopeSha256", "nonce", "macIntentSha256",
@@ -105,6 +106,7 @@ class BoundGrant:
     review_sha256: str | None
     expires_utc: str
     candidate_sha256: dict
+    clover_baseline_sha256: str
     _seal: object = dataclasses.field(repr=False, compare=False, default=None)
 
     def __post_init__(self):
@@ -115,7 +117,7 @@ class BoundGrant:
                      for v in self.candidate_sha256.values()),
              "invalid candidate authorization")
         for field in ("scope_sha256", "mac_intent_sha256",
-                      "vm_witness_sha256", "approval_sha256"):
+                      "vm_witness_sha256", "approval_sha256", "clover_baseline_sha256"):
             _hex(getattr(self, field), HEX64, field)
         _hex(self.nonce, HEX24, "nonce")
         need(self.action in ("isolate", "exit"), "unknown operation grant")
@@ -165,6 +167,7 @@ def bind_signed_round(scope, mac, vm, approval, verifier, *,
          and v["vmInstanceId"] == expected_vm_instance_id,
          "VM witness not bound to consumed Mac original")
     _hex(v["vmEvidenceSha256"], HEX64, "VM evidence hash")
+    _hex(v["cloverBaselineSha256"], HEX64, "protected Clover baseline hash")
     expected_candidates = v["candidateSha256"]
     need(type(expected_candidates) is dict
          and set(expected_candidates) == {"api", "web"}
@@ -198,7 +201,7 @@ def bind_signed_round(scope, mac, vm, approval, verifier, *,
     return BoundGrant(scope.sha256, a["nonce"], action, digest(mac.raw),
                       digest(vm.raw), digest(approval.raw),
                       a["reviewSha256"], a["expiresUtc"],
-                      expected_candidates.copy(), _ISSUE_SEAL)
+                      expected_candidates.copy(), v["cloverBaselineSha256"], _ISSUE_SEAL)
 
 
 def _admission_record(scope, grant):
@@ -210,6 +213,7 @@ def _admission_record(scope, grant):
             "vmWitnessSha256": grant.vm_witness_sha256,
             "approvalSha256": grant.approval_sha256,
             "candidateSha256": grant.candidate_sha256,
+            "cloverBaselineSha256": grant.clover_baseline_sha256,
             "reviewSha256": grant.review_sha256,
             "expiresUtc": grant.expires_utc,
             "readyToInstall": False, "canExecute": False, "restoreProven": False}

@@ -15,7 +15,8 @@ import stat
 import subprocess
 
 from sanq_outer_perimeter import Journal, Observation, PerimeterRejected, Scope, digest, need
-from sanq_outer_live_probe import LiveReadOnlyProbe
+from sanq_outer_live_probe import LiveReadOnlyProbe, BoundedReadOnlyCommands, MAX_DOCKER
+from sanq_outer_clover_generation import CloverGeneration
 from sanq_outer_live_authority import (
     BoundGrant, recheck_grant, verify_admission_receipt,
 )
@@ -172,6 +173,28 @@ class BoundedLinuxMutations:
              "no independent durable grant")
         self.scope, self.grant, self.locks = scope, grant, locks
         self.admission_root, self.journal_root = admission_root, journal_root
+        self._clover_generation = None
+        self._clover_reader = None
+
+    def _bind_clover_generation(self, probe):
+        need(type(probe) is LiveReadOnlyProbe
+             and type(probe.runner) is BoundedReadOnlyCommands
+             and self._clover_generation is None,
+             "Clover generation requires the original fixed read-only runner")
+        self._clover_generation = CloverGeneration(
+            self.scope, probe.pins, self.grant, self.locks,
+            self.admission_root, self.journal_root)
+        self._clover_reader = probe.runner
+        return self._clover_generation
+
+    def _capture_clover(self):
+        self._gate()
+        need(type(self._clover_generation) is CloverGeneration
+             and type(self._clover_reader) is BoundedReadOnlyCommands,
+             "Clover generation not bound")
+        return self._clover_reader((*DOCKER, "inspect", "--type", "container",
+                   "--format", "{{json .}}", self.scope.clover_container_id),
+                   maximum=MAX_DOCKER, timeout=20)
 
     def _intent(self, step):
         name = step + "-intent.json"
@@ -302,12 +325,22 @@ class BoundedLinuxMutations:
     def stop_clover(self, identity):
         need(self.grant.action == "isolate" and identity == self.scope.clover_container_id,
              "wrong Clover stop authority")
+        self._gate()
+        self._intent("clover-stop")
+        before = self._capture_clover()
+        self._clover_generation.record_before(before)
         self._run((*DOCKER, "stop", "-t", "30", identity), 45)
+        self._clover_generation.record_stopped(self._capture_clover())
 
     def start_clover(self, identity):
         need(self.grant.action == "exit" and identity == self.scope.clover_container_id,
              "wrong Clover recovery authority")
+        self._gate()
+        self._intent("clover-start")
+        stopped = self._capture_clover()
+        self._clover_generation.prepare_start(stopped)
         self._run((*DOCKER, "start", identity), 45)
+        self._clover_generation.record_restarted(self._capture_clover())
 
     @staticmethod
     def _read_owned_source(path, maximum):
@@ -474,17 +507,25 @@ class AuthorizedHost:
         self.scope, self.grant = scope, grant
         self.admission_root = admission_root
         self.locks, self.probe, self.operations = locks, probe, operations
+        self._clover_generation = (operations._bind_clover_generation(probe)
+                                   if type(operations) is BoundedLinuxMutations
+                                   else None)
         self._spent = set()
         self._origin_ok = False
         self._public_ok = False
         self._drained = False
+
+    def _inspect(self):
+        if self._clover_generation is None:
+            return self.probe.inspect()
+        return self.probe._inspect(self._clover_generation)
 
     def guard(self, scope):
         need(scope == self.scope, "host scope changed")
         recheck_grant(scope, self.grant, self.grant.action)
         verify_admission_receipt(scope, self.grant, self.admission_root)
         need(self.locks.check() is True, "original lock lease unavailable")
-        observed = self.probe.inspect()
+        observed = self._inspect()
         need(type(observed) is Observation
              and observed.no_formal_installation is True
              and observed.original_writers_healthy is True
@@ -495,7 +536,7 @@ class AuthorizedHost:
 
     def observe(self):
         self.guard(self.scope)
-        snapshot = self.probe.inspect()
+        snapshot = self._inspect()
         # The only way to expose lock=True is an active check on original fds.
         need(self.locks.check() is True, "original locks no longer held")
         return dataclasses.replace(snapshot, locks_held=True,

@@ -6,9 +6,7 @@ Observation always reports locks_held=False and NO Origin/Public authorization.
 A future private Mac/VM admission adapter must prove those missing facts using
 fresh independent evidence, not reinterpret this result as permission.
 """
-import dataclasses
 import hashlib
-import json
 import os
 from pathlib import Path
 import re
@@ -16,79 +14,22 @@ import stat
 import subprocess
 
 from sanq_outer_perimeter import Observation, PerimeterRejected, Scope, need
+from sanq_outer_live_identity import (
+    ContainerPin, LivePins, CONTAINER_ID, IMAGE_ID, MAX_DOCKER, VHOSTS, ROLES, _docker,
+)
 
 
 DOCKER = ("/usr/bin/docker", "--host", "unix:///var/run/docker.sock")
 NGINX = ("/usr/sbin/nginx", "-T")
-VHOSTS = {"api": "sanq-api.conf", "web": "sanq-web.conf"}
-ROLES = ("api", "web", "worker", "db")
 TIMERS = ("sanq-backup.timer", "apt-daily.timer", "apt-daily-upgrade.timer")
 NGINX_PROPERTIES = ("Id", "LoadState", "ActiveState", "SubState",
                     "MainPID", "ControlPID", "NeedDaemonReload", "InvocationID")
 TIMER_PROPERTIES = ("Id", "LoadState", "ActiveState", "SubState", "UnitFileState")
 STATE_DIRS = ("/opt/sanq/deploy-state/installation-runs",
               "/opt/sanq/deploy-state/maintenance")
-CONTAINER_ID = re.compile(r"[0-9a-f]{64}\Z")
-IMAGE_ID = re.compile(r"sha256:[0-9a-f]{64}\Z")
 UNIT_NAME = re.compile(r"sanq-runtime-install-[0-9a-f]{64}\.service\Z")
 MAX_NGINX = 2 * 1024 * 1024
-MAX_DOCKER = 256 * 1024
 MAX_SYSTEMD = 64 * 1024
-
-
-@dataclasses.dataclass(frozen=True)
-class ContainerPin:
-    container_id: str
-    image_id: str
-    started_at: str
-    restart_count: int
-
-    def __post_init__(self):
-        need(type(self.container_id) is str and CONTAINER_ID.fullmatch(self.container_id),
-             "invalid protected Docker container ID")
-        need(type(self.image_id) is str and IMAGE_ID.fullmatch(self.image_id),
-             "invalid protected Docker image")
-        need(type(self.started_at) is str and len(self.started_at) <= 48
-             and self.started_at.endswith("Z"), "invalid protected Docker generation")
-        need(type(self.restart_count) is int and self.restart_count >= 0,
-             "invalid protected restart count")
-
-
-@dataclasses.dataclass(frozen=True)
-class LivePins:
-    """Data from independently authenticated current-round Protection evidence.
-
-    The data's signature/parent receipt must be checked OUTSIDE this module.
-    This container is only a consistency binding, never an operator approval.
-    """
-    scope_sha256: str
-    originals_sha256: dict
-    containers: dict
-    clover: ContainerPin
-    nginx_main_pid: int
-    nginx_invocation_id: str
-
-    def __post_init__(self):
-        need(type(self.scope_sha256) is str and CONTAINER_ID.fullmatch(self.scope_sha256),
-             "unbound protection scope")
-        need(type(self.originals_sha256) is dict and set(self.originals_sha256) == set(VHOSTS),
-             "missing original Nginx hashes")
-        for value in self.originals_sha256.values():
-            need(type(value) is str and CONTAINER_ID.fullmatch(value),
-                 "invalid original Nginx hash")
-        need(type(self.containers) is dict and set(self.containers) == set(ROLES)
-             and all(type(v) is ContainerPin for v in self.containers.values()),
-             "incomplete protected container generations")
-        need(len({v.container_id for v in self.containers.values()}) == len(ROLES),
-             "duplicate protected container identity")
-        need(type(self.clover) is ContainerPin
-             and self.clover.container_id not in
-                 {v.container_id for v in self.containers.values()},
-             "missing independent Clover generation")
-        need(type(self.nginx_main_pid) is int and self.nginx_main_pid > 1
-             and type(self.nginx_invocation_id) is str
-             and re.fullmatch(r"[0-9a-f]{32}", self.nginx_invocation_id),
-             "invalid Nginx manager generation")
 
 
 class BoundedReadOnlyCommands:
@@ -219,30 +160,6 @@ def _properties(raw, keys):
     return result
 
 
-def _docker(raw, pin):
-    need(type(raw) is bytes and 0 < len(raw) <= MAX_DOCKER,
-         "invalid Docker inspect receipt")
-    try:
-        value = json.loads(raw)
-        need(type(value) is dict and type(value["State"]) is dict
-             and type(value["HostConfig"]) is dict,
-             "invalid Docker inspect structure")
-        state = value["State"]
-        need(value["Id"] == pin.container_id and value["Image"] == pin.image_id
-             and value["Created"] is not None and type(value["RestartCount"]) is int
-             and value["RestartCount"] == pin.restart_count
-             and state["StartedAt"] == pin.started_at
-             and state["Restarting"] is False and state["Dead"] is False,
-             "protected Docker generation or identity changed")
-        need(type(state["Running"]) is bool and
-             (state["Running"], state["Status"]) in
-             ((True, "running"), (False, "exited")),
-             "ambiguous Docker runtime state")
-        return value
-    except (KeyError, TypeError, ValueError) as exc:
-        raise PerimeterRejected("invalid or incomplete Docker inspect") from exc
-
-
 def _is_idle(raw):
     need(type(raw) is bytes and len(raw) <= MAX_SYSTEMD,
          "installation unit inventory too large")
@@ -293,6 +210,15 @@ class LiveReadOnlyProbe:
         need(callable(self.runner), "invalid read-only runner")
 
     def inspect(self):
+        return self._inspect(None)
+
+    def _inspect(self, clover_generation):
+        if clover_generation is not None:
+            from sanq_outer_clover_generation import CloverGeneration
+            need(type(clover_generation) is CloverGeneration
+                 and clover_generation.scope == self.scope
+                 and clover_generation.pins is self.pins,
+                 "unbound Clover generation readback")
         scope, pins = self.scope, self.pins
         _checked_nginx_dirs()
         links = _links(scope)
@@ -353,9 +279,11 @@ class LiveReadOnlyProbe:
                             and type(health) is dict and health.get("Status") == "healthy")
         need(pins.clover.container_id == scope.clover_container_id,
              "Clover protection identity differs")
-        clover = _docker(self.runner((*DOCKER, "inspect", "--type", "container",
+        clover_raw = self.runner((*DOCKER, "inspect", "--type", "container",
             "--format", "{{json .}}", pins.clover.container_id),
-            maximum=MAX_DOCKER, timeout=20), pins.clover)
+            maximum=MAX_DOCKER, timeout=20)
+        clover = (_docker(clover_raw, pins.clover) if clover_generation is None
+                  else clover_generation.current(clover_raw))
         clover_state = clover["State"]
         need((clover_state["Running"], clover_state["Status"]) in
              ((True, "running"), (False, "exited")), "Clover state ambiguous")
