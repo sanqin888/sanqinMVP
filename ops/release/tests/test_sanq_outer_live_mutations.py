@@ -328,6 +328,10 @@ class ControlledOperationTests(unittest.TestCase):
             candidate.nginx_reload()
         with self.assertRaisesRegex(outer.PerimeterRejected, "LIVE_WRITE_NOT_AUTHORIZED"):
             candidate.stop_clover(self.scope.clover_container_id)
+        for method in (candidate.verify_worker_drain, candidate.verify_origin,
+                       candidate.verify_public):
+            with self.assertRaisesRegex(outer.PerimeterRejected, "LIVE_WRITE_NOT_AUTHORIZED"):
+                method()
 
     def test_full_nginx_private_preview_projection_is_exact_and_readonly(self):
         originals = {"api": b"server { return 200; }\\n",

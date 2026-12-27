@@ -1,8 +1,12 @@
 # Current 12-context dependency graph
 
-## 2026-12-27 UTC — R4-P4-A 私有 Clover 代际交接（本地待审）
+## 2026-12-27 UTC — R4-P4-B 私有外围证据模块（本地待审）
 
-既有 Runtime/Ops owner 内 `sanq_outer_live_identity` 提供原 ContainerPin/LivePins/原代解析（原 probe 重新导出）；`sanq_outer_clover_generation` 依赖 identity、authority、perimeter；probe 与 mutations 依赖 generation，identity 无反向导入。无新的业务 context 边/SCC、公开 API、外部依赖、交付成员或基线例外；按静态审阅 12-context 图及计数不变，CI/scanner 未运行。[R4-P4-A 交接合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
+既有 Runtime/Ops 内 `sanq_outer_nginx_drain` → live_probe/perimeter；`sanq_outer_tagged_http` → perimeter；live_mutations → 两模块。无反向 import、业务 context 边/SCC、公开 API、第三方依赖、固定交付成员或基线例外；静态审阅 12-context 图/计数不变，CI/scanner 待。[R4-P4-B 证据与接口合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
+
+## 2026-12-27 UTC — R4-P4-A 私有 Clover 代际交接（已合并 dev / CI #8012 SUCCESS）
+
+既有 Runtime/Ops owner 内 `sanq_outer_live_identity` 提供原 ContainerPin/LivePins/原代解析（原 probe 重新导出）；`sanq_outer_clover_generation` 依赖 identity、authority、perimeter；probe 与 mutations 依赖 generation，identity 无反向导入。无新的业务 context 边/SCC、公开 API、外部依赖、交付成员或基线例外；按静态审阅 12-context 图及计数不变；PR #3140 CI #8012 SUCCESS 并合并 dev。[R4-P4-A 交接合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
 
 ## 2026-12-27 UTC — R4-P3-D8 原语实测与私有校验收紧（本地待审）
 
