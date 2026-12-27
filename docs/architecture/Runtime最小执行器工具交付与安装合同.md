@@ -1,5 +1,9 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-27 UTC — R4-P3-D8 原语验收及安全退出约束（本地待审）
+
+D4-E/D5/D6/D7 私有 Lab 原语和故障注入已运行，D8 复核上传的 296 个原始文件；Nginx 两站点完整字节/恢复、三份 Docker inspect 同 ID/新 StartedAt、systemd 与双锁、部分切换/无效配置/模拟回执丢失均取得非生产证据。D8 加强 lab-only 三原件校验、P2 顺序/异常链接/单次 exit/完成时排空条件，回归测试已编写，尚未运行新 CI。真实正式 Adapter 未接线，原 LivePins 仍拒绝新代际，需单独审阅授权持久交接；不解锁 LIVE_MUTATION_ENABLED=False、不新增正式成员/sudoers/依赖/DB 迁移，G5 NOT RUN、D4 正式恢复及 Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO。 详 [D8 实验原始证据及边界](../runbooks/Runtime-R4-P3C-真实原语独立验证计划-20261226.md)。不改变正式交付合同和 5/17+Manifest/9/3/32/15 成员。
+
 ## 2026-12-26 — R4-P3-C 非生产 Nginx/Clover 原语证据合同（本地待审）
 
 P3-A/B 经 PR #3137，CI #8006 全绿已合并 `dev`，仅证明离线状态机与接口测试，并非现场准入。P3-C 在同 Runtime/Ops 私有 Owner 内新增**只读内存实验数据核对**：原始完整 `nginx -T` 前后配置段路径集合/遍历顺序、API/Web 两份 site 精确候选内容及未改变的其余 Nginx 区段；Docker Clover 原 ID/镜像/Created/HostConfig/Config/Name、stop old StartedAt/FinishedAt、restart new StartedAt 严格单调验证。所有可见授权位仍 false；不自动转发运行结果到生产 Host、不新增执行入口、无持久化/schema/Kit/Runtime/正式 installer/sudoers/业务合同变化。新测试与真正可丢弃 Linux 实验尚未执行，详 [P3-C 实验计划](../runbooks/Runtime-R4-P3C-真实原语独立验证计划-20261226.md)。保留 G5、D4、Google Drive DB 回读及 PRODUCTION NO-GO 门禁。

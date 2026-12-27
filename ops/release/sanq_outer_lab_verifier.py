@@ -119,8 +119,8 @@ def _unique(items):
     return out
 
 
-def verify_clover_lab_restart(before_pin, stopped, restarted):
-    """Recognize exactly one original-ID Clover exit and new StartedAt generation.
+def verify_clover_lab_restart(before_pin, before, stopped, restarted):
+    """Recognize an original-ID exit and new generation from three lab captures.
 
     This does NOT update LivePins. New verified generation requires an additional
     independently authorized, durable handoff before production exit can pass.
@@ -128,14 +128,18 @@ def verify_clover_lab_restart(before_pin, stopped, restarted):
     from sanq_outer_live_probe import ContainerPin
     need(type(before_pin) is ContainerPin,
          "missing original pinned Clover identity")
+    original = _docker_capture(before)
     left, right = _docker_capture(stopped), _docker_capture(restarted)
-    for value in (left, right):
+    for value in (original, left, right):
         state = value["State"]
         need(value.get("Id") == before_pin.container_id
              and value.get("Image") == before_pin.image_id
              and type(value.get("RestartCount")) is int
              and value["RestartCount"] == before_pin.restart_count
              and type(value.get("Created")) is str
+             and type(value.get("Name")) is str and bool(value["Name"])
+             and type(value.get("Config")) is dict
+             and state.get("Paused") is False
              and type(state.get("StartedAt")) is str
              and type(state.get("Running")) is bool
              and type(state.get("Restarting")) is bool
@@ -146,12 +150,14 @@ def verify_clover_lab_restart(before_pin, stopped, restarted):
         need(type(state.get("Status")) is str and
              type(state.get("FinishedAt")) is str,
              "Clover state evidence incomplete")
-    need(left["Created"] == right["Created"]
-         and left["HostConfig"] == right["HostConfig"]
-         and left.get("Name") == right.get("Name")
-         and left.get("Config") == right.get("Config"),
+    need(all(original[key] == left[key] == right[key]
+             for key in ("Created", "HostConfig", "Name", "Config")),
          "Clover identity or launch configuration changed")
     original_start = _nano_timestamp(before_pin.started_at)
+    need(original["State"]["Running"] is True
+         and original["State"]["Status"] == "running"
+         and _nano_timestamp(original["State"]["StartedAt"]) == original_start,
+         "Clover initial protected generation differs")
     stopped_start = _nano_timestamp(left["State"]["StartedAt"])
     stopped_end = _nano_timestamp(left["State"]["FinishedAt"])
     new_start = _nano_timestamp(right["State"]["StartedAt"])
@@ -161,6 +167,7 @@ def verify_clover_lab_restart(before_pin, stopped, restarted):
          and left["State"]["Status"] == "exited"
          and right["State"]["Running"] is True
          and right["State"]["Status"] == "running"
+         and _nano_timestamp(right["State"]["FinishedAt"]) == stopped_end
          and stopped_end < new_start,
          "Clover stop/start state or generation ordering invalid")
     return {"kind": "sanq-r4-p3c-clover-lab-restart-match",

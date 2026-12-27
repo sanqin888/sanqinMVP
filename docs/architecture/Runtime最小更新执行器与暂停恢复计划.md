@@ -1,5 +1,9 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
+## 2026-12-27 UTC — R4-P3-D8 非生产实验收口（本地待审）
+
+D4-E/D5/D6/D7 私有 Lab 原语和故障注入已运行，D8 复核上传的 296 个原始文件；Nginx 两站点完整字节/恢复、三份 Docker inspect 同 ID/新 StartedAt、systemd 与双锁、部分切换/无效配置/模拟回执丢失均取得非生产证据。D8 加强 lab-only 三原件校验、P2 顺序/异常链接/单次 exit/完成时排空条件，回归测试已编写，尚未运行新 CI。真实正式 Adapter 未接线，原 LivePins 仍拒绝新代际，需单独审阅授权持久交接；不解锁 LIVE_MUTATION_ENABLED=False、不新增正式成员/sudoers/依赖/DB 迁移，G5 NOT RUN、D4 正式恢复及 Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO。 详 [D8 实验原始证据及边界](../runbooks/Runtime-R4-P3C-真实原语独立验证计划-20261226.md)。下列 P3-C 为历史记录，PR #3138 CI #8008 SUCCESS 已合并 dev。
+
 ## 2026-12-26 — R4-P3-C 非生产原语证据验证（本地待审）
 
 P3-A/B [PR #3137](https://github.com/sanqin888/sanqinMVP/pull/3137) 最终 head `0aa2b43c7e830db975747746505091609c815721` 的 [CI #8006](https://github.com/sanqin888/sanqinMVP/actions/runs/52021518147) SUCCESS，已合并 `dev`；从最新 `origin/dev` 创建 `test/runtime-r4-p3c-real-primitives`。本轮新增 `ops/release/sanq_outer_lab_verifier.py` 与离线故障测试，精确校验**仅两份 Nginx enabled site 发生变化**的完整 `nginx -T` 前后字节/头区段及摘要，以及受保护 Clover 原 ID stop→start 的 `StartedAt` 新代际和创建/镜像/启动配置不变。验证器仅处理非生产 lab 捕获的 bytes，不调用命令、不放宽 P3-A 原代际 pin、不更改 P3-B `LIVE_MUTATION_ENABLED=False`。另建 [P3-C 真实实验计划](../runbooks/Runtime-R4-P3C-真实原语独立验证计划-20261226.md) 说明非生产隔离、原始stdout、故障注入及授权边界。**本轮暂为编写测试与工具，尚未执行测试/CI/真实 lab，不授生产准入**。原两锁、正式安装器、Kit/Runtime成员、sudoers/DB/运营现场均不动，NO MIGRATION REQUIRED。Google Drive DB 回读 DEFERRED，G5 NOT RUN，D4 deferred，restoreProven=false，PRODUCTION NO-GO。

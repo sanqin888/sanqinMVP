@@ -1,5 +1,9 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-27 UTC — Runtime R4-P3-D8 原语实验收口及局部修正（本地待审）
+
+P3-C PR #3138 / CI #8008 SUCCESS / dev `3f2c1f54cea7411dbd1b51b7dade995e42622106`。分支 `fix/runtime-r4-p3d-lab-closeout`。D4-E/D5/D6/D7 私有 Lab 原语和故障注入已运行，D8 复核上传的 296 个原始文件；Nginx 两站点完整字节/恢复、三份 Docker inspect 同 ID/新 StartedAt、systemd 与双锁、部分切换/无效配置/模拟回执丢失均取得非生产证据。D8 加强 lab-only 三原件校验、P2 顺序/异常链接/单次 exit/完成时排空条件，回归测试已编写，尚未运行新 CI。真实正式 Adapter 未接线，原 LivePins 仍拒绝新代际，需单独审阅授权持久交接；不解锁 LIVE_MUTATION_ENABLED=False、不新增正式成员/sudoers/依赖/DB 迁移，G5 NOT RUN、D4 正式恢复及 Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO。 无新 owner/依赖图边。MCP 未运行测试，无远端推送。详 [D8 实验原始证据及边界](../runbooks/Runtime-R4-P3C-真实原语独立验证计划-20261226.md)。
+
 ## 2026-12-26 UTC — Runtime R4-P3-C 非生产真实原语证据合同（本地待审）
 
 继 P3-A/B PR #3137 head `0aa2b43c7e830db975747746505091609c815721`、CI #8006 SUCCESS、已包含于 `dev` 后，从干净最新 `origin/dev` 建立 `test/runtime-r4-p3c-real-primitives`。新增私有 `sanq_outer_lab_verifier.py` 与离线失败矩阵：真实 lab 捕获 `nginx -T` 必须只变更 API/Web 两区段、路径与遍历顺序/其他配置不变；Clover 原 ID、镜像、创建与启动配置完全一致，stop 原 StartedAt/FinishedAt 后 start 得到新单调 StartedAt；所有回执明确拒绝充当部署/恢复授权。另建 [P3-C 隔离实验计划](../runbooks/Runtime-R4-P3C-真实原语独立验证计划-20261226.md)，只准在独立可丢弃 VM 验证真实 Nginx/Docker/systemd/双锁。只新增本 owner 的内存验证器、测试、文档，正式 installer/Kit/Runtime成员、sudoers、VM、数据库不变；MCP Workspace 未执行测试，CI 与真实 lab 尚无结果，`LIVE_MUTATION_ENABLED=False`、原代际 pin 未放宽、NO MIGRATION REQUIRED / PRODUCTION NO-GO。Google Drive DB readback DEFERRED、G5/D4 未通过。

@@ -53,6 +53,9 @@ class RealPrimitiveEvidenceContractTests(unittest.TestCase):
             image_id="sha256:" + "5" * 64,
             started_at="2026-12-21T11:12:13.123456789Z",
             restart_count=0)
+        self.initial = self.encode(self.docker(
+            running=True, started_at=self.pin.started_at,
+            finished_at="0001-01-01T00:00:00Z"))
 
     def docker(self, *, running, started_at=None, finished_at=None):
         value = {
@@ -64,7 +67,7 @@ class RealPrimitiveEvidenceContractTests(unittest.TestCase):
             "RestartCount": 0,
             "State": {
                 "Running": running, "Status": "running" if running else "exited",
-                "Dead": False, "Restarting": False,
+                "Dead": False, "Restarting": False, "Paused": False,
                 "StartedAt": started_at or (
                     "2026-12-26T06:10:00.000000100Z" if running else
                     self.pin.started_at),
@@ -157,7 +160,7 @@ class RealPrimitiveEvidenceContractTests(unittest.TestCase):
     def test_clover_stopped_to_new_started_generation_observed(self):
         stopped, restarted = self.sample_clover()
         obs = lab.verify_clover_lab_restart(
-            self.pin, self.encode(stopped), self.encode(restarted))
+            self.pin, self.initial, self.encode(stopped), self.encode(restarted))
         self.assertEqual(obs["originalContainerId"], self.pin.container_id)
         self.assertNotEqual(obs["restartedStartedAt"], obs["originalStartedAt"])
         self.assertFalse(obs["canExecute"])
@@ -166,7 +169,7 @@ class RealPrimitiveEvidenceContractTests(unittest.TestCase):
     def test_old_production_clover_pin_still_rejects_restarted_generation(self):
         stopped, restarted = self.sample_clover()
         lab.verify_clover_lab_restart(
-            self.pin, self.encode(stopped), self.encode(restarted))
+            self.pin, self.initial, self.encode(stopped), self.encode(restarted))
         # A new generation must NOT silently loosen the currently active
         # protected probe. It needs a separate signed, durable rebind.
         with self.assertRaises(outer.PerimeterRejected):
@@ -179,28 +182,28 @@ class RealPrimitiveEvidenceContractTests(unittest.TestCase):
                 bad = dict(restarted, **{field: val})
                 with self.assertRaisesRegex(outer.PerimeterRejected, "identity"):
                     lab.verify_clover_lab_restart(
-                        self.pin, self.encode(stopped), self.encode(bad))
+                        self.pin, self.initial, self.encode(stopped), self.encode(bad))
 
     def test_clover_stale_started_at_reject(self):
         stopped, restarted = self.sample_clover()
         restarted["State"]["StartedAt"] = self.pin.started_at
         with self.assertRaises(outer.PerimeterRejected):
             lab.verify_clover_lab_restart(
-                self.pin, self.encode(stopped), self.encode(restarted))
+                self.pin, self.initial, self.encode(stopped), self.encode(restarted))
 
     def test_clover_changed_restart_count_reject(self):
         stopped, restarted = self.sample_clover()
         restarted["RestartCount"] = 1
         with self.assertRaises(outer.PerimeterRejected):
             lab.verify_clover_lab_restart(
-                self.pin, self.encode(stopped), self.encode(restarted))
+                self.pin, self.initial, self.encode(stopped), self.encode(restarted))
 
     def test_clover_changed_launch_configuration_reject(self):
         stopped, restarted = self.sample_clover()
         restarted["HostConfig"]["RestartPolicy"]["Name"] = "always"
         with self.assertRaisesRegex(outer.PerimeterRejected, "launch"):
             lab.verify_clover_lab_restart(
-                self.pin, self.encode(stopped), self.encode(restarted))
+                self.pin, self.initial, self.encode(stopped), self.encode(restarted))
 
     def test_clover_stop_or_start_unknown_reject(self):
         stopped, restarted = self.sample_clover()
@@ -209,26 +212,55 @@ class RealPrimitiveEvidenceContractTests(unittest.TestCase):
             bad["State"]["Status"] = state
             with self.subTest(state=state), self.assertRaises(outer.PerimeterRejected):
                 lab.verify_clover_lab_restart(
-                    self.pin, self.encode(bad), self.encode(restarted))
+                    self.pin, self.initial, self.encode(bad), self.encode(restarted))
         bad = json.loads(self.encode(restarted))
         bad["State"]["Restarting"] = True
         with self.assertRaises(outer.PerimeterRejected):
             lab.verify_clover_lab_restart(
-                self.pin, self.encode(stopped), self.encode(bad))
+                self.pin, self.initial, self.encode(stopped), self.encode(bad))
+
+    def test_clover_both_later_captures_drift_from_initial_rejected(self):
+        stopped, restarted = self.sample_clover()
+        for value in (stopped, restarted):
+            value["HostConfig"]["RestartPolicy"]["Name"] = "always"
+        with self.assertRaisesRegex(outer.PerimeterRejected, "launch"):
+            lab.verify_clover_lab_restart(
+                self.pin, self.initial, self.encode(stopped), self.encode(restarted))
+
+    def test_clover_initial_generation_and_required_config_rejected(self):
+        stopped, restarted = self.sample_clover()
+        for change in ("generation", "config", "paused"):
+            initial = json.loads(self.initial)
+            if change == "generation":
+                initial["State"]["StartedAt"] = "2026-12-21T11:12:13.123456788Z"
+            elif change == "config":
+                del initial["Config"]
+            else:
+                initial["State"]["Paused"] = True
+            with self.subTest(change=change), self.assertRaises(outer.PerimeterRejected):
+                lab.verify_clover_lab_restart(
+                    self.pin, self.encode(initial), self.encode(stopped), self.encode(restarted))
+
+    def test_clover_restarted_finished_at_must_match_stop(self):
+        stopped, restarted = self.sample_clover()
+        restarted["State"]["FinishedAt"] = "2026-12-26T06:00:00.000000002Z"
+        with self.assertRaises(outer.PerimeterRejected):
+            lab.verify_clover_lab_restart(
+                self.pin, self.initial, self.encode(stopped), self.encode(restarted))
 
     def test_clover_missing_state_fields_fail_closed(self):
         stopped, restarted = self.sample_clover()
         del restarted["State"]["Restarting"]
         with self.assertRaises(outer.PerimeterRejected):
             lab.verify_clover_lab_restart(
-                self.pin, self.encode(stopped), self.encode(restarted))
+                self.pin, self.initial, self.encode(stopped), self.encode(restarted))
 
     def test_clover_new_generation_must_follow_actual_stop(self):
         stopped, restarted = self.sample_clover()
         stopped["State"]["FinishedAt"] = "2026-12-26T06:11:00.000000000Z"
         with self.assertRaises(outer.PerimeterRejected):
             lab.verify_clover_lab_restart(
-                self.pin, self.encode(stopped), self.encode(restarted))
+                self.pin, self.initial, self.encode(stopped), self.encode(restarted))
 
     def test_clover_duplicate_key_and_bogus_calendar_reject(self):
         stopped, restarted = self.sample_clover()
@@ -236,11 +268,11 @@ class RealPrimitiveEvidenceContractTests(unittest.TestCase):
             b'"RestartCount":0', b'"RestartCount":0,"RestartCount":0')
         with self.assertRaisesRegex(outer.PerimeterRejected, "duplicate"):
             lab.verify_clover_lab_restart(
-                self.pin, raw, self.encode(restarted))
+                self.pin, self.initial, raw, self.encode(restarted))
         restarted["State"]["StartedAt"] = "2026-02-30T06:10:00Z"
         with self.assertRaises(outer.PerimeterRejected):
             lab.verify_clover_lab_restart(
-                self.pin, self.encode(stopped), self.encode(restarted))
+                self.pin, self.initial, self.encode(stopped), self.encode(restarted))
 
 
 if __name__ == "__main__":
