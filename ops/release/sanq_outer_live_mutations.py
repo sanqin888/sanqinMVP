@@ -14,9 +14,11 @@ from pathlib import Path
 import stat
 import subprocess
 
-from sanq_outer_perimeter import Journal, Observation, PerimeterRejected, Scope, digest, need
+from sanq_outer_perimeter import Journal, Observation, PerimeterRejected, Scope, canonical, digest, need
 from sanq_outer_live_probe import LiveReadOnlyProbe, BoundedReadOnlyCommands, MAX_DOCKER
 from sanq_outer_clover_generation import CloverGeneration
+from sanq_outer_nginx_drain import WorkerDrain, process_snapshot
+from sanq_outer_tagged_http import TaggedProbes
 from sanq_outer_live_authority import (
     BoundGrant, recheck_grant, verify_admission_receipt,
 )
@@ -175,6 +177,9 @@ class BoundedLinuxMutations:
         self.admission_root, self.journal_root = admission_root, journal_root
         self._clover_generation = None
         self._clover_reader = None
+        self._probe = None
+        self._worker_drain = None
+        self._http_evidence = None
 
     def _bind_clover_generation(self, probe):
         need(type(probe) is LiveReadOnlyProbe
@@ -185,7 +190,81 @@ class BoundedLinuxMutations:
             self.scope, probe.pins, self.grant, self.locks,
             self.admission_root, self.journal_root)
         self._clover_reader = probe.runner
+        self._probe = probe
+        self._worker_drain = WorkerDrain(
+            self.scope, self.grant, probe.pins, probe.runner,
+            self.journal_root, self._gate, lambda: digest(self._nginx_dump()))
         return self._clover_generation
+
+    def _bind_http_evidence(self, certificate_sha256, mac_exchange):
+        """P4-C must authenticate the original pin and Mac channel first.
+
+        This private candidate wiring is not a trust root or public entrypoint.
+        The hard gate remains closed; no caller argument can enable it.
+        """
+        need(type(self._probe) is LiveReadOnlyProbe
+             and self._http_evidence is None, "unbound or consumed HTTP evidence")
+        self._http_evidence = TaggedProbes(
+            self.scope, self.grant, self.journal_root, certificate_sha256,
+            mac_exchange, self._gate, self._probe_stage)
+
+    def _ack(self, step):
+        with Journal(self.journal_root) as journal:
+            need(journal.read(step + "-ack.json") ==
+                 {"kind": "sanq-perimeter-ack", "scopeSha256": self.scope.sha256,
+                  "step": step}, "missing exact perimeter acknowledgement")
+
+    def _probe_stage(self):
+        self._gate()
+        need(type(self._probe) is LiveReadOnlyProbe, "unbound HTTP host")
+        observed = self._probe._inspect(self._clover_generation)
+        isolate = self.grant.action == "isolate"
+        links = {role: "/etc/nginx/sites-available/" +
+                 (self.scope.candidate_names[role] if isolate else "sanq-" + role + ".conf")
+                 for role in ("api", "web")}
+        expected = (self.scope.maintenance_effective_sha256 if isolate
+                    else self.scope.original_effective_sha256)
+        need(observed.links == links and observed.effective_sha256 == expected
+             and observed.clover_container_id == self.scope.clover_container_id
+             and observed.clover_running is (not isolate)
+             and observed.no_formal_installation is True
+             and observed.original_writers_healthy is True
+             and (observed.timers_paused is True if isolate else observed.timers_active is True),
+             "tagged HTTP perimeter not in authorized phase")
+        reloaded = isolate
+        if isolate:
+            self._ack("clover-stop")
+            self._ack("worker-drain")
+            self._worker_drain.current()
+        else:
+            with Journal(self.journal_root) as journal:
+                record = journal.read("perimeter-restored.json")
+                need(record.get("kind") == "sanq-perimeter-restore-observed"
+                     and record.get("scopeSha256") == self.scope.sha256
+                     and record.get("outcome") == "PERIMETER_RESTORED_PENDING_BUSINESS"
+                     and record.get("restoreProven") is False,
+                     "no restored perimeter for business probes")
+                reloaded = "nginx-reload-intent.json" in journal.names()
+            if reloaded:
+                self._ack("worker-drain")
+                self._worker_drain.current()
+        # Even an exit with no reload must retain the same live Nginx process
+        # generation for the entire fresh business probe exchange.
+        nginx = process_snapshot(self._probe.runner, self._probe.pins)
+        if reloaded:
+            need(nginx == self._worker_drain.after, "Nginx drained generation changed")
+        self._gate()
+        return digest(canonical({"observationSha256": observed.sha256,
+                                 "nginxProcesses": nginx}))
+
+    def _recheck_evidence(self, *, drained, origin, public):
+        # Never reuse a prior Boolean as evidence of a live generation.
+        if drained:
+            self._worker_drain.current()
+        if origin or public:
+            need(type(self._http_evidence) is TaggedProbes and origin,
+                 "unbound tagged HTTP evidence")
+            self._http_evidence.current(public=public)
 
     def _capture_clover(self):
         self._gate()
@@ -208,6 +287,11 @@ class BoundedLinuxMutations:
 
     def _gate(self):
         need(LIVE_MUTATION_ENABLED is True, "LIVE_WRITE_NOT_AUTHORIZED")
+        # Do not begin any real operation if the proof path is still absent.
+        # P4-C must independently authenticate the pin and Mac exchange.
+        need(type(self._worker_drain) is WorkerDrain
+             and type(self._http_evidence) is TaggedProbes,
+             "TAGGED_HTTP_TRANSPORT_NOT_BOUND")
         recheck_grant(self.scope, self.grant, self.grant.action)
         verify_admission_receipt(self.scope, self.grant, self.admission_root)
         self.locks.check()
@@ -320,7 +404,12 @@ class BoundedLinuxMutations:
         self._run(("/usr/sbin/nginx", "-t"), 30)
 
     def nginx_reload(self):
+        self._gate()
+        self._intent("nginx-reload")
+        need(type(self._worker_drain) is WorkerDrain, "unbound Nginx worker observation")
+        self._worker_drain.prepare()
         self._run(("/usr/bin/systemctl", "reload", "nginx.service"), 30)
+        self._worker_drain.reload_returned()
 
     def stop_clover(self, identity):
         need(self.grant.action == "isolate" and identity == self.scope.clover_container_id,
@@ -473,13 +562,27 @@ class BoundedLinuxMutations:
 
     def verify_worker_drain(self):
         self._gate()
-        raise PerimeterRejected("NGINX_WORKER_DRAIN_NOT_YET_REVIEWED")
+        self._intent("worker-drain")
+        self._ack("nginx-reload")
+        need(type(self._worker_drain) is WorkerDrain, "unbound Nginx worker observation")
+        return self._worker_drain.wait()
 
     def verify_origin(self):
-        raise PerimeterRejected("TAGGED_ORIGIN_PROBE_NOT_YET_REVIEWED")
+        self._gate()
+        if self.grant.action == "isolate":
+            self._intent("origin")
+        need(type(self._http_evidence) is TaggedProbes,
+             "TAGGED_HTTP_TRANSPORT_NOT_BOUND")
+        return self._http_evidence.verify_origin()
 
     def verify_public(self):
-        raise PerimeterRejected("TAGGED_PUBLIC_PROBE_NOT_YET_REVIEWED")
+        self._gate()
+        if self.grant.action == "isolate":
+            self._intent("public")
+            self._ack("origin")
+        need(type(self._http_evidence) is TaggedProbes,
+             "TAGGED_HTTP_TRANSPORT_NOT_BOUND")
+        return self._http_evidence.verify_public()
 
 
 class AuthorizedHost:
@@ -533,10 +636,16 @@ class AuthorizedHost:
              "read-only host baseline changed")
         if self.grant.action == "isolate":
             need(observed.timers_paused is True, "maintenance timers not paused")
+        if type(self.operations) is BoundedLinuxMutations:
+            self.operations._recheck_evidence(drained=self._drained,
+                origin=self._origin_ok, public=self._public_ok)
 
     def observe(self):
         self.guard(self.scope)
         snapshot = self._inspect()
+        if type(self.operations) is BoundedLinuxMutations:
+            self.operations._recheck_evidence(drained=self._drained,
+                origin=self._origin_ok, public=self._public_ok)
         # The only way to expose lock=True is an active check on original fds.
         need(self.locks.check() is True, "original locks no longer held")
         return dataclasses.replace(snapshot, locks_held=True,

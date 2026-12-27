@@ -1,8 +1,12 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
-## 2026-12-27 UTC — R4-P4-A Clover 新代际交接（本地待审）
+## 2026-12-27 UTC — R4-P4-B Worker 与 HTTP 证据（本地待审）
 
-D8 PR #3139 / CI #8010 SUCCESS 已合并 dev `cb80081180e8a0606f0c3d370534455c959c7e9b`。用户授权 P4-A：在既有 Runtime/Ops 内实现 Clover 原始签名 baseline、独立 create-only 同轮次回执链、固定 ID stop/start 前后读回和新代际只读校验；原 Protection 与四业务容器 pin 不变，缺 ACK/漂移/重放拒绝。旧 VM witness 缺新字段拒绝；P4-C 签名原件生产者/信任与入口仍待，P4-B Worker/Origin/Public 未接线。共享纯身份类型保持原导入兼容，不增加循环依赖。回归测试已编写，MCP 未运行，P4-A CI 待。正式 installer、固定 5/17+Manifest/9/3/32/15 交付成员、sudoers、依赖/DB 不变；LIVE_MUTATION_ENABLED=False，G5 NOT RUN、正式 D4/Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO。 详 [R4-P4-A 交接合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
+P4-A [PR #3140](https://github.com/sanqin888/sanqinMVP/pull/3140) / [CI #8012](https://github.com/sanqin888/sanqinMVP/actions/runs/52064199423) SUCCESS，squash 合并 dev `37289de10bd21f3c5d23c937bbeac5f043434fe2`。P4-B 从该基线建立 `feat/runtime-r4-p4b-nginx-evidence`，在同 Runtime/Ops owner 内接入固定 systemd/ps 与 /proc PID+startTicks/bootId/manager 代际，reload 前后 create-only 回执、120s drain 验收及实时复核；按 R3 固定隔离 Origin/Public 各 16 HTTPS+3 HTTP、后端三 readiness，复业仅三 HTTPS GET/端、实际日志 nonce 对应与 Mac 公网 receipt 候选。缺失/过期/漂移/未知拒绝；无自动重试 reload 或 POST。P4-C 仍须独立认证原 Origin leaf pin 与 Mac exchange、保护原件、实际 log 元数据及固定 Root/Mac 入口，统一真实集成验收；P4-B 不是已获准的现场工具。新增 synthetic 回归，MCP 未执行，CI 待。无正式安装器、固定交付成员、sudoers、依赖清单、DB 变化；LIVE_MUTATION_ENABLED=False、G5 NOT RUN、正式 D4/Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO。 详 [R4-P4-B 证据与接口合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
+
+## 2026-12-27 UTC — R4-P4-A Clover 新代际交接（已合并 dev / CI #8012 SUCCESS）
+
+D8 PR #3139 / CI #8010 SUCCESS 已合并 dev `cb80081180e8a0606f0c3d370534455c959c7e9b`。用户授权 P4-A：在既有 Runtime/Ops 内实现 Clover 原始签名 baseline、独立 create-only 同轮次回执链、固定 ID stop/start 前后读回和新代际只读校验；原 Protection 与四业务容器 pin 不变，缺 ACK/漂移/重放拒绝。旧 VM witness 缺新字段拒绝；P4-C 签名原件生产者/信任与入口仍待，P4-B Worker/Origin/Public 未接线。共享纯身份类型保持原导入兼容，不增加循环依赖。回归测试已编写，MCP 本地未运行；PR #3140 最终 head `becbe90be0ad8d2405dfb62b8ce8fb4ad5f01d70` / CI #8012 SUCCESS，已合并 dev `37289de10bd21f3c5d23c937bbeac5f043434fe2`。正式 installer、固定 5/17+Manifest/9/3/32/15 交付成员、sudoers、依赖/DB 不变；LIVE_MUTATION_ENABLED=False，G5 NOT RUN、正式 D4/Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO。 详 [R4-P4-A 交接合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。
 
 ## 2026-12-27 UTC — R4-P3-D8 非生产实验收口（本地待审）
 

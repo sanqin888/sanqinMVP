@@ -21,6 +21,7 @@ from sanq_outer_live_identity import (
 
 DOCKER = ("/usr/bin/docker", "--host", "unix:///var/run/docker.sock")
 NGINX = ("/usr/sbin/nginx", "-T")
+NGINX_PS = ("/usr/bin/ps", "-C", "nginx", "-o", "pid=,ppid=,euid=,comm=")
 TIMERS = ("sanq-backup.timer", "apt-daily.timer", "apt-daily-upgrade.timer")
 NGINX_PROPERTIES = ("Id", "LoadState", "ActiveState", "SubState",
                     "MainPID", "ControlPID", "NeedDaemonReload", "InvocationID")
@@ -45,7 +46,7 @@ class BoundedReadOnlyCommands:
 
     def __call__(self, argv, *, maximum, timeout):
         need(type(argv) is tuple and argv and argv[0] in
-             ("/usr/bin/systemctl", "/usr/bin/docker", "/usr/sbin/nginx"),
+             ("/usr/bin/systemctl", "/usr/bin/docker", "/usr/sbin/nginx", "/usr/bin/ps"),
              "unreviewed command")
         need(type(timeout) is int and 0 < timeout <= 30
              and type(maximum) is int and 0 < maximum <= MAX_NGINX,
@@ -66,7 +67,7 @@ class BoundedReadOnlyCommands:
 
 
 def _allowed_argv(argv, permitted_ids=frozenset()):
-    if argv == NGINX:
+    if argv in (NGINX, NGINX_PS):
         return True
     if argv[:3] == ("/usr/bin/systemctl", "show", "--no-pager") and len(argv) == 5:
         if argv[3] == "--property=" + ",".join(NGINX_PROPERTIES):
