@@ -22,6 +22,7 @@ from sanq_outer_protection_binding import (
 from sanq_outer_public_exchange import PipeFrames, VMExchange, MacPeer
 from sanq_outer_tagged_http import log_anchor
 from sanq_outer_live_foundation import R3Foundation
+from sanq_outer_history import R3History
 
 
 def _paths(scope, nonce):
@@ -57,7 +58,7 @@ def _verify_mac(scope, mac, verifier, ssh_pin, now):
     return m
 
 
-def vm_witness_original(scope, mac, candidate_raw, verifier, sign_vm, locks, *, ssh_pin):
+def vm_witness_original(scope, mac, candidate_raw, verifier, sign_vm, locks, *, ssh_pin, history=None):
     """Candidate VM witness producer; never signs an arbitrary supplied inspect.
 
     Must be called only by the reviewed root peer under independently pinned
@@ -65,7 +66,8 @@ def vm_witness_original(scope, mac, candidate_raw, verifier, sign_vm, locks, *, 
     create any formal installation record.
     """
     need(type(scope) is Scope and type(verifier) is PinnedOpenSSHVerifier
-         and type(locks) is writer.OriginalLockLease and locks.check() is True,
+         and type(locks) is writer.OriginalLockLease and locks.check() is True
+         and type(history) is R3History,
          "VM witness requires pinned trust and both original locks")
     now = dt.datetime.now(dt.timezone.utc)
     m = _verify_mac(scope, mac, verifier, ssh_pin, now)
@@ -79,7 +81,7 @@ def vm_witness_original(scope, mac, candidate_raw, verifier, sign_vm, locks, *, 
          and observed.original_writers_healthy is True and observed.no_formal_installation is True
          and not any(leaf in observed.candidate_hashes for leaf in scope.candidate_names.values()),
          "VM witness does not observe protected original perimeter")
-    foundation = R3Foundation(scope, protection, locks, probe, action="isolate")
+    foundation = R3Foundation(scope, protection, locks, probe, action="isolate", history=history)
     foundation.check(observed)
     clover = probe.runner((*DOCKER,"inspect","--type","container","--format","{{json .}}",
                            scope.clover_container_id), maximum=MAX_DOCKER, timeout=20)
@@ -121,9 +123,9 @@ def bind_originals(scope, protection, evidence, mac, vm, approval, verifier, *, 
 
 class _ReadOnlyReview:
     """Historical signed authority is never passed to a mutating adapter."""
-    def __init__(self, scope, probe, locks, protection):
+    def __init__(self, scope, probe, locks, protection, history):
         self.scope, self.probe, self.locks, self.protection = scope, probe, locks, protection
-        self.foundation = R3Foundation(scope, protection, locks, probe, action="exit")
+        self.foundation = R3Foundation(scope, protection, locks, probe, action="exit", history=history)
 
     def guard(self, scope):
         need(scope == self.scope and self.locks.check() is True
@@ -156,13 +158,14 @@ def _historical_grant(scope, mac, vm, isolate_approval, verifier, ssh_pin):
     return round_root
 
 
-def historical_exit_review(scope, evidence, mac, vm, isolate_approval, verifier, *, ssh_pin):
+def historical_exit_review(scope, evidence, mac, vm, isolate_approval, verifier, *, ssh_pin, history=None):
     """Read-only review after isolation authority expires; never authorize replay."""
+    need(type(history) is R3History, "review requires historical R3 anchors")
     with writer.OriginalLockLease() as locks:
         protection = read_protection(scope)
         round_root = _historical_grant(scope, mac, vm, isolate_approval, verifier, ssh_pin)
         original = bind_evidence(scope, protection, vm, evidence)
-        reviewer = _ReadOnlyReview(scope, LiveReadOnlyProbe(scope, original.pins), locks, protection)
+        reviewer = _ReadOnlyReview(scope, LiveReadOnlyProbe(scope, original.pins), locks, protection, history)
         with Journal(round_root) as journal:
             return review_exit(scope, journal, reviewer)
 
@@ -209,7 +212,7 @@ class BoundSession:
 
 @contextlib.contextmanager
 def open_bound_session(scope, evidence, mac, vm, approval, verifier, channel, sign_vm, *,
-                       ssh_pin, review=None, original_isolate_approval=None):
+                       ssh_pin, review=None, original_isolate_approval=None, history=None):
     """Sealed candidate wiring, not a command users may invoke in production.
 
     The caller must be the independently admitted root launcher. It owns the
@@ -217,7 +220,8 @@ def open_bound_session(scope, evidence, mac, vm, approval, verifier, channel, si
     checks, trust provisioning and final activation remain release blockers.
     """
     need(writer.LIVE_MUTATION_ENABLED is True, "LIVE_WRITE_NOT_AUTHORIZED")
-    need(type(verifier) is PinnedOpenSSHVerifier and type(channel) is PipeFrames,
+    need(type(verifier) is PinnedOpenSSHVerifier and type(channel) is PipeFrames
+         and type(history) is R3History,
          "unbound root trust or transport")
     with writer.OriginalLockLease() as locks:
         protection = read_protection(scope)
@@ -236,7 +240,7 @@ def open_bound_session(scope, evidence, mac, vm, approval, verifier, channel, si
         probe = LiveReadOnlyProbe(scope, original.pins)
         # Read only: refuse incompatible log metadata or original foundation
         # before consuming the action admission. The lease is already held.
-        foundation = R3Foundation(scope, protection, locks, probe, action=grant.action)
+        foundation = R3Foundation(scope, protection, locks, probe, action=grant.action, history=history)
         foundation.check(probe.inspect())
         log_anchor()
         persist_admission(scope, grant, admission)

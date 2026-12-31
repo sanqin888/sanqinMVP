@@ -1,5 +1,10 @@
 # Current 12-context dependency graph
 
+## 2026-12-31 — R4-P4-C 最终候选入口（本地待审）
+
+基线 `bb4b972def098442911080d6420d25cd013da9a5`（PR #3143 已合并）。静态边界：Runtime/Ops 外层 `sanq_outer_launch` → 已 pin 的 `sanq_outer_session_cli` → 现有 bound_entry/authority/signatures/public_exchange、history/timer_exit、原 sanq_deploy transport；history → perimeter，timer_exit → foundation，foundation 延迟复用 history，无新增业务 context/公开 API、第三方依赖、固定成员或 scanner 例外；12-context 计数 CI 待验。 `feat/runtime-r4-p4c-final-entry` 本地源码/测试/差异审阅，CI PENDING；真实 SSH/sudo、Mac/VM 信任配置、端到端时间预算及现场组合 NOT RUN。保留 LIVE_MUTATION_ENABLED=False、G5 NOT RUN、正式 D4/Google Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO；未提交远端，未执行生产操作。详 [R4-P4-C 最终入口与现场验收合同](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。
+
+
 ## 2026-12-27 UTC — R4-P4-C 私有 R3 foundation（本地待审）
 
 既有 Runtime/Ops 内 `sanq_outer_live_foundation` → perimeter/protection_binding/live_probe，延迟复用同 source 的 install_minimal_executor 只读 helper；live_mutations/bound_entry → foundation，无反向 import 或新增 context 边/SCC、公开 API、外部依赖、固定交付成员或例外。按静态审阅 12-context 图/计数不变，CI/scanner 待。[R4-P4-C 实况保护合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。

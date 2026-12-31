@@ -1,5 +1,10 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
+## 2026-12-31 — R4-P4-C 最终候选入口（本地待审）
+
+基线 `bb4b972def098442911080d6420d25cd013da9a5`（PR #3143 已合并）。阶段进度：集中候选源码收口，下一门禁为本地审阅→授权远端→实际 CI→独立信任材料/现场只读预检与组合验收；不得直接切换 production gate。 `feat/runtime-r4-p4c-final-entry` 本地源码/测试/差异审阅，CI PENDING；真实 SSH/sudo、Mac/VM 信任配置、端到端时间预算及现场组合 NOT RUN。保留 LIVE_MUTATION_ENABLED=False、G5 NOT RUN、正式 D4/Google Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO；未提交远端，未执行生产操作。详 [R4-P4-C 最终入口与现场验收合同](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。
+
+
 ## 2026-12-27 UTC — R4-P4-C R3 实况保护（本地待审）
 
 P4-C 原件/候选会话 [PR #3142](https://github.com/sanqin888/sanqinMVP/pull/3142) 最终 head `46ba25d42934ce17a5cd4f311e73fb330f109f13` / [CI #8017](https://github.com/sanqin888/sanqinMVP/actions/runs/52116669121) SUCCESS，squash 合并 dev `9be36237ad1bf067421440a495e86046b3ba9f46`。本轮 `feat/runtime-r4-p4c-foundation` 复用真实 R3 Protection 现有字段与 installer 原只读 helper，在同进程原双锁下核 retained/current archive、18 Runtime 文件、配置、外部备份和 systemd 定义，校验三个本地备份原始 bytes/gzip/必需成员/parity/隔离前 26h 新鲜度、真实 timer/service clock、MCP、Docker 全局 inventory/restart policy 及监听；隔离前与关键 guard 重新观察，退出时不以原备份年龄阻断，Timer 恢复后须 waiting/idle/success 且无 queued job，不自动 start timer。Clover 新代际后最长 30s 只读等监听，不重启或重试 Docker。原 R3 历史事故归档/旧 bootstrap 受信 pin、固定 SSH source launcher、实际 signer 配置及跨端进程终止仍待，完整现场验收 NOT RUN，不能仅翻转 gate；本地回归未运行、CI 待。正式安装器、固定交付成员、sudoers、依赖/DB 不变；LIVE_MUTATION_ENABLED=False，G5 NOT RUN、正式 D4/Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO。 详 [R4-P4-C 实况保护合同](../runbooks/Runtime-R4-外围隔离与独立安全退出-20261226.md)。

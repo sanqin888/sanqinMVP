@@ -267,12 +267,14 @@ class MacPeer:
         self.root = Path(private_root) / ("public-" + scope.round_id + "-" + grant.nonce)
         self.used = False
 
-    def serve(self, *, timeout):
+    def serve(self, *, timeout, wait_timeout=None):
         need(not self.used and type(timeout) is int and 0 < timeout <= PROBE_SECONDS,
              "Mac public peer already consumed or invalid timeout")
         self.used = True
         try:
-            deadline = time.monotonic() + timeout
+            wait = timeout if wait_timeout is None else wait_timeout
+            need(type(wait) is int and timeout <= wait <= 1800, "invalid challenge wait budget")
+            deadline = time.monotonic() + wait
             _check_time(self.scope, self.grant, deadline, self.guard)
             row = _verified_frame(self.channel.read(deadline, check=lambda: _check_time(
                 self.scope, self.grant, deadline, self.guard)), self.verifier, "vm", receipt=False)
@@ -289,7 +291,8 @@ class MacPeer:
             need(now < expires <= _utc(self.grant.expires_utc)
                  and (expires - now).total_seconds() <= PROBE_SECONDS,
                  "VM public challenge expired or oversized")
-            deadline = min(deadline, time.monotonic() + (expires - now).total_seconds())
+            deadline = min(deadline, time.monotonic() + timeout,
+                           time.monotonic() + (expires - now).total_seconds())
             def check():
                 _check_time(self.scope, self.grant, deadline, self.guard)
                 self.channel.check_idle()
