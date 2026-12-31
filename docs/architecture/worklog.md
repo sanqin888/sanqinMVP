@@ -1,5 +1,9 @@
 # SanQ 项目持续工作日志
 
+## 2026-12-31 — R4-P5-C 现场日志阻断修正（本地待审）
+
+从 `dev@3dd3d3323171dcd29e6a2116927bf981390bc40b` 建立 `fix/runtime-r4-p5-trusted-nginx-log`。PR #3144 已合并，前一轮 CI 据操作者全绿。真实两端 signer/source/SSH/sudo/R3 历史、轮次 `b3ed3797f1e6c933aa3d0a67` Protection 成功；正向会话 8.013s 停止，VM 逐段诊断仅 LOG_ANCHOR 被 root:syslog(111) /var/log 0775 拒绝；原外围不变、三 Timer 独立恢复 PASS，旧轮次结束。本地四个外层模块：精确 syslog 例外、逐级 dir_fd/no-follow/全链身份、固定保护 master append fd inode + 代际重检、预检/admission/HTTP 绑定同原 runner/pins；回归增加正常布局、错误身份/组、链接/目录替换、文件 policy、截断/轮转、writer fd/代际、失效后不发 HTTP 与 source pins 透传，无真实服务操作。MCP 不执行测试，CI 待；已完成本地差异审阅，等待远端授权。 `LIVE_MUTATION_ENABLED=False`、G5 NOT RUN、正式 D4/Google Drive DB DEFERRED、`restoreProven=false`、PRODUCTION NO-GO；未提交/推送、未改生产。详 [R4-P4-C/P5 现场验收合同](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。
+
 ## 2026-12-31 — R4-P4-C 最终候选入口（本地待审）
 
 基线 `bb4b972def098442911080d6420d25cd013da9a5`（PR #3143 已合并）。工作日志：准确 dev 基线，已编写固定 SSH/可信 source、签名与持久原件、R3 旧事故/Bootstrap anchor、进程终止和独立 Timer catch-up、组合回归及现场合同。 `feat/runtime-r4-p4c-final-entry` 本地源码/测试/差异审阅，CI PENDING；真实 SSH/sudo、Mac/VM 信任配置、端到端时间预算及现场组合 NOT RUN。保留 LIVE_MUTATION_ENABLED=False、G5 NOT RUN、正式 D4/Google Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO；未提交远端，未执行生产操作。详 [R4-P4-C 最终入口与现场验收合同](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。

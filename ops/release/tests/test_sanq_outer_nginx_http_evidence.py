@@ -1,6 +1,8 @@
 """R4-P4-B regressions. No real process, HTTP, Docker, SSH or Nginx operations."""
+from contextlib import contextmanager
 import os
 from pathlib import Path
+import stat
 import sys
 import tempfile
 from types import SimpleNamespace
@@ -22,6 +24,50 @@ def scope():
 
 def grant(action="isolate"):
     return SimpleNamespace(action=action, approval_sha256="a"*64, nonce="b"*24)
+
+
+def live_pins(s=None):
+    def pin(i):
+        return live.ContainerPin(str(i)*64, "sha256:"+"9"*64,
+                                 "2026-12-27T01:00:00Z", 0)
+    return live.LivePins((s or scope()).sha256, {"api":"1"*64, "web":"2"*64},
+                        {role:pin(i) for i, role in enumerate(live.ROLES, 1)},
+                        pin(5), 10, "a"*32)
+
+
+@contextmanager
+def log_fixture(temp):
+    """Real dir_fd/inode operations on a nonprivileged CI fixture, synthetic
+    ownership and proc metadata only. No production paths or real services."""
+    root = Path(temp)
+    path = root/"var/log/nginx/access.log"
+    path.parent.mkdir(parents=True)
+    path.parent.parent.chmod(0o775)
+    path.write_bytes(b"old complete line\n")
+    proc = root/"proc"
+    fd_dir = proc/"10/fd"
+    fd_dir.mkdir(parents=True)
+    fdinfo = proc/"10/fdinfo"
+    fdinfo.mkdir()
+    (fd_dir/"7").symlink_to(path)
+    (fdinfo/"7").write_text("pos:\t0\nflags:\t"+format(os.O_WRONLY | os.O_APPEND, "o")+"\n")
+    parent_policy, file_policy = http._parent_policy, http._file_policy
+    group = SimpleNamespace(gr_gid=111, gr_name="syslog", gr_mem=[])
+    user = SimpleNamespace(pw_name="syslog", pw_uid=103, pw_gid=111)
+    def parent(name, st):
+        parent_policy(name, SimpleNamespace(st_mode=st.st_mode, st_uid=0,
+                                            st_gid=111 if name == "/var/log" else st.st_gid))
+    def file(st):
+        file_policy(SimpleNamespace(st_mode=st.st_mode, st_uid=33, st_nlink=st.st_nlink))
+    with patch.object(http, "_LOG_ROOT", root), patch.object(http, "_PROC_ROOT", proc), patch.object(
+            http, "_parent_policy", side_effect=parent), patch.object(
+            http, "_file_policy", side_effect=file), patch.object(
+            http.grp, "getgrnam", return_value=group), patch.object(
+            http.grp, "getgrgid", return_value=group), patch.object(
+            http.pwd, "getpwnam", return_value=user), patch.object(
+            http.pwd, "getpwall", return_value=[user]), patch.object(
+            http, "process_snapshot", return_value=snapshot()) as process:
+        yield path, fd_dir, fdinfo, process
 
 
 def stat_row(pid, parent, ticks):
@@ -250,26 +296,181 @@ class TaggedEvidenceTests(unittest.TestCase):
             with self.subTest(bad=outer.digest(bad)), self.assertRaises(outer.PerimeterRejected):
                 http.log_matches(bad, ch["probeNonce"], expected)
 
-    def test_log_anchor_rejects_rotation_and_tail_change(self):
-        with tempfile.TemporaryDirectory() as temp:
-            path = Path(temp)/"access.log"
-            path.write_bytes(b"old complete line\n")
+    def test_log_parent_exact_syslog_profile(self):
+        def directory(mode=0o775, uid=0, gid=111):
+            return SimpleNamespace(st_mode=stat.S_IFDIR | mode, st_uid=uid, st_gid=gid)
+        group = SimpleNamespace(gr_gid=111, gr_name="syslog", gr_mem=[])
+        account = SimpleNamespace(pw_name="syslog", pw_uid=103, pw_gid=111)
+        users = [account, SimpleNamespace(pw_name="ubuntu", pw_uid=1000, pw_gid=1000)]
+        with patch.object(http.grp, "getgrnam", return_value=group), patch.object(
+                http.grp, "getgrgid", return_value=group), patch.object(
+                http.pwd, "getpwnam", return_value=account), patch.object(
+                http.pwd, "getpwall", return_value=users):
+            http._parent_policy("/var/log", directory())
+            for name in ("/", "/var", "/var/log/nginx"):
+                http._parent_policy(name, directory(mode=0o755, gid=4))
+                with self.subTest(name=name), self.assertRaises(outer.PerimeterRejected):
+                    http._parent_policy(name, directory())
+            for bad in (directory(mode=0o777), directory(mode=0o2775),
+                        directory(mode=0o770), directory(uid=33), directory(gid=4),
+                        directory(gid=0)):
+                with self.subTest(bad=bad), self.assertRaises(outer.PerimeterRejected):
+                    http._parent_policy("/var/log", bad)
+            group.gr_mem = ["ubuntu"]
+            with self.assertRaisesRegex(outer.PerimeterRejected, "syslog identity"):
+                http._parent_policy("/var/log", directory())
+            group.gr_mem = []
+            users[1].pw_gid = 111
+            with self.assertRaisesRegex(outer.PerimeterRejected, "syslog identity"):
+                http._parent_policy("/var/log", directory())
+            users[1].pw_gid = 1000
+            account.pw_gid = 4
+            with self.assertRaisesRegex(outer.PerimeterRejected, "syslog identity"):
+                http._parent_policy("/var/log", directory())
+        with patch.object(http.grp, "getgrnam", side_effect=KeyError):
+            with self.assertRaisesRegex(outer.PerimeterRejected, "syslog identity"):
+                http._parent_policy("/var/log", directory())
+
+    def test_log_file_policy_preserves_owner_type_mode_and_link_count(self):
+        def file(mode=0o640, uid=33, nlink=1, kind=stat.S_IFREG):
+            return SimpleNamespace(st_mode=kind | mode, st_uid=uid, st_nlink=nlink)
+        http._file_policy(file())
+        http._file_policy(file(uid=0))
+        for bad in (file(uid=1000), file(mode=0o660), file(mode=0o642),
+                    file(nlink=2), file(kind=stat.S_IFLNK), file(kind=stat.S_IFIFO)):
+            with self.subTest(bad=bad), self.assertRaises(outer.PerimeterRejected):
+                http._file_policy(bad)
+
+    def test_log_anchor_rejects_rotation_truncation_and_tail_change(self):
+        runner, pins = Mock(), live_pins()
+        with tempfile.TemporaryDirectory() as temp, log_fixture(temp) as (path, _, _, _process):
             ch = challenge("exit")
             expected, _ = http.validate_public(public_raw(ch), ch)
-            with patch.object(http, "_log_fd", side_effect=lambda: os.open(path, os.O_RDONLY)), patch.object(
-                    http, "_log_stat", side_effect=os.fstat):
-                anchor = http.log_anchor()
-                with path.open("ab") as f:
-                    f.write(log_lines(expected))
-                self.assertEqual(set(http.read_log_proof(anchor, ch["probeNonce"], expected)), set(expected))
-                with path.open("r+b") as f:
-                    f.write(b"bad")
-                with self.assertRaises(outer.PerimeterRejected):
-                    http.read_log_proof(anchor, ch["probeNonce"], expected)
-                path.rename(path.with_suffix(".old"))
-                path.write_bytes(b"old complete line\n" + log_lines(expected))
-                with self.assertRaises(outer.PerimeterRejected):
-                    http.read_log_proof(anchor, ch["probeNonce"], expected)
+            anchor = http.log_anchor(runner, pins)
+            self.assertEqual(len(anchor["directories"]), 4)
+            self.assertEqual(anchor["writer"]["pid"], 10)
+            self.assertEqual(anchor["inode"], path.stat().st_ino)
+            with path.open("ab") as f:
+                f.write(log_lines(expected))
+            proof = lambda: http.read_log_proof(anchor, ch["probeNonce"], expected, runner, pins)
+            self.assertEqual(set(proof()), set(expected))
+            with path.open("r+b") as f:
+                f.write(b"bad")
+            with self.assertRaises(outer.PerimeterRejected):
+                proof()
+            path.write_bytes(b"short\n")
+            with self.assertRaises(outer.PerimeterRejected):
+                proof()
+            path.rename(path.with_suffix(".old"))
+            path.write_bytes(b"old complete line\n" + log_lines(expected))
+            with self.assertRaises(outer.PerimeterRejected):
+                proof()
+
+    def test_log_parent_and_file_symlinks_and_hardlinks_rejected(self):
+        runner, pins = Mock(), live_pins()
+        with tempfile.TemporaryDirectory() as temp, log_fixture(temp) as (path, _, _, _):
+            hidden = path.parent.with_name("hidden")
+            path.parent.rename(hidden)
+            path.parent.symlink_to(hidden, target_is_directory=True)
+            with self.assertRaises(outer.PerimeterRejected):
+                http.log_anchor(runner, pins)
+            path.parent.unlink()
+            hidden.rename(path.parent)
+            old = path.with_suffix(".old")
+            path.rename(old)
+            path.symlink_to(old)
+            with self.assertRaises(outer.PerimeterRejected):
+                http.log_anchor(runner, pins)
+            path.unlink()
+            os.link(old, path)
+            with self.assertRaises(outer.PerimeterRejected):
+                http.log_anchor(runner, pins)
+
+    def test_log_permission_drift_and_legacy_anchor_rejected(self):
+        runner, pins = Mock(), live_pins()
+        with tempfile.TemporaryDirectory() as temp, log_fixture(temp) as (path, _, _, _):
+            anchor = http.log_anchor(runner, pins)
+            with self.assertRaisesRegex(outer.PerimeterRejected, "missing protected Nginx log anchor"):
+                http.read_log_proof({"offset":0}, "c"*24, {}, runner, pins)
+            path.parent.parent.chmod(0o777)
+            with self.assertRaisesRegex(outer.PerimeterRejected, "untrusted Nginx log parent"):
+                http.read_log_proof(anchor, "c"*24, {}, runner, pins)
+
+    def test_log_directory_replaced_during_observation_rejected(self):
+        runner, pins = Mock(), live_pins()
+        with tempfile.TemporaryDirectory() as temp, log_fixture(temp) as (path, _, _, _):
+            original = http._writer_identity
+            def swap(*args):
+                writer_identity = original(*args)
+                path.parent.rename(path.parent.with_name("hidden"))
+                path.parent.mkdir()
+                path.write_bytes(b"old complete line\n")
+                return writer_identity
+            with patch.object(http, "_writer_identity", side_effect=swap):
+                with self.assertRaisesRegex(outer.PerimeterRejected, "parent identity changed"):
+                    http.log_anchor(runner, pins)
+
+    def test_log_directory_replaced_between_anchor_and_proof_same_inode_rejected(self):
+        runner, pins = Mock(), live_pins()
+        with tempfile.TemporaryDirectory() as temp, log_fixture(temp) as (path, _, _, _):
+            anchor = http.log_anchor(runner, pins)
+            old_parent = path.parent.with_name("hidden")
+            path.parent.rename(old_parent)
+            path.parent.mkdir()
+            (old_parent/path.name).rename(path)
+            self.assertEqual(path.stat().st_ino, anchor["inode"])
+            with self.assertRaisesRegex(outer.PerimeterRejected, "directory, file or writer changed"):
+                http.read_log_proof(anchor, "c"*24, {}, runner, pins)
+
+    def test_log_writer_must_hold_same_inode_with_writable_append_fd(self):
+        runner, pins = Mock(), live_pins()
+        with tempfile.TemporaryDirectory() as temp, log_fixture(temp) as (path, fd_dir, info, _):
+            http.log_anchor(runner, pins)
+            for flags in ("00", "01", format(os.O_RDONLY | os.O_APPEND, "o"), "invalid"):
+                (info/"7").write_text("flags:\t"+flags+"\n")
+                with self.subTest(flags=flags), self.assertRaises(outer.PerimeterRejected):
+                    http.log_anchor(runner, pins)
+            (info/"7").write_text("flags:\t"+format(os.O_WRONLY | os.O_APPEND, "o")+"\n")
+            with patch.object(http, "MAX_NGINX_FDS", 0):
+                with self.assertRaisesRegex(outer.PerimeterRejected, "inventory outside bound"):
+                    http.log_anchor(runner, pins)
+            other = path.with_name("other.log")
+            other.write_bytes(path.read_bytes())
+            (fd_dir/"7").unlink()
+            (fd_dir/"7").symlink_to(other)
+            with self.assertRaisesRegex(outer.PerimeterRejected, "does not append"):
+                http.log_anchor(runner, pins)
+            (fd_dir/"7").unlink()
+            with self.assertRaisesRegex(outer.PerimeterRejected, "does not append"):
+                http.log_anchor(runner, pins)
+
+    def test_log_writer_generation_rechecked_within_and_between_reads(self):
+        runner, pins = Mock(), live_pins()
+        with tempfile.TemporaryDirectory() as temp, log_fixture(temp) as (path, _, _, process):
+            process.side_effect = [snapshot(), snapshot(master_ticks=91)]
+            with self.assertRaisesRegex(outer.PerimeterRejected, "writer generation changed"):
+                http.log_anchor(runner, pins)
+            process.side_effect = None
+            anchor = http.log_anchor(runner, pins)
+            process.return_value = snapshot(master_ticks=91)
+            with self.assertRaisesRegex(outer.PerimeterRejected, "directory, file or writer changed"):
+                http.read_log_proof(anchor, "c"*24, {}, runner, pins)
+            process.return_value = dict(snapshot(), bootId="b"*36)
+            with self.assertRaises(outer.PerimeterRejected):
+                http.read_log_proof(anchor, "c"*24, {}, runner, pins)
+
+    def test_log_writer_lost_after_anchor_rejected(self):
+        runner, pins = Mock(), live_pins()
+        with tempfile.TemporaryDirectory() as temp, log_fixture(temp) as (_, fd_dir, _, _):
+            anchor = http.log_anchor(runner, pins)
+            (fd_dir/"7").unlink()
+            with self.assertRaisesRegex(outer.PerimeterRejected, "does not append"):
+                http.read_log_proof(anchor, "c"*24, {}, runner, pins)
+
+    def test_log_preflight_rejects_unprotected_writer_context(self):
+        with tempfile.TemporaryDirectory() as temp, log_fixture(temp):
+            with self.assertRaisesRegex(outer.PerimeterRejected, "protected Nginx generation"):
+                http.log_anchor(Mock(), SimpleNamespace(nginx_main_pid=10))
 
     def session(self, root, action="isolate", exchange=None, stage=None):
         s = scope()
@@ -281,21 +482,24 @@ class TaggedEvidenceTests(unittest.TestCase):
         # under the private temporary root, not its shared parent.
         return http.TaggedProbes(s, g, action_root, "a"*64,
                    exchange or (lambda ch, **kwargs: public_raw(ch)),
-                   lambda: None, stage or (lambda: "b"*64))
+                   lambda: None, stage or (lambda: "b"*64), runner=Mock(), pins=live_pins(s))
 
-    def mocked_logs(self, anchor, nonce, expected):
+    def mocked_logs(self, anchor, nonce, expected, runner, pins):
         return http.log_matches(log_lines(expected), nonce, expected)
 
     def test_session_persists_and_rechecks_complete_origin_public_evidence(self):
         with tempfile.TemporaryDirectory() as temp:
             session = self.session(Path(temp))
-            with patch.object(http, "log_anchor", return_value={"offset":0}), patch.object(
+            with patch.object(http, "log_anchor", return_value={"offset":0}) as anchor, patch.object(
                     http, "_readiness", return_value={"4000":200,"4001":200,"3000":200}), patch.object(
                     http, "_origin_status", side_effect=lambda case,*args: case[3]), patch.object(
-                    http, "read_log_proof", side_effect=self.mocked_logs):
+                    http, "read_log_proof", side_effect=self.mocked_logs) as proof:
                 self.assertTrue(session.verify_origin())
                 self.assertTrue(session.verify_public())
                 self.assertTrue(session.current(public=True))
+                anchor.assert_called_once_with(session.runner, session.pins)
+                self.assertTrue(all(call.args[-2:] == (session.runner, session.pins)
+                                    for call in proof.call_args_list))
                 self.assertEqual(len(session.public["matches"]), 38)
                 with outer.Journal(session.root) as journal:
                     self.assertEqual(journal.names(), {"prepared.json", "origin.json",
@@ -303,6 +507,20 @@ class TaggedEvidenceTests(unittest.TestCase):
                 session.stage = lambda: "c"*64
                 with self.assertRaisesRegex(outer.PerimeterRejected, "stage changed"):
                     session.current(public=True)
+
+    def test_log_anchor_failure_does_not_send_origin_requests(self):
+        with tempfile.TemporaryDirectory() as temp:
+            session = self.session(Path(temp))
+            with patch.object(http, "log_anchor", side_effect=outer.PerimeterRejected(
+                    "protected Nginx master does not append to access log")), patch.object(
+                    http, "_origin_status") as origin, patch.object(http, "_readiness") as ready:
+                with self.assertRaises(outer.PerimeterRejected):
+                    session.verify_origin()
+                origin.assert_not_called()
+                ready.assert_not_called()
+                self.assertFalse(session.root.exists())
+                with self.assertRaisesRegex(outer.PerimeterRejected, "already consumed"):
+                    session.verify_origin()
 
     def test_lost_mac_response_consumes_public_attempt(self):
         with tempfile.TemporaryDirectory() as temp:

@@ -243,7 +243,8 @@ class BoundedLinuxMutations:
              "HTTP evidence differs from original Protection")
         self._http_evidence = TaggedProbes(
             self.scope, self.grant, self.journal_root, certificate_sha256,
-            mac_exchange, self._gate, self._probe_stage)
+            mac_exchange, self._gate, self._probe_stage,
+            runner=self._probe.runner, pins=original.pins)
 
     def _ack(self, step):
         with Journal(self.journal_root) as journal:

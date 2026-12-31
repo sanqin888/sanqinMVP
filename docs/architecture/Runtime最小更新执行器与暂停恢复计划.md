@@ -1,5 +1,9 @@
 # Runtime 最小更新执行器与暂停恢复计划
 
+## 2026-12-31 — R4-P5-C 现场日志阻断修正（本地待审）
+
+R4-P4-C PR #3144 已合并，操作者确认 CI 全绿；现场 signer/固定 SSH/sudo/R3 历史与新 Protection PASS，正向 preflight 在 `LOG_ANCHOR` fail-closed，独立恢复三 Timer、原外围不变 PASS。R4-P5-C 集中修复入口中唯一已定位阻断（Ubuntu syslog 日志父目录及与受保护 master append FD 关联），后续按本地审阅→授权提交→CI→合并→新源/信任材料再核→新窗口 fresh R3 Protection→完整正向 preflight/组合验收。实际新增只读开销及完整会话时间预算仍须验收；不得复用已结束旧轮次，不自动执行隔离或解除 gate。 `LIVE_MUTATION_ENABLED=False`、G5 NOT RUN、正式 D4/Google Drive DB DEFERRED、`restoreProven=false`、PRODUCTION NO-GO；未提交/推送、未改生产。详 [R4-P4-C/P5 现场验收合同](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。
+
 ## 2026-12-31 — R4-P4-C 最终候选入口（本地待审）
 
 基线 `bb4b972def098442911080d6420d25cd013da9a5`（PR #3143 已合并）。阶段进度：集中候选源码收口，下一门禁为本地审阅→授权远端→实际 CI→独立信任材料/现场只读预检与组合验收；不得直接切换 production gate。 `feat/runtime-r4-p4c-final-entry` 本地源码/测试/差异审阅，CI PENDING；真实 SSH/sudo、Mac/VM 信任配置、端到端时间预算及现场组合 NOT RUN。保留 LIVE_MUTATION_ENABLED=False、G5 NOT RUN、正式 D4/Google Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO；未提交远端，未执行生产操作。详 [R4-P4-C 最终入口与现场验收合同](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。

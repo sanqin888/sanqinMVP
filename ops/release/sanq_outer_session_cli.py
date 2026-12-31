@@ -387,7 +387,7 @@ def _serve_vm(phase, scope, protection, candidates, roots, wire, config):
                  and observed.clover_running is True and observed.original_writers_healthy is True
                  and observed.no_formal_installation is True, "preflight original perimeter differs")
             foundation.check(observed)
-            log_anchor()
+            log_anchor(probe.runner, original.pins)
         wire.send("preflight-result",{"outcome":"READ_ONLY_PREFLIGHT_OBSERVED",
                    "liveMutationEnabled":writer.LIVE_MUTATION_ENABLED,"canExecute":False})
         return

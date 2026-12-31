@@ -242,7 +242,7 @@ def open_bound_session(scope, evidence, mac, vm, approval, verifier, channel, si
         # before consuming the action admission. The lease is already held.
         foundation = R3Foundation(scope, protection, locks, probe, action=grant.action, history=history)
         foundation.check(probe.inspect())
-        log_anchor()
+        log_anchor(probe.runner, original.pins)
         persist_admission(scope, grant, admission)
         ops = writer.BoundedLinuxMutations(scope, grant, locks, admission, action_root)
         host = writer.AuthorizedHost(scope, grant, locks, probe, ops, admission)
