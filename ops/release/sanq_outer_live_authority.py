@@ -200,7 +200,8 @@ def bind_signed_round(scope, mac, vm, approval, verifier, *,
         need(result is None, "trust verifier must raise, never grant by bool")
     return BoundGrant(scope.sha256, a["nonce"], action, digest(mac.raw),
                       digest(vm.raw), digest(approval.raw),
-                      a["reviewSha256"], a["expiresUtc"],
+                      a["reviewSha256"], (min((m["expiresUtc"], v["expiresUtc"], a["expiresUtc"]), key=_utc)
+                       if action == "isolate" else a["expiresUtc"]),
                       expected_candidates.copy(), v["cloverBaselineSha256"], _ISSUE_SEAL)
 
 

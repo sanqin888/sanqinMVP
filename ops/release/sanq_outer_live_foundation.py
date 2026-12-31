@@ -389,11 +389,15 @@ def _retained_runtime(scope,protected):
 
 class R3Foundation:
     """Same-lock current verification; local archive identity, never restore proof."""
-    def __init__(self,scope,protection,locks,probe,*,action):
+    def __init__(self,scope,protection,locks,probe,*,action,history=None):
         need(type(scope) is Scope and action in ("isolate","exit")
              and locks.check() is True, "foundation needs both original locks")
         self.scope,self.raw,self.locks,self.probe = scope,protection,locks,probe
         self.action = action
+        self.history = history
+        if history is not None:
+            from sanq_outer_history import R3History
+            need(type(history) is R3History and history.check() is True, "historical R3 anchor differs")
         self.original = derive_protection(scope,protection)
         self.protected = json.loads(protection)
         need(probe.pins == self.original.pins, "foundation pins differ")
@@ -405,6 +409,8 @@ class R3Foundation:
     def check(self,observed,*,restored=False):
         need(self.locks.check() is True and read_protection(self.scope) == self.raw,
              "foundation original or locks changed")
+        if self.history is not None:
+            need(self.history.check() is True, "historical R3 anchor drift")
         resumed = observed.timers_active is True
         need((resumed and self.action=="exit" and restored) or
              (not resumed and observed.timers_paused is True), "timer restoration outside exit phase")
