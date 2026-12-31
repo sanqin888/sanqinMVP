@@ -1,5 +1,9 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2026-12-31 — R4-P5-C 现场日志阻断修正（本地待审）
+
+R4-P5-C 仅更新既有独立外层四个源码模块（tagged_http、bound_entry、live_mutations、session_cli）及测试；launcher 字节与 22 源文件成员名、正式安装器、固定 Bootstrap/Runtime/helper/drop-in/Kit/Mac 交付成员、sudoers、签名格式/信任身份保持不变。真实旧 P4-C 签名/SSH/sudo/历史/Protection 已通过，preflight 在 Ubuntu `/var/log` metadata 被拒，三 Timer 独立恢复 PASS。新 source SHA 与 manifest/config pin 必须在最终远端 commit 上两端重新审核布置，保留旧轮次原件；不允许现场 chmod/chown、任意信任组、替代 launcher 或开启 gate。 `LIVE_MUTATION_ENABLED=False`、G5 NOT RUN、正式 D4/Google Drive DB DEFERRED、`restoreProven=false`、PRODUCTION NO-GO；未提交/推送、未改生产。详 [R4-P4-C/P5 现场验收合同](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。
+
 ## 2026-12-31 — R4-P4-C 最终候选入口（本地待审）
 
 基线 `bb4b972def098442911080d6420d25cd013da9a5`（PR #3143 已合并）。工具合同：新增外层私有 source launcher、独立配置/签名/同会话协议、历史 anchor、独立 timer observer，仍不进入固定交付成员或改变正式安装器/sudoers。 `feat/runtime-r4-p4c-final-entry` 本地源码/测试/差异审阅，CI PENDING；真实 SSH/sudo、Mac/VM 信任配置、端到端时间预算及现场组合 NOT RUN。保留 LIVE_MUTATION_ENABLED=False、G5 NOT RUN、正式 D4/Google Drive DB DEFERRED、restoreProven=false、PRODUCTION NO-GO；未提交远端，未执行生产操作。详 [R4-P4-C 最终入口与现场验收合同](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。

@@ -6,10 +6,13 @@ public exchange and the independently protected Origin leaf fingerprint.
 Only bounded receipt projections/hashes are persisted, never HTTP bodies,
 raw response headers or unrelated access log lines.
 """
+from contextlib import ExitStack, contextmanager
+import grp
 import http.client
 import json
 import os
 from pathlib import Path
+import pwd
 import re
 import secrets
 import socket
@@ -19,6 +22,8 @@ import subprocess
 import time
 
 from sanq_outer_perimeter import Journal, canonical, digest, need, PerimeterRejected
+from sanq_outer_live_identity import LivePins
+from sanq_outer_nginx_drain import process_snapshot, _master
 
 ISOLATION_HTTPS = (
     ("GET", "sanq.ca", "/health", 200),
@@ -44,6 +49,9 @@ ISOLATION_HTTP = (("GET", "sanq.ca", "/health", 503),
 BUSINESS_HTTPS = ISOLATION_HTTPS[:3]  # Never send POST or admin/POS traffic after exit.
 READINESS = ((4000, "/api/v1/ready"), (4001, "/ready"), (3000, "/health"))
 ACCESS = Path("/var/log/nginx/access.log")
+_LOG_ROOT = Path("/")
+_PROC_ROOT = Path("/proc")
+MAX_NGINX_FDS = 1024
 MAX_LOG = 16 * 1024 * 1024
 MAX_PUBLIC = 32768
 PROBE_SECONDS = 600
@@ -245,22 +253,138 @@ def validate_public(raw, challenge):
     return expected, redirects
 
 
+def _metadata(st):
+    # No size/mtime in the identity: unrelated traffic may append to the log.
+    return [st.st_dev, st.st_ino, st.st_uid, st.st_gid, st.st_mode]
+
+
+def _parent_policy(path, st):
+    mode = stat.S_IMODE(st.st_mode)
+    need(stat.S_ISDIR(st.st_mode) and st.st_uid == 0,
+         "untrusted Nginx log parent")
+    if not mode & 0o022:
+        return
+    # The one reviewed Ubuntu/Jammy exception. Never accept another writable
+    # ancestor, world-write, alternate mode or an arbitrary numeric GID.
+    need(path == "/var/log" and mode == 0o775 and st.st_gid > 0,
+         "untrusted Nginx log parent")
+    try:
+        group = grp.getgrnam("syslog")
+        account = pwd.getpwnam("syslog")
+        reverse = grp.getgrgid(st.st_gid)
+        primary = {(user.pw_name, user.pw_uid) for user in pwd.getpwall()
+                   if user.pw_gid == st.st_gid}
+    except KeyError as exc:
+        raise PerimeterRejected("untrusted Nginx log syslog identity") from exc
+    need(group.gr_gid == st.st_gid and reverse.gr_name == "syslog"
+         and account.pw_uid > 0 and account.pw_gid == st.st_gid
+         and primary == {("syslog", account.pw_uid)}
+         and set(group.gr_mem) <= {"syslog"} and set(reverse.gr_mem) <= {"syslog"},
+         "untrusted Nginx log syslog identity")
+
+
+def _directories(chain):
+    identities = []
+    for index, (path, name, fd) in enumerate(chain):
+        st = os.fstat(fd)
+        linked = (os.stat(_LOG_ROOT, follow_symlinks=False) if index == 0 else
+                  os.stat(name, dir_fd=chain[index - 1][2], follow_symlinks=False))
+        _parent_policy(path, st)
+        need(_metadata(st) == _metadata(linked), "Nginx log parent identity changed")
+        identities.append(_metadata(st))
+    return identities
+
+
+@contextmanager
 def _log_fd():
-    for parent in ("/var", "/var/log", "/var/log/nginx"):
-        info = Path(parent).lstat()
-        need(stat.S_ISDIR(info.st_mode) and info.st_uid == 0
-             and not stat.S_IMODE(info.st_mode) & 0o022, "untrusted Nginx log parent")
-    return os.open(ACCESS, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_CLOEXEC)
+    # Keep the entire no-follow directory chain alive until the observation
+    # completes; never reopen the final file through an absolute pathname.
+    directory_flags = os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC
+    try:
+        with ExitStack() as stack:
+            root = os.open(_LOG_ROOT, directory_flags)
+            stack.callback(os.close, root)
+            chain = [("/", "", root)]
+            _parent_policy("/", os.fstat(root))
+            for name in ACCESS.parts[1:-1]:
+                fd = os.open(name, directory_flags, dir_fd=chain[-1][2])
+                stack.callback(os.close, fd)
+                path = chain[-1][0].rstrip("/") + "/" + name
+                _parent_policy(path, os.fstat(fd))
+                chain.append((path, name, fd))
+            directories = _directories(chain)
+            fd = os.open(ACCESS.name, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK |
+                         os.O_CLOEXEC, dir_fd=chain[-1][2])
+            stack.callback(os.close, fd)
+            yield fd, chain, directories
+    except OSError as exc:
+        raise PerimeterRejected("Nginx log path or writer unavailable") from exc
 
 
-def _log_stat(fd):
-    st = os.fstat(fd)
-    linked = ACCESS.lstat()
+def _file_policy(st):
     need(stat.S_ISREG(st.st_mode) and st.st_nlink == 1 and st.st_uid in (0, 33)
-         and not stat.S_IMODE(st.st_mode) & 0o022
-         and (st.st_dev, st.st_ino) == (linked.st_dev, linked.st_ino),
+         and not stat.S_IMODE(st.st_mode) & 0o022, "untrusted Nginx access log")
+
+
+def _log_stat(fd, chain, directories):
+    st = os.fstat(fd)
+    linked = os.stat(ACCESS.name, dir_fd=chain[-1][2], follow_symlinks=False)
+    _file_policy(st)
+    need(_metadata(st) == _metadata(linked) and linked.st_nlink == 1,
          "Nginx access log identity changed")
+    need(_directories(chain) == directories, "Nginx log parent identity changed")
     return st
+
+
+def _append_fd(pid, st):
+    """Kernel inode association, not a pathname/readlink or process-name claim."""
+    proc = _PROC_ROOT / str(pid)
+    identity = (st.st_dev, st.st_ino)
+    with os.scandir(proc / "fd") as entries:
+        count = 0
+        for entry in entries:
+            count += 1
+            need(count <= MAX_NGINX_FDS and entry.name.isascii() and entry.name.isdecimal(),
+                 "Nginx master fd inventory outside bound")
+            try:
+                target = os.stat(entry.path)
+            except FileNotFoundError:
+                continue
+            if not stat.S_ISREG(target.st_mode) or (target.st_dev, target.st_ino) != identity:
+                continue
+            with (proc / "fdinfo" / entry.name).open("rb") as info:
+                raw = info.read(4097)
+            flags = re.findall(rb"^flags:\s*([0-7]+)$", raw, re.MULTILINE)
+            need(len(raw) <= 4096 and len(flags) == 1, "invalid Nginx master fd flags")
+            mode = int(flags[0], 8)
+            if ((mode & os.O_ACCMODE) not in (os.O_WRONLY, os.O_RDWR)
+                    or not mode & os.O_APPEND):
+                continue
+            again = os.stat(entry.path)
+            if stat.S_ISREG(again.st_mode) and (again.st_dev, again.st_ino) == identity:
+                return True
+    raise PerimeterRejected("protected Nginx master does not append to access log")
+
+
+def _writer_identity(runner, pins, st):
+    need(type(pins) is LivePins and callable(runner), "missing protected Nginx generation")
+    before = process_snapshot(runner, pins)
+    master = _master(before)
+    _append_fd(master["pid"], st)
+    after = process_snapshot(runner, pins)
+    need(before["bootId"] == after["bootId"] and before["manager"] == after["manager"]
+         and master == _master(after), "Nginx log writer generation changed")
+    return {"bootId": before["bootId"], "invocationId": pins.nginx_invocation_id,
+            "pid": master["pid"], "ticks": master["ticks"]}
+
+
+def _log_observation(fd, chain, directories, runner, pins):
+    st = _log_stat(fd, chain, directories)
+    writer = _writer_identity(runner, pins, st)
+    after = _log_stat(fd, chain, directories)
+    need(_metadata(st) == _metadata(after) and after.st_size >= st.st_size,
+         "Nginx access log identity changed during writer observation")
+    return st, writer
 
 
 def _tail(fd, offset):
@@ -271,14 +395,20 @@ def _tail(fd, offset):
     return digest(raw)
 
 
-def log_anchor():
-    fd = _log_fd()
-    try:
-        st = _log_stat(fd)
+def log_anchor(runner, pins):
+    with _log_fd() as (fd, chain, directories):
+        st, writer = _log_observation(fd, chain, directories, runner, pins)
+        tail = _tail(fd, st.st_size)
+        after, after_writer = _log_observation(fd, chain, directories, runner, pins)
+        need(_metadata(st) == _metadata(after) and after.st_size >= st.st_size
+             and writer == after_writer and _tail(fd, st.st_size) == tail,
+             "Nginx log changed during anchor")
+        final = _log_stat(fd, chain, directories)
+        need(_metadata(final) == _metadata(st) and final.st_size >= after.st_size,
+             "Nginx log changed during anchor")
         return {"device": st.st_dev, "inode": st.st_ino, "offset": st.st_size,
-                "tailSha256": _tail(fd, st.st_size)}
-    finally:
-        os.close(fd)
+                "tailSha256": tail, "directories": directories,
+                "fileIdentity": _metadata(st), "writer": writer}
 
 
 def log_matches(raw, nonce, expected):
@@ -303,10 +433,14 @@ def log_matches(raw, nonce, expected):
     return hits
 
 
-def read_log_proof(anchor, nonce, expected):
-    fd = _log_fd()
-    try:
-        st = _log_stat(fd)
+def read_log_proof(anchor, nonce, expected, runner, pins):
+    need(type(anchor) is dict and set(anchor) == {"device", "inode", "offset",
+         "tailSha256", "directories", "fileIdentity", "writer"},
+         "missing protected Nginx log anchor")
+    with _log_fd() as (fd, chain, directories):
+        st, writer = _log_observation(fd, chain, directories, runner, pins)
+        need(directories == anchor["directories"] and _metadata(st) == anchor["fileIdentity"]
+             and writer == anchor["writer"], "Nginx log directory, file or writer changed")
         size = st.st_size - anchor["offset"]
         need((st.st_dev, st.st_ino) == (anchor["device"], anchor["inode"])
              and 0 <= size <= MAX_LOG and _tail(fd, anchor["offset"]) == anchor["tailSha256"],
@@ -317,20 +451,27 @@ def read_log_proof(anchor, nonce, expected):
             need(bool(part), "incomplete Nginx log read")
             raw.extend(part)
         need(not raw or raw.endswith(b"\n"), "incomplete Nginx log line")
-        after = _log_stat(fd)
-        need(after.st_size >= st.st_size and _tail(fd, anchor["offset"]) == anchor["tailSha256"],
+        after, after_writer = _log_observation(fd, chain, directories, runner, pins)
+        need(_metadata(st) == _metadata(after) and after_writer == writer
+             and after.st_size >= st.st_size and _tail(fd, anchor["offset"]) == anchor["tailSha256"],
              "Nginx log changed during proof")
-        return log_matches(bytes(raw), nonce, expected)
-    finally:
-        os.close(fd)
+        hits = log_matches(bytes(raw), nonce, expected)
+        final = _log_stat(fd, chain, directories)
+        need(_metadata(final) == _metadata(st) and final.st_size >= after.st_size,
+             "Nginx log changed during proof")
+        return hits
 
 
 class TaggedProbes:
     """Same-process Origin/Public proof. No authenticated transport supplied here."""
 
-    def __init__(self, scope, grant, journal_root, certificate_sha256, exchange, guard, stage):
+    def __init__(self, scope, grant, journal_root, certificate_sha256, exchange, guard, stage,
+                 *, runner, pins):
         need(type(certificate_sha256) is str and HEX64.fullmatch(certificate_sha256)
              and callable(exchange), "missing protected Origin pin or Mac exchange")
+        need(type(pins) is LivePins and pins.scope_sha256 == scope.sha256 and callable(runner),
+             "missing protected log writer context")
+        self.runner, self.pins = runner, pins
         action_root = Path(journal_root)
         round_root = action_root if grant.action == "isolate" else action_root.parent
         self.root = round_root.parent / ("tagged-http-" + scope.round_id + "-" + grant.nonce)
@@ -364,7 +505,7 @@ class TaggedProbes:
         self.deadline = time.monotonic() + PROBE_SECONDS
         self._check()
         stage_sha = self._stage()
-        anchor = log_anchor()
+        anchor = log_anchor(self.runner, self.pins)
         self.prepared = dict(self.binding, probeNonce=self.nonce, anchor=anchor,
                              stageSha256=stage_sha,
                              originCertificateSha256=self.certificate_sha256)
@@ -384,7 +525,7 @@ class TaggedProbes:
             expected[tag] = (case[0], case[2], status)
         self._check()
         self._stage()
-        hits = read_log_proof(anchor, self.nonce, expected)
+        hits = read_log_proof(anchor, self.nonce, expected, self.runner, self.pins)
         self.origin = dict(self.binding, probeNonce=self.nonce, readiness=ready,
                            preparedSha256=digest(canonical(self.prepared)),
                            matches=hits, matrixCount=len(hits))
@@ -410,7 +551,7 @@ class TaggedProbes:
         self._check()
         public_expected, redirects = validate_public(raw, challenge)
         expected = dict(self.origin_expected, **public_expected)
-        hits = read_log_proof(self.prepared["anchor"], self.nonce, expected)
+        hits = read_log_proof(self.prepared["anchor"], self.nonce, expected, self.runner, self.pins)
         need(all(hits[k] == v for k, v in self.origin["matches"].items()),
              "Origin log evidence changed during public exchange")
         self._stage()
@@ -439,7 +580,7 @@ class TaggedProbes:
                      and journal.read("public.json") == self.public, "public evidence changed")
             need(journal.names() == wanted, "tagged HTTP evidence incomplete or unknown")
         expected = self.public_expected if public else self.origin_expected
-        observed = read_log_proof(self.prepared["anchor"], self.nonce, expected)
+        observed = read_log_proof(self.prepared["anchor"], self.nonce, expected, self.runner, self.pins)
         need(observed == (self.public if public else self.origin)["matches"],
              "tagged HTTP log evidence changed")
         self._stage()
