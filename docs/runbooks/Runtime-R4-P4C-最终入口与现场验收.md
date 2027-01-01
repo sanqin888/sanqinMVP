@@ -19,7 +19,9 @@
 
 每轮独立 synthetic case，拒绝覆盖原 intent，实际 peer terminal 用 create-only journal 独立记录，缺失证据直接 UNKNOWN/验收失败，不盲目重复。不声称普通进程/端口退出可以逆转外部已接受动作；leader 已退出的 `_stop_local` 一般 descendant 边界仍未证明（本真实 lab 的固定 SSH 选项明确无本地 proxy/helper），未修改源。Lab 的 fixture receipt 只输出非敏感摘要/结果，临时实验 key 与 SSH config 不归档；独立 daemon 180s timeout、workflow cap 与 teardown/loopback 端口退场检查。
 
-**当前本地待审、CI PENDING、真实 signed SSH lab NOT RUN。** 必须核该精确 head 的主 CI 与新独立 workflow 均 SUCCESS（9 个 case 逐个正确回执及最终 `R4_P6B_ISOLATED_SIGNED_SSH_LAB_PASS; CAN_EXECUTE_FALSE`；失联/证据缺失或环境不符停止审阅）后，才可记录非生产 transport fixture 验收。它不是实际 Mac 3.14.10 / VM root/sudo 的完整正式会话故障组合、不是业务操作或 Timer ACK/catch-up 验收。真实跨端/guard 时钟、完整 signed isolate/exit 与正式 gate review 仍待且须独立用户授权。原 22 受信源码、固定 launcher、installer、sudoers、固定交付成员、依赖、DB、业务架构均不动；原轮次不重放，`LIVE_MUTATION_ENABLED=False`、`restoreProven=false`、G5 NOT RUN、D4/Google Drive DB DEFERRED、PRODUCTION NO-GO。本批无远端提交，无生产操作。
+**初次实验 CI 实况（PR #3150，lab run #1）：** normal / wrong-signer / wrong-binding 三项已正确观察；partial-frame 在接收 hello 阶段被原 PipeFrames 以 `unexpected extra public frame` 拒绝（SSH 传输合并了 hello 和紧随其后的截断字节）。这是合成故障注入时序没有独立划分，并同时暴露严格单帧读取存在批量数据/帧边界风险；不能把该次拒绝标为完整实验通过，也不放宽生产校验。本批修复只在六个紧接 hello 发后续消息/故障的 synthetic fixture 添加已签 `lab-fault-ready` 相位屏障，normal、无响应 deadline 与 kill-ssh 保持原时序；partial-frame 必须另有实际写入长度/hash 私有回执。保留原独立 run 失败记录，继续以修复后的最终 head 实际 CI 为门禁；生产正常连续合法帧可能合并的可用性边界仍待独立审阅，不能以 fixture 屏障当成生产协议修复。
+
+**当前 CI PENDING（上方初次 lab 未全部通过）。** 必须核该精确 head 的主 CI 与新独立 workflow 均 SUCCESS（9 个 case 逐个正确回执及最终 `R4_P6B_ISOLATED_SIGNED_SSH_LAB_PASS; CAN_EXECUTE_FALSE`；失联/证据缺失或环境不符停止审阅）后，才可记录非生产 transport fixture 验收。它不是实际 Mac 3.14.10 / VM root/sudo 的完整正式会话故障组合、不是业务操作或 Timer ACK/catch-up 验收。真实跨端/guard 时钟、完整 signed isolate/exit 与正式 gate review 仍待且须独立用户授权。原 22 受信源码、固定 launcher、installer、sudoers、固定交付成员、依赖、DB、业务架构均不动；原轮次不重放，`LIVE_MUTATION_ENABLED=False`、`restoreProven=false`、G5 NOT RUN、D4/Google Drive DB DEFERRED、PRODUCTION NO-GO。本批已取得远端交付授权并创建 PR #3150，最终 head 仍待全部 CI 实际通过；无生产操作。
 
 ## 2027-01-01 — R4-P6-B 跨端 transport 故障准入（本地测试候选，CI PENDING）
 

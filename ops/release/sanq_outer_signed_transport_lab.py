@@ -31,6 +31,11 @@ from sanq_outer_session_cli import Wire, writer
 WORKFLOW = "R4-P6B isolated signed SSH lab"
 MODES = ("normal", "wrong-signer", "wrong-binding", "partial-frame",
          "read-deadline", "drop-finish", "kill-ssh", "nonzero-after-finish", "trailing-after-finish")
+# Phase barrier only for fixtures that emit a further message/fault after hello.
+# Keep the normal signed exchange unchanged. Do not change production framing.
+AFTER_HELLO = frozenset(("wrong-signer", "wrong-binding", "partial-frame", "drop-finish",
+                         "nonzero-after-finish", "trailing-after-finish"))
+PARTIAL = b'{"statement":'
 RESULT = {"outcome": "SYNTHETIC_SIGNED_RESULT", "canExecute": False, "liveMutationEnabled": False}
 INTENT = {"kind": "synthetic-only-wire-intent", "canExecute": False}
 ACK = {"kind": "synthetic-only-wire-finish", "canExecute": False}
@@ -144,13 +149,18 @@ def peer(root):
         with Journal(case / "wire", create=True) as journal:
             journal.append("intent.json", INTENT)
             wire.send("hello", {"liveMutationEnabled": False})
+            if mode in AFTER_HELLO:
+                need(wire.receive("lab-fault-ready") == {"mode": mode}, "synthetic fault phase barrier differs")
             if mode in ("kill-ssh", "read-deadline"):
                 # A bounded no-response phase; only a synthetic worker and no
                 # host actions. The original supervisor owns its lifetime.
                 time.sleep(12)
                 raise PerimeterRejected("synthetic no-response phase expired")
             if mode == "partial-frame":
-                os.write(1, b'{"statement":')
+                written = os.write(1, PARTIAL)
+                need(written == len(PARTIAL), "synthetic partial-frame injection was not complete")
+                with Journal(case / "injection", create=True) as evidence:
+                    evidence.append("partial.json", {"bytesWritten": written, "sha256": digest(PARTIAL)})
                 os._exit(7)
             if mode == "wrong-signer":
                 wire.signer = lambda raw: sign(root, "mac", raw)
@@ -297,6 +307,8 @@ def run_case(root, meta, user, mode):
             wire = Wire(channel, v, lambda raw: sign(root, "mac", raw), common, deadline, guard, "mac")
             wire.send("request", {})
             need(wire.receive("hello") == {"liveMutationEnabled": False}, "lab hello gate differs")
+            if mode in AFTER_HELLO:
+                wire.send("lab-fault-ready", {"mode": mode})
             if mode == "kill-ssh":
                 # A true forced loss of the already authenticated local SSH
                 # process, not a simulated return code.
@@ -355,6 +367,11 @@ def run_case(root, meta, user, mode):
                 proc.wait(timeout=3)
                 raise PerimeterRejected("local SSH teardown exceeded bound")
     terminal = wait_terminal(case)
+    if mode == "partial-frame":
+        with Journal(case / "injection") as evidence:
+            need(evidence.names() == {"partial.json"} and evidence.read("partial.json") ==
+                 {"bytesWritten": len(PARTIAL), "sha256": digest(PARTIAL)},
+                 "partial-frame injection evidence differs")
     with Journal(case / "wire") as journal:
         need(journal.read("intent.json") == INTENT
              and (case / "wire" / "intent.json").read_bytes() == canonical(INTENT), "lab intent changed")
