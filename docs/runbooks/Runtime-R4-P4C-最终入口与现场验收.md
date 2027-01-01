@@ -1,5 +1,27 @@
 # Runtime R4-P4-C 最终入口与现场验收合同
 
+## 2027-01-01 — R4-P6-B 跨端 transport 故障准入（本地测试候选，CI PENDING）
+
+P6-A 现场验收文档 [PR #3148](https://github.com/sanqin888/sanqinMVP/pull/3148) 最终 head `244d2309b78c780219dc453e892e1f9482583aec` / [CI #8029](https://github.com/sanqin888/sanqinMVP/actions/runs/53178985253) SUCCESS，docs-only scope 通过、九个不受影响 lane 跳过；已 squash 合并 dev `6fea3549f3569590edc870aae6191e06711e5905`，独立 dev push CI #8030 SUCCESS。下方 P6-A 的本地待审记录为历史状态。以该最新 dev 开始 P6-B；不重做 P6-A 正向或先前已验的真实 Nginx/Clover 原语。
+
+本批先补齐非生产真实 OS transport 原语，而不是直接翻转 gate。新增 `ops/release/tests/test_sanq_outer_transport_processes.py`，11 个 unittest 方法（14 个独立 fixture 场景），不调用生产入口、不启动 SSH/sudo/systemd/Docker、不使用保护材料/实际签名身份；仅调用原有 `supervise_vm`、`_stop_local`、`PipeFrames` 和独立临时 Journal，真实 fork/setsid、pipe/EOF、信号、create-only 原始字节及有限生命期子进程。原 22 source、launcher、正式 installer、固定交付成员、sudoers、依赖、CI workflow 均不变，原可信 source/manifest 不需要因本批测试变化重新布置。无业务架构、依赖图、DB 或兼容登记变化。
+
+| 非生产场景 | 预期可接受证据（目前未运行） |
+| --- | --- |
+| 正常 VM supervisor 控制组 | 正常退出 0，精确 intent/ack，双输出 EOF。 |
+| 实际 stdin / stdout pipe 断开 | 非零 UNKNOWN，TERM/KILL 结束持有输出 fd 的合成子进程组，保持 intent 原字节，ack absent。 |
+| 实际 hard deadline（fixture 4 秒，不改变正式 1800 秒） | 明确超时，拒绝成功，TERM/KILL；保留原件、不重复写 intent。 |
+| supervisor SIGHUP / SIGTERM | 明确中断、非零及真实输出 EOF，保留原件；不是外部 systemd/Docker action 反向补偿。 |
+| VM 子进程非零 / SIGKILL | 明确失败或 UNKNOWN，真实剩余子进程组清理、无 ack；原件 create-only 拒绝覆盖。 |
+| Mac transport 本地停止 helper | 合成 live leader 和 descendant 均忽略 TERM 时，原 `_stop_local` 的 SIGKILL 路径使真实输出 EOF，leader 被 SIGKILL，非实际 SSH。 |
+| 局部 frame + EOF、读 deadline、断写、idle 非预期 frame/EOF | 原 `PipeFrames` 拒绝；读/写失败后同 channel 拒绝重试；idle check 阻断，不宣称 idle 拒绝自身会设置 failure latch。 |
+
+fixture 不使用 production 路径，Journal 限定测试自己的私有临时目录；合成 worker/descendant 各自至多 15 秒自然结束，即使清理回归也非长驻服务。真实 EOF 证明该 fixture 持有管道的本地进程不再保持 fd，不证明脱离进程组、远端 SSH 或 systemd/Docker 已接受的动作没有继续执行。静态审计另外确认 `sanq_deploy._stop_local` 只在 leader 仍运行时触发 killpg；若 leader 已退出或 TERM 后正常退出，不能从当前实现推导任何独立仍存活 descendant 均清理。此为未验证的边界，不是已发生的生产故障；本批不修改原 22 source。正式组合准入前必须确认受限实际 SSH 进程关系/退出语义，必要时另行授权最小修复并重新核准 source/manifest。
+
+验证门禁：MCP-workspace 不运行测试。新增文件由现有 release unittest discovery 的默认 Python 和 CPython 3.10 lane 发现；在最终 head GitHub Actions 实际通过后才可记 CI 验收。Mac 3.14.10 真实本地复验、隔离非生产完整 SSH/签名 transport 故障组合、实际期限与 guard 时钟、完整 signed isolate/exit + Timer ACK/catch-up 等仍 NOT RUN；不能用真实本地 POSIX 原语代替完整协议现场。若后续执行完整非生产组合，使用隔离可丢弃环境和全新合成 trust/round，不接生产 SSH profile、历史 round 或 root 生产材料；禁止为测试修改现场 gate。对任何被接受但未知的动作，一律保留原件、无重播/自动补偿；不得凭进程退出宣布外围已恢复。
+
+保持 `LIVE_MUTATION_ENABLED=False`、`canExecute=false`、`restoreProven=false`、G5 NOT RUN、正式 D4/Google Drive DB DEFERRED、PRODUCTION NO-GO。本批仅本地测试和文档，未提交远端/未执行任何生产操作；实际完整正向写会话及独立复业另批授权。
+
 ## 2027-01-01 — R4-P6-A 完整正向只读会话现场验收通过（FIELD_VERIFIED / CLOSED；文档本地待审）
 
 源码准确基线 `dev@a61cd5aeb6306cd8f2f65c2c159238f65cbaef90`（[PR #3147](https://github.com/sanqin888/sanqinMVP/pull/3147)，[CI #8027](https://github.com/sanqin888/sanqinMVP/actions/runs/53096560404) SUCCESS）；新工具自身独立 Git blob `7873c9738db4559214954d76644a018204388e7f`、30609 bytes、SHA256 `a7f03d2c00211558637438d77ba568b73b8addd49e97b5bfb4d7be473ef5a741` 两端匹配。原 22 source/manifest/launcher/trust 均不改变，仍固定 `6144cfc952039df6ee7bf33bb396645359a1c37c`。以下现场结果来自操作者提交的真实终端回执、原件及独立离线字节/原 builder 验证，而非 MCP 代为执行生产命令；覆盖下方历史 PENDING 状态。
