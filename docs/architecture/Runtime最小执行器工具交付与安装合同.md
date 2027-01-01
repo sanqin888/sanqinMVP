@@ -1,8 +1,10 @@
 # Runtime 最小执行器工具交付与安装合同
 
-## 2026-12-31 — R4-P5-C 现场日志阻断修正（本地待审）
+## 2026-12-31 — R4-P5-C 现场日志阻断修正（CI SUCCESS / 专项 FIELD_VERIFIED；完整会话待验）
 
-R4-P5-C 仅更新既有独立外层四个源码模块（tagged_http、bound_entry、live_mutations、session_cli）及测试；launcher 字节与 22 源文件成员名、正式安装器、固定 Bootstrap/Runtime/helper/drop-in/Kit/Mac 交付成员、sudoers、签名格式/信任身份保持不变。真实旧 P4-C 签名/SSH/sudo/历史/Protection 已通过，preflight 在 Ubuntu `/var/log` metadata 被拒，三 Timer 独立恢复 PASS。新 source SHA 与 manifest/config pin 必须在最终远端 commit 上两端重新审核布置，保留旧轮次原件；不允许现场 chmod/chown、任意信任组、替代 launcher 或开启 gate。 `LIVE_MUTATION_ENABLED=False`、G5 NOT RUN、正式 D4/Google Drive DB DEFERRED、`restoreProven=false`、PRODUCTION NO-GO；未提交/推送、未改生产。详 [R4-P4-C/P5 现场验收合同](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。
+**原本地审阅记录（历史状态）：** R4-P5-C 仅更新既有独立外层四个源码模块（tagged_http、bound_entry、live_mutations、session_cli）及测试；launcher 字节与 22 源文件成员名、正式安装器、固定 Bootstrap/Runtime/helper/drop-in/Kit/Mac 交付成员、sudoers、签名格式/信任身份保持不变。真实旧 P4-C 签名/SSH/sudo/历史/Protection 已通过，preflight 在 Ubuntu `/var/log` metadata 被拒，三 Timer 独立恢复 PASS。新 source SHA 与 manifest/config pin 必须在最终远端 commit 上两端重新审核布置，保留旧轮次原件；不允许现场 chmod/chown、任意信任组、替代 launcher 或开启 gate。 `LIVE_MUTATION_ENABLED=False`、G5 NOT RUN、正式 D4/Google Drive DB DEFERRED、`restoreProven=false`、PRODUCTION NO-GO；未提交/推送、未改生产。详 [R4-P4-C/P5 现场验收合同](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。
+
+**合并与现场状态续记（覆盖以上历史本地待审状态）：** 已审核 `dev@6144cfc952039df6ee7bf33bb396645359a1c37c`（PR #3145 / [CI #8023](https://github.com/sanqin888/sanqinMVP/actions/runs/53050084488) SUCCESS）。两端 22 源码新 manifest `d70e003fcec1b1b93cb77b2dfc450cdf5cfd69147af52c2588819da53d7fc783`、原 launcher/信任/host pin 复核及新版固定 SSH/profile/identity/sudo、absent-config 拒绝 PASS。原旧轮次已恢复三 Timer 并结束。操作者选择持续停业期间不新建快照、不新执行备份、不暂停 Timer；最新只读 prewindow 不是新 R3 Protection。VM 使用新版真实 SourceLoader 与原归档 Protection 历史身份，实际 `log_anchor(runner, original.pins)` 返回 `R4_P5C_LOG_ANCHOR_FIELD_PASS`（专项整体 0.205s，master PID 3005254、device 66305/inode 1291147，前后 Timer 状态、原 Protection 不变，新 config/round 缺失）。仅该阻断项 `FIELD_VERIFIED`，不是完整正向 preflight 或签名隔离/退出；实际全会话预算、断线/子进程、P4-A/B/C 组合及签名 Timer catch-up 仍待验。下一窗口必须独立核最新准确源码及现实身份，另获 fresh R3 Protection、新 scope/config/candidate 和窗口授权，先走完整只读 preflight；不可旧轮次重放或用停业推导旧备份是新鲜 Protection。正式 installer、固定交付成员、sudoers、依赖、DB 与现有 gate 不变；`LIVE_MUTATION_ENABLED=False`、`canExecute=false`、`restoreProven=false`、G5 NOT RUN、正式 D4/Google Drive DB DEFERRED、PRODUCTION NO-GO。本次仅同步验收文档，无生产操作。 详 [R4-P5 阶段收口验收合同](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。
 
 ## 2026-12-31 — R4-P4-C 最终候选入口（本地待审）
 

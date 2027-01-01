@@ -1,8 +1,63 @@
 # Runtime R4-P4-C 最终入口与现场验收合同
 
-> 2026-12-31（America/Toronto）｜R4-P5-C `SOURCE_LOCAL_REVIEW` / `CI_PENDING` / `FIELD_PREFLIGHT_BLOCKED_LOG_ANCHOR`。准确基线 `dev@3dd3d3323171dcd29e6a2116927bf981390bc40b`（P4-C PR #3144 已合并，CI 全绿据操作者确认）。当前仅修正源码、回归及合同，未经本轮远端提交授权；不改变生产权限、不再暂停 Timer、不重放已结束轮次，不解除生产 gate。
+> 2026-12-31（America/Toronto；UTC 已跨至 2027-01-01）｜R4-P5-C `SOURCE_MERGED / CI_SUCCESS / LOG_ANCHOR_FIELD_VERIFIED`；R4 `FULL_POSITIVE_PREFLIGHT_PENDING / FULL_FIELD_COMBINATION_NOT_RUN / PRODUCTION_NO_GO`。准确已审核源码 `dev@6144cfc952039df6ee7bf33bb396645359a1c37c`（PR #3145、[CI #8023](https://github.com/sanqin888/sanqinMVP/actions/runs/53050084488) SUCCESS）；本轮仅归档证据、同步验收状态及剩余检查，不修改执行器或生产权限、不重放旧轮次、不解除生产 gate。
 
-## 2026-12-31 现场证据与 R4-P5-C 修正
+## 2026-12-31 — R4-P5 阶段收口审计（专项通过，完整会话待验）
+
+证据分级：CI 为准确 PR head `a1671dcf245178eed92b8bb2d7abcc2725c37f5a` 的 Actions 实际 SUCCESS；以下生产现场是操作者提交的终端回执及预窗口原件的审阅，不是本次文档审计重新执行 VM。P5-C 合并前后仅四个独立外层源码模块、聚焦测试与文档变化，固定 launcher、正式 installer、固定交付成员、sudoers、依赖和 DB 不变。
+
+### 新版源、签名/传输与历史证据
+
+| 项目 | 准确证据 / 结论 |
+| --- | --- |
+| 两端源 | Mac/VM 均 `R4_P5C_SOURCE_REFRESH_PASS`、`SOURCE_FILES_PASS 22`；source commit `6144cfc952039df6ee7bf33bb396645359a1c37c`；manifest SHA256 `d70e003fcec1b1b93cb77b2dfc450cdf5cfd69147af52c2588819da53d7fc783`；launcher SHA256 `8faf27ad06477862f421c7b346ef7eab1a44bc18a191c428fa3aeccb11c163c1`（不变）。旧 entry 私有归档保留；新 entry 无 config/round，未启动会话。 |
+| 信任原件 | operator allowed-signers SHA256 `aa764b09b5f47b4f100b199c84cefe7273cc9f8983e13c37b9f41d5c52419971`；VM witness SHA256 `e075dd53175cb072dd1f0eb9db818398e49ff38a8219ea20d28bb2305e908d07`；SSH Ed25519 host blob SHA256 `9c0e353a0419ab81c34f630e1e367d99a4daeca247a7baae81ee261f64dfb522`。与原 prewindow 核准值相同，原双方实际签/验签、错误 signer 拒绝有效；不保存签名私钥、sudo 密码或 probe token。 |
+| 新版固定 SSH | `TRUSTED_SOURCE_PASS`、`FIXED_SSH_PROFILE_PASS`、`FIXED_SSH_IDENTITY_SELECTION_PASS`、`FIXED_SSH_SUDO_LAUNCHER_PASS`、`ABSENT_CONFIG_REJECTION_PASS`、`R4_P5C_PREWINDOW_TRANSPORT_PASS`。此前 SCP publickey 失败未导致放宽 SSH；新源布置回执及后续固定 transport PASS，不能推导完整签名 pipe 或全过程预算通过。 |
+| 历史与原保护 | 旧 P4-C `FULL_R3_HISTORY_PASS`、R3 Protection、锁和 foundation 通过；本轮仅按已核准旧 scope/Protection 摘要静态绑定历史身份（下节），不重新认证全套当前隔离前置，也不续期/重签旧轮次。 |
+
+### 新一轮未进入 Protection
+
+操作者明确确认持续停业，决定复用既有快照与备份作历史参考，不再新建快照/执行备份/暂停 Timer。准备阶段曾报告 `MAC PREPARATION STOP: ClientError`，随后只读 prewindow 原件 `SanQ-F10-P5-prewindow-ab467704-a2.json` SHA256 `bd6b8a1d929878390bfb5ead06f0823360c46ce1a953121a0c1bc5e1830fce75` 经本次审阅按文件 bytes 复核；`observedUtc=2027-01-01T03:07:29Z`、`ROUND2_PREWINDOW_READONLY_OBSERVED`、11/11 checks 与 secondReadback 均 PASS；当时下一 apt-daily-upgrade Timer 为 06:16:15Z、backup 08:30:00Z、apt-daily 10:31:22Z。上述只是当时只读时钟，不能作为未来窗口预算。原件明确 `freshSnapshotVerified=false`、`freshBackupExecutionPerformed=false`、`freshRemoteReadbackProven=false`、`hostPreflightComplete=false`、`canExecute=false`、`restoreProven=false`。本次不将该准备编号或旧 Protection 重新用于实际执行授权；无新 Protection / 完整会话。
+
+### 新版真实 log_anchor 专项验收（FIELD_VERIFIED）
+
+VM 以 root 及 CPython `-I -S -B` 只读专项命令运行，先独立核准 launcher SHA 和全部 22 source bytes / 目录成员，使用实际新版 SourceLoader，核原归档 config/scope/Protection 摘要（旧轮次见下节），调用现有 `read_protection` / `derive_protection` 提取原 `LivePins`；通过 `LiveReadOnlyProbe(scope, original.pins).runner` 调用实际 `sanq_outer_tagged_http.log_anchor(runner, pins)`。这不是完整入口，不调用 `main`、witness/isolate/exit、完整 foundation、HTTP requests 或 Timer 写操作，也不创建轮次/回执。
+
+操作者原始专项终端回执（仅无秘密状态投影）：
+
+```text
+NEW_TRUSTED_SOURCE_22_PASS
+LIVE_MUTATION_ENABLED False
+HISTORICAL_PROTECTION_BINDING_PASS
+PROTECTION_READ_ONLY True
+PROTECTED_NGINX_MASTER_PID 3005254
+TIMERS_ACTIVE_BEFORE_PASS
+CALLING_REAL_LOG_ANCHOR
+LOG_ANCHOR_PASS
+ACCESS_LOG_DEVICE 66305
+ACCESS_LOG_INODE 1291147
+NGINX_MASTER_PID 3005254
+NGINX_LOG_WRITER_BINDING_PASS
+TIMERS_STATE_UNCHANGED_PASS
+ORIGINAL_PROTECTION_UNCHANGED_PASS
+CONFIG_AND_ROUND_ABSENT_PASS
+canExecute False
+restoreProven False
+ELAPSED_SECONDS 0.205
+R4_P5C_LOG_ANCHOR_FIELD_PASS
+```
+
+独立现场 inventory 同时已观察 `SYSLOG_GID 111`、`SYSLOG_PRIMARY_GID 111`、`SYSLOG_SUPPLEMENTARY_MEMBERS []`、`SYSLOG_PRIMARY_MEMBERS ['syslog']`、`MATCHING_APPEND_FDS ['11']` 与 `NGINX_MASTER_LOG_BINDING_PASS True`；上面实际源码再核同受保护 Nginx Master PID 3005254、同 device 66305/inode 1291147，并由回执验证 writer InvocationID 与 original 相同。实际源码的目录链、路径及写入 FD 校验通过，原 `untrusted Nginx log parent` 阻断修复现场通过；未 chmod/chown、未改用户/组、未重载 Nginx、未停/启 Clover/Docker。0.205s 为整个独立专项命令经过时间，不是单函数精确耗时，更不是完整 SSH 会话、admission 或隔离/退出预算。三个 Timer 的 active/waiting、enabled、NeedDaemonReload=no 前后读取相同，本次只是状态观察，不是新的 catch-up/漏跑证明。旧 Protection readback 不变与新 config/round/receipt 缺失再次核对。没有原始日志或 secret 入库。
+
+### 收口边界与下一次准入
+
+- 正向 preflight 尚未通过（旧轮次在 LOG_ANCHOR 停止；新版仅独立该调用通过）；完整正向签名会话、故障/断线实测、P4-A/B/C 真实组合隔离及独立签名复业均未运行。已完成的 Linux Lab 与 CI 回归直接复用，不重复拆分实验；现场单项不替代组合现场。
+- 下一窗口须独立核 Git 准确源码、两端 22 source/manifest/launcher、信任/SSH pin 和现实 agent/主机 generation；重取 fresh R3 Protection、独立 scope 与 config/candidate（按原合同及另批窗口、快照/备份/Timer 授权），读取实际剩余窗口与各阶段时钟；旧 round 已结束禁止重放，既有快照/备份不可仅因停业或哈希相同自动当新鲜保护。
+- 第一项仅完成固定入口完整 read-only preflight（签名 handshake/readiness/request/hello/ack/SSH exit、双锁、foundation、log anchor），记录实际总耗时与最长 guard，检查断线/超时/未知结果处置。失败保留原件；不重试已消耗阶段、不自动恢复或启动。当前 gate=false，witness/isolate/exit 必须拒绝，不能凭专项/CI 通过开启。
+- 完整正向写/消耗会话仍需单独审阅、授权 gate 变更与实际组合验收：原 VM/Mac 双签/一次性审批，Clover 代际、Worker 排空、真实 Origin/Public 矩阵与标签日志；独立复业 review/exit、人工 Timer 恢复签名 ACK、catch-up 稳定读回、fresh 三 GET/端，完整 signed result/ack + SSH exit=0。全过程窗口预算满足原 hard cap 与准入下限，不能以 0.205s 代替。
+- 保持 `LIVE_MUTATION_ENABLED=False`、`canExecute=false`、`restoreProven=false`、G5 NOT RUN、正式 D4/Google Drive DB DEFERRED、PRODUCTION NO-GO；正式首装、业务部署及暂停研究状态不变。此次仅验收文档更新，不执行生产操作。
+
+## 2026-12-31 旧轮次现场证据与 R4-P5-C 修正（历史记录）
 
 以下系操作者现场回执，不是本轮源码工具重新执行的结果。此前 P4-C 以 PR #3143 / `bb4b972def098442911080d6420d25cd013da9a5` 为基线完成候选入口，随后 PR #3144 合并；原候选的真实现场状态更新如下：
 
@@ -17,11 +72,11 @@
 
 现场只读元数据：`/var` root:root 0755；`/var/log` root:syslog (GID 111) 0775；`/var/log/nginx` root:adm (GID 4) 0755；`access.log` www-data (UID 33):adm 0640 regular；`getent group 111` 为 `syslog:x:111:`，`getent group 4` 为 `adm:x:4:syslog,ubuntu`，UID 33 为 www-data。原实现一律拒绝组可写父目录，故拒绝正常 Ubuntu 日志布局。禁止为通过预检 chmod/chown、改变用户/组、放宽任意父目录或修改 Nginx、logrotate、sudoers。
 
-**P5-C 源码合同（本地待审）**：仅对精确 `/var/log` 的 root:syslog 0775 放行这一已审布局，正反 NSS 名称/GID、非 root syslog 账户、主组及显式/枚举的主组成员核对；其余目录仍拒绝组/其他写，日志仍为原 root/www-data UID、regular/单链接、非组/其他写。以固定路径逐级 `O_DIRECTORY|O_NOFOLLOW` + dir_fd 开启和保持整条目录 FD，逐级核 device/inode/uid/gid/mode 及当前链接；日志只读 no-follow/nonblocking。原保护 `LivePins` 的 systemd MainPID/InvocationID、bootId、master startTicks 和 root master 进程观测前后绑定；通过固定 `/proc/<master>/fd` 与有界 fdinfo 验证该 master 持有指向同 device/inode 的可写 O_APPEND FD；未关联、轮转、替换、权限或代际漂移均拒绝。原 offset/完整行/尾部摘要/16 MiB 上限、标签方法路径状态及唯一性、证据过期与 guard 继续适用。持久 prepared anchor 新增目录链、文件元数据与 writer generation 投影，不保存原始日志；这证明当前日志与受保护 Nginx master 的 inode 关联，不是对已被攻陷的 root/日志所有者或所有历史日志的密码学来源证明。
+**P5-C 源码合同（已合并；专项现场验证通过）**：仅对精确 `/var/log` 的 root:syslog 0775 放行这一已审布局，正反 NSS 名称/GID、非 root syslog 账户、主组及显式/枚举的主组成员核对；其余目录仍拒绝组/其他写，日志仍为原 root/www-data UID、regular/单链接、非组/其他写。以固定路径逐级 `O_DIRECTORY|O_NOFOLLOW` + dir_fd 开启和保持整条目录 FD，逐级核 device/inode/uid/gid/mode 及当前链接；日志只读 no-follow/nonblocking。原保护 `LivePins` 的 systemd MainPID/InvocationID、bootId、master startTicks 和 root master 进程观测前后绑定；通过固定 `/proc/<master>/fd` 与有界 fdinfo 验证该 master 持有指向同 device/inode 的可写 O_APPEND FD；未关联、轮转、替换、权限或代际漂移均拒绝。原 offset/完整行/尾部摘要/16 MiB 上限、标签方法路径状态及唯一性、证据过期与 guard 继续适用。持久 prepared anchor 新增目录链、文件元数据与 writer generation 投影，不保存原始日志；这证明当前日志与受保护 Nginx master 的 inode 关联，不是对已被攻陷的 root/日志所有者或所有历史日志的密码学来源证明。
 
-三个真实使用边界均从原保护传入同一个 fixed read-only runner 和 pins：VM preflight、admission 前、同进程 Origin/Public（含 current 重读）。未新增外层文件或改变 launcher 22 项名字、正式交付成员、正式 installer、sudoers、签名协议、HTTP 矩阵、授权/写入 gate。新源码只在隔离源码 workspace，测试已增补、MCP 未执行，CI 待；实际 master FD、额外 NSS 主组核对及附加只读耗时仍须 VM 验收。
+三个真实使用边界均从原保护传入同一个 fixed read-only runner 和 pins：VM preflight、admission 前、同进程 Origin/Public（含 current 重读）。未新增外层文件或改变 launcher 22 项名字、正式交付成员、正式 installer、sudoers、签名协议、HTTP 矩阵、授权/写入 gate。该修正已通过 PR #3145 / CI #8023 合并至 dev；实际 master FD、NSS 主组核对及新版只读 log_anchor 已专项现场验证（见上）。完整入口附加耗时仍须实测。
 
-**下次窗口前置**：经授权提交并最终 CI 全绿、合并后，使用新的准确 commit 重新独立审核两端全部 22 源码 SHA/manifest 与 config pins；launcher 字节和不变的 SSH host、双方公钥信任原件分别重新核验，保留旧 source/round/receipt（不可覆盖旧轮次）。签名 key 本次已因 3600s agent lifetime 到期，Mac 下次预检前独立重载既有 operator 身份（不重建密钥、不改 SSH 配置），验证真实 agent signer；先在不重新暂停 Timer 的只读 inventory 核 syslog 主组账户、当前 Nginx master 对应 O_APPEND FD 与真实日志 identity。新的正式预检须另获 fresh R3 Protection/新窗口授权与 scope/config，根据真实耗时验收；原轮次已恢复 Timer，不可重用。最终仍需完整正向 preflight 和后续独立授权的组合验收；保持 `LIVE_MUTATION_ENABLED=False`、`canExecute=false`、`restoreProven=false`、G5 NOT RUN、正式 D4/Drive DB DEFERRED、PRODUCTION NO-GO。
+**下次窗口前置**：新版源码和不变的信任/SSH pins 已由两端审核布置，旧轮次原件已归档；真实新版 log_anchor 专项通过，完整正向 preflight 尚待。下一窗口必须独立核最新准确源码与现有信任材料、重新确认 operator/SSH agent 中既有身份有效（3600s 生命周期；不重建 key、不改 SSH），并以全新 round/scope/config 及 fresh R3 Protection 另获授权，按上节收口边界完成组合验收。
 
 ## 1. 固定边界
 
@@ -29,9 +84,9 @@
 - 不修改 `install_minimal_executor.py`、正式启动器、固定 5 Bootstrap / 17+Manifest Runtime / 9 helper / 3 drop-in / 32 Kit / 15 Mac 交付成员、sudoers、业务模块、DB、依赖或 CI 门禁。P4 使用独立外层源码，绝不调用 installer task、retain、start、stop-post、迁移或恢复。
 - 原 Linux Lab D4-E/D5/D6/D7 与 D8 原始证据继续有效，覆盖单项原语，不代表新的完整 SSH/签名会话通过。G5 NOT RUN、正式 D4 DEFERRED、Google Drive DB 回读 DEFERRED、restoreProven=false、PRODUCTION NO-GO。
 
-## 2. 待审现场材料（不能由本轮现场自证）
+## 2. 固定现场材料合同（源/信任已现场布置，新轮次材料待授权）
 
-两端先由操作者在已审阅的**最终远端 head/准确 commit**上独立核源码；随后才另批授权布置私有目录。不能使用当前未提交分支、可变 tag、用户可写 staging 或现役 Runtime 的 Python 作为 VM 提权执行来源。不要重新用 live 文件计算「可信」历史 pin。最终 head 未产生前不构造假 manifest/hashes 或实际信任文件。
+两端先由操作者在已审阅的**最终远端 head/准确 commit**上独立核源码；随后才另批授权布置私有目录。不能使用当前未提交分支、可变 tag、用户可写 staging 或现役 Runtime 的 Python 作为 VM 提权执行来源。不要重新用 live 文件计算「可信」历史 pin。现有准确完成的 source manifest 与 launcher 见上；下一轮 config 尚未产生，不能构造假 scope 或使用旧 round。
 
 | 对象 | Mac（本人 UID） | VM（root:root） |
 | --- | --- | --- |
@@ -57,7 +112,7 @@
 
 ## 3. 一次性会话说明
 
-以下是后续**另批授权、材料完备后**的候选 Mac 入口，不是本轮可执行生产命令。Mac CPython 3.14.10 / VM CPython 3.10，使用 `-I -S -B`。沿用现有固定 SSH profile、agent 身份和 SSH options；唯一远端命令为固定路径 `sudo -k -S -p SANQ_R4_SUDO_PASSWORD: -- /usr/bin/python3 -I -S -B /opt/sanq/perimeter-entry/sanq_outer_launch.py vm`，无任意参数/远端 shell、无 NOPASSWD 变更、无 PTY/agent forwarding；操作者仅在本地 TTY 无回显输入一次 sudo 密码（仅通过固定 SSH stdin，非 argv/env/日志/回执；不保存密码，Python 进程内短暂处理）。VM signed readiness 返回后才发送首个协议 frame，避免 sudo 读取业务协议数据。错误密码、额外诊断、无 prompt、错 host pin、错签、超时均停止，不自动重试。Mac 实际 Catalina/OpenSSH 8.1 是否支持当前真实 -Y sign/verify、sudo prompt 和 pipe 行为必须实测。
+以下是后续**另批授权、材料完备后**的候选 Mac 入口，不是本轮可执行生产命令。Mac CPython 3.14.10 / VM CPython 3.10，使用 `-I -S -B`。沿用现有固定 SSH profile、agent 身份和 SSH options；唯一远端命令为固定路径 `sudo -k -S -p SANQ_R4_SUDO_PASSWORD: -- /usr/bin/python3 -I -S -B /opt/sanq/perimeter-entry/sanq_outer_launch.py vm`，无任意参数/远端 shell、无 NOPASSWD 变更、无 PTY/agent forwarding；操作者仅在本地 TTY 无回显输入一次 sudo 密码（仅通过固定 SSH stdin，非 argv/env/日志/回执；不保存密码，Python 进程内短暂处理）。VM signed readiness 返回后才发送首个协议 frame，避免 sudo 读取业务协议数据。错误密码、额外诊断、无 prompt、错 host pin、错签、超时均停止，不自动重试。Mac Catalina/OpenSSH 8.1 已实际验证 -Y sign/verify、错误 signer 拒绝和固定 sudo transport；完整签名 pipe 正向会话仍待实测。
 
 ```bash
 # 只读预验收（仍需批准访问 VM 和实际源/信任材料布置）
@@ -87,13 +142,13 @@ python3 -I -S -B "$HOME/.sanq-perimeter-entry/sanq_outer_launch.py" mac prefligh
 
 | 验收 | 证据要求 | 当前 |
 | --- | --- | --- |
-| 固定 source/原件/错 pin | 22 精确文件、配置/签名/host 原件、错 file/symlink/额外 import 拒绝 | P4-C 真材料 provisioning PASS；P5-C 新 manifest/CI PENDING |
-| 两端真 signer / 固定 sudo / 端到端 pipe | Mac Catalina 实际 CPython/OpenSSH、VM Jammy，同一已核 source、正负签名、错误 sudo 一次、原 profile pin | P4-C 实际双签、反例和固定 sudo PASS；完整签名 pipe NOT RUN |
+| 固定 source/原件/错 pin | 22 精确文件、配置/签名/host 原件、错 file/symlink/额外 import 拒绝 | P5-C 新版两端 source/manifest/launcher/trust/host pin PASS；新 round/config ABSENT，下一窗口另审 |
+| 两端真 signer / 固定 sudo / 端到端 pipe | Mac Catalina 实际 CPython/OpenSSH、VM Jammy，同一已核 source、正负签名、错误 sudo 一次、原 profile pin | 原实际双签、反例 PASS；新版固定 SSH/profile/identity/sudo、absent config 拒绝 PASS；完整签名 pipe NOT RUN |
 | 历史归档/Bootstrap | 原 3 archive bytes+device/inode、5 old bootstrap、4 retained、failed manager exact | P4-C 实际 FULL_R3_HISTORY_PASS |
-| P4-A/B/C 组合 | CI 聚焦合成链真实 core journal / Clover companion / WorkerDrain / VMExchange；全量 ops-checks 与 Py3.10，实际 Lab 既有单项证据复用 | P4-C CI 全绿（据操作者）；P5-C 回归已写，CI PENDING |
-| 日志可信路径及 writer | Jammy root:syslog 0775 仅精确路径例外；no-follow dir_fd 链、单链接 regular log、原 inode/master 可写追加 FD、代际/路径漂移及轮转拒绝 | 旧现场 LOG_ANCHOR BLOCKED；P5-C 源码待审，实际新 preflight NOT RUN |
-| 超时、断线、进程 | 在非生产系统做 witness/隔离/公探针中断、SSH HUP、Mac/VM kill、超时、子进程退出，保留 intent/未知、不自动重播；记录各阶段 wall time、最长 guards | P4-C 8.013s fail-closed；未证实 live deadline 充足 |
+| P4-A/B/C 组合 | CI 聚焦合成链真实 core journal / Clover companion / WorkerDrain / VMExchange；全量 ops-checks 与 Py3.10，实际 Lab 既有单项证据复用 | P4-C CI 全绿（据操作者）；P5-C PR #3145 / CI #8023 SUCCESS，真实组合 NOT RUN |
+| 日志可信路径及 writer | Jammy root:syslog 0775 仅精确路径例外；no-follow dir_fd 链、单链接 regular log、原 inode/master 可写追加 FD、代际/路径漂移及轮转拒绝 | P5-C LOG_ANCHOR FIELD_VERIFIED（真实调用，专项 0.205s）；完整正向 preflight PENDING |
+| 超时、断线、进程 | 在非生产系统做 witness/隔离/公探针中断、SSH HUP、Mac/VM kill、超时、子进程退出，保留 intent/未知、不自动重播；记录各阶段 wall time、最长 guards | 旧 P4-C 8.013s fail-closed；新版专项 0.205s 非全会话预算，真实 deadline/断线/子进程组合待验 |
 | Timer 独立恢复 | 无 signed ACK 不提示执行；过早恢复拒绝；部分恢复、service failure、排队、catch-up 完整时钟、超时拒绝；成功仅可在人工恢复后 fresh business | 独立现场恢复 PASS，三个无新触发且稳定 idle；签名 exit 组合 NOT RUN |
-| 完整现场 | 新鲜准确 R3 Protection、原双锁、正确候选、原 generation、Origin/Public 32/32 + HTTP/loopback/log tag；独立 exit 与三 GET/端、真实 Timer catch-up、原环境读回 | 新 Protection 旧轮次 PASS；正向 preflight BLOCKED；完整组合 NOT RUN；PRODUCTION NO-GO |
+| 完整现场 | 新鲜准确 R3 Protection、原双锁、正确候选、原 generation、Origin/Public 32/32 + HTTP/loopback/log tag；独立 exit 与三 GET/端、真实 Timer catch-up、原环境读回 | 旧 Protection PASS 后轮次结束；下一窗口 fresh Protection / 完整正向 preflight PENDING；完整组合 NOT RUN；PRODUCTION NO-GO |
 
-完整隔离与独立复业需要另批正式授权；实际 trust 配置须先审核和布置，read-only preflight、Mac/VM 签名与实际总时间预算须先通过。若仍有阻断，集中在本入口修复，不重复拆分 D1-D8。CI 只证明源码/自动化；正式首装项目未结束。
+完整隔离与独立复业需要另批正式授权；实际 trust 配置已有独立现场回执，下一窗口仍须复核；read-only preflight、Mac/VM 完整签名 pipe 与实际总时间预算须先通过。若仍有阻断，集中在本入口修复，不重复拆分 D1-D8。CI 只证明源码/自动化；正式首装项目未结束。
