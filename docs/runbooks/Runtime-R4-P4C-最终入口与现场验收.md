@@ -1,5 +1,33 @@
 # Runtime R4-P4-C 最终入口与现场验收合同
 
+## 2027-01-01 — R4-P6-C 连续合法帧准入修复（已获单源实施授权 / 本地候选 / CI PENDING）
+
+R4-P6-B 第二批 [PR #3150](https://github.com/sanqin888/sanqinMVP/pull/3150) 最终 head `eee02f7b70899d4c5adcfa797af3594ee8332547`，[主 CI #8034](https://github.com/sanqin888/sanqinMVP/actions/runs/53192995278) 十项任务 SUCCESS，[独立 real signed SSH lab #2](https://github.com/sanqin888/sanqinMVP/actions/runs/53192995212) SUCCESS：九个 case 逐项回执、9/9 intent preserved、九个 canExecute=false；normal 唯一成功（signed result + finish + rc0/EOF），6 个早期失败无 ack，nonzero / trailing 两项虽有 ack 仍拒绝客户端成功，kill-ssh 有独立 peer terminal 回执，最终 `R4_P6B_ISOLATED_SIGNED_SSH_LAB_PASS; CAN_EXECUTE_FALSE`。已 squash 合并 dev `93d0246f86c5db96ee4f9ba5b84486e9b7701c0d`。下述 P6-B CI PENDING 为历史。仅非生产真实 SSH/签名 transport fixture VERIFIED；不宣布实际 Mac/VM 写入或 signed exit FIELD_VERIFIED。
+
+### 已定位的准入问题
+
+`PipeFrames._io` (`ops/release/sanq_outer_public_exchange.py` 当前 94–103 行) 每次从字节流读取最多 4096 bytes，遇换行要求整个暂存 data 恰有一个换行且以换行结束。SSH/管道写入与读取边界不等价；两份单独正确发送的 canonical signed frame 若同一次读取到达，无论都有效或仅追加截断 tail，均 fail-closed 并锁定 failed。此前真实 lab #1 已观察 hello + 截断 tail 合并；**不是已观察生产两个合法帧失败**，但若合法相邻帧合并则可由代码确定拒绝，现役 P6-A 正向一次通过不消除这个风险。不能以 sleep、重试或仅扩大读取上限处理。
+
+| 正式方向/阶段（P6-B 基线代码） | 因果边界审阅 |
+| --- | --- |
+| ready → signed request → hello | 双向交替，原 sudo stdin/固定身份不变。 |
+| VM hello → preflight-result / review-result | 合法同方向连续发送；`run` 566–567、592–594 与 `_serve_vm` 379–393、405–412。客户端可能在 hello 读取时误拒绝；review 直接关系隔离后独立退出准入，列为实际组合前阻断。 |
+| VM hello → witness / isolate / exit | 先等待 Mac intent / approval，本来已有对端回合，不额外加入 hello ACK，避免 Mac 同方向 ACK+intent/approval 新并帧。 |
+| timer-review → timer-approval → timer-authorized → timer-observed → timer-observed-ack | timer-authorized 与 timer-observed 的正常回合由人工因果关系隔开：必须先在已认证 Mac 收到 durable ACK 并显示提示，才由第二 terminal 人工 start 三 Timer；VM 要求原暂停时钟、持锁、稳定 readback。提前恢复不是合法流程，不以此降低校验或新增自动 start。该签名组合仍须现场验。 |
+| VM public challenge ↔ Mac public response → action-result → session-finish | 双向交替；Mac probes 期间 `check_idle` 禁止额外输入/EOF；最终 SSH rc0 和双 EOF 仍必需。 |
+
+### 已获授权并完成本地最小修复
+
+仅在 VM-first 的 preflight/review 引入一次已签因果屏障：VM hello 原 gate 字段加新鲜不可预测 helloNonce（24 hex，由 VM 每会话随机产生）；Mac 验完整 payload、入口/Scope/Config/VM/Mac nonce、签名及 gate，再回一份同 Wire common 绑定的 `hello-ack`，严格绑定 canonical hello payload 的 SHA256（含 helloNonce）；VM 验该回执后才进入对应 _serve_vm。其余三阶段保持既有 hello/intent/approval 交替。无需扩大现有 `PipeFrames` 的读取语义，不缓存/容忍任意超前 frame，不改变现有 Timer / public frame / 最终检查、硬时限及 fail latch。不同版本拒绝，无兼容回退。实现 `_vm_hello` / `_mac_hello` 直接接在原 `run` 的两个 Wire 入口；仅只读两阶段分别在 ACK 前、准入前检查 `channel.check_idle()`，继续使用既有 guard/deadline，不变更通用 Wire、PipeFrames 或签名 verifier。此 ack 不是 witness/approval、不会授写入或 START，不新增生产授权路径。
+
+替代方案：① 改通用 byte-stream/parser 为缓冲后按行消费，必须同时重审所有 `check_idle`/签名相位/超前批准/尾部检查，影响面更广，不选；② 合并 hello 与 result，改变已有 gate/结果合同，或使用间隔延迟，均不选；③ 保持严格单帧并以双向 nonce 绑定来确保 VM-first 合法序列确实分隔，推荐。旧/错 nonce、错签名、错 phase/hash、缺/重复/超前 ack 或额外 bytes 在严格相位读取、idle 检查及最终检查时拒绝；不声称瞬时 idle 能观察未来到达的字节。无 sleep 或额外容忍策略。
+
+**操作者已明确授权本次范围：** 仅修改原 22 项受信成员中的 `sanq_outer_session_cli.py` 的只读阶段传输合同（及必要的离线回归/真实 lab/doc）；不改变 22 成员集合、launcher 本身、`PipeFrames`、正式 installer、固定交付、sudoers、签名身份/namespace、R3 历史 pin、业务写入和依赖/DB。若需修改其他原 22 成员或原审批/Timer/写入合同另行审阅。实际风险是新旧入口不兼容，必须最终 merged source 独立审核更新两端 source manifest/config pins，并另获现场布置授权；现有 P6-A helper 固定 `6144cfc9` 与历史 manifest，**本次不自举或现场自算新 pin**，后续基于已合并准确 commit 再制备专用候选。旧轮次、原签名、恢复回执保留不重放。
+
+本地新增 `ops/release/tests/test_sanq_outer_hello_turn.py` 九个 unittest 方法，真实匿名 pipe + 合成 HMAC signer：旧合法 hello/result 一次写入后严格同读拒绝及 failed latch；preflight/review 两端实际 helper + 紧随 ACK 的结果与 finish；新 nonce 和收到 ACK 前无 admission；错摘要、旧 challenge、缺/多/错型 payload、错 config/scope/VM nonce/session/phase/签名/kind、合并重复 ACK/超前 finish、预排旧 ACK、deadline/EOF、错误 hello gate/nonce/schema、在单帧读取后注入额外待处理 frame 两侧 idle 检查；原 witness/isolate/exit 的 hello 不加 ACK。P6-B 已有的截断/EOF、进程故障、原件只读回归继续保留。
+
+`ops/release/sanq_outer_signed_transport_lab.py` 改用真实入口 `_vm_hello` / `_mac_hello`，删除 test-only `lab-fault-ready`；原九项不删，新增 review-normal 与四个实际 SSH/Ed25519 ACK 拒绝 case（missing、wrong-digest、wrong-binding、wrong-signer），共十四项。坏 ACK 只由实验客户端故意构造，VM 始终走真实 helper；非缺失的坏 ACK 必须在 stdin 保持打开时观察 peer 非零退出，且由 VM helper 实际拒绝原因生成单独 create-only rejection journal，逐项核对，避免 EOF 或无关错误冒充验证失败；独立私有 hello admission journal 必须缺失，既有 wire intent 保留、finish ack 缺失。其余 case 必须核实 hello admission 原件及发布标记；kill-ssh 在该合成原件完整写入与 readback 后实际杀本地 SSH 进程，未添加 wire barrier。正向 preflight/review 都须 signed result、finish、SSH rc0/双 EOF 与独立 terminal；仍是 synthetic body、不是生产 `_serve_vm` 业务路径。期望最终 `R4_P6C_ISOLATED_SIGNED_HELLO_SSH_LAB_PASS; CAN_EXECUTE_FALSE`。沿用同一专用 hosted Jammy workflow 和主 CI，均未运行，须对最终 head 逐项真实 SUCCESS 后才可进入新材料/现场准入。P6-A 历史 FIELD_VERIFIED 保持，新的协议/源须另获授权后进行全新 fresh Protection + 正向只读复验/独立 Timer 恢复，不能因停业复用保护。签名正式 isolate/review/exit 组合、业务/Timer ACK/catch-up、门禁变更仍另批授权；保持 `LIVE_MUTATION_ENABLED=False` / canExecute=false / restoreProven=false、G5 NOT RUN、D4/Drive DB DEFERRED、PRODUCTION NO-GO。本批已完成单一受信源、两个测试/lab 文件及两份文档的本地候选；MCP-workspace 不执行测试，未提交/推送、未运行生产命令，CI PENDING / 新协议 FIELD PENDING。
+
 ## 2027-01-01 — R4-P6-B 第二批：隔离真实 SSH / signed-wire 故障实验（本地待审）
 
 第一批 [PR #3149](https://github.com/sanqin888/sanqinMVP/pull/3149) head `bc27ce13ccb9809d487e8f88433d95cd1aacae26` / [CI #8031](https://github.com/sanqin888/sanqinMVP/actions/runs/53180439627) SUCCESS：真实 POSIX fixture 所在两次完整 Release unittest discovery（默认 Python、CPython 3.10）、原 Mac CPython 3.14.10 Linux fixture、Runtime layout、C1 及适用 API/aggregate 均成功；已 squash 合并 dev `56576262bf2c9c5853284a768fb95c0d9d100ba5`。下方第一批 CI PENDING 记录为历史。
@@ -290,7 +318,7 @@ python3 -I -S -B "$HOME/.sanq-perimeter-entry/sanq_outer_launch.py" mac prefligh
 | 历史归档/Bootstrap | 原 3 archive bytes+device/inode、5 old bootstrap、4 retained、failed manager exact | P4-C 实际 FULL_R3_HISTORY_PASS；P6-A precheck、R3 Protection / 独立 recovery 原历史与双锁复核 PASS |
 | P4-A/B/C 组合 | CI 聚焦合成链真实 core journal / Clover companion / WorkerDrain / VMExchange；全量 ops-checks 与 Py3.10，实际 Lab 既有单项证据复用 | P4-C CI 全绿（据操作者）；P5-C PR #3145 / CI #8023、P6-A PR #3147 / CI #8027 SUCCESS，真实隔离/复业组合 NOT RUN |
 | 日志可信路径及 writer | Jammy root:syslog 0775 仅精确路径例外；no-follow dir_fd 链、单链接 regular log、原 inode/master 可写追加 FD、代际/路径漂移及轮转拒绝 | P5-C LOG_ANCHOR FIELD_VERIFIED（真实调用，专项 0.205s）；P6-A 完整正向 preflight FIELD_VERIFIED |
-| 超时、断线、进程 | 在非生产系统做 witness/隔离/公探针中断、SSH HUP、Mac/VM kill、超时、子进程退出，保留 intent/未知、不自动重播；记录各阶段 wall time、最长 guards | 旧 P4-C 8.013s fail-closed；P6-A 完整正向 wall 12.405s、exit 0，非逐 guard 时长；真实 deadline/断线/子进程故障组合待验 |
+| 超时、断线、进程 | 在非生产系统做 witness/隔离/公探针中断、SSH HUP、Mac/VM kill、超时、子进程退出，保留 intent/未知、不自动重播；记录各阶段 wall time、最长 guards | 旧 P4-C 8.013s fail-closed；P6-A 完整正向 wall 12.405s、exit 0，非逐 guard 时长；P6-B 非生产真实 POSIX 14 场景及 real signed SSH 9/9 已通过，连续合法帧风险待 P6-C 授权修复；实际 Mac/VM guard 时钟、写入签名组合待验 |
 | Timer 独立恢复 | 无 signed ACK 不提示执行；过早恢复拒绝；部分恢复、service failure、排队、catch-up 完整时钟、超时拒绝；成功仅可在人工恢复后 fresh business | P6-A 独立 observer 恢复 FIELD_VERIFIED，三个 NO_NEW_TRIGGER_OBSERVED、stableIdle、原外围不变；不是 signed exit/无漏跑证明，签名 exit 组合 NOT RUN |
 | 完整现场 | 新鲜准确 R3 Protection、原双锁、正确候选、原 generation、Origin/Public 32/32 + HTTP/loopback/log tag；独立 exit 与三 GET/端、真实 Timer catch-up、原环境读回 | P6-A fresh Protection / 完整正向只读 preflight / 独立 Timer recovery FIELD_VERIFIED；真实隔离/复业组合 NOT RUN；PRODUCTION NO-GO |
 
