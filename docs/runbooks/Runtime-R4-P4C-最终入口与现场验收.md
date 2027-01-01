@@ -1,5 +1,26 @@
 # Runtime R4-P4-C 最终入口与现场验收合同
 
+## 2027-01-01 — R4-P6-A 完整正向只读会话现场验收通过（FIELD_VERIFIED / CLOSED；文档本地待审）
+
+源码准确基线 `dev@a61cd5aeb6306cd8f2f65c2c159238f65cbaef90`（[PR #3147](https://github.com/sanqin888/sanqinMVP/pull/3147)，[CI #8027](https://github.com/sanqin888/sanqinMVP/actions/runs/53096560404) SUCCESS）；新工具自身独立 Git blob `7873c9738db4559214954d76644a018204388e7f`、30609 bytes、SHA256 `a7f03d2c00211558637438d77ba568b73b8addd49e97b5bfb4d7be473ef5a741` 两端匹配。原 22 source/manifest/launcher/trust 均不改变，仍固定 `6144cfc952039df6ee7bf33bb396645359a1c37c`。以下现场结果来自操作者提交的真实终端回执、原件及独立离线字节/原 builder 验证，而非 MCP 代为执行生产命令；覆盖下方历史 PENDING 状态。
+
+| 验收项 | 本轮准确证据 |
+| --- | --- |
+| 新计划与窗口 | round `1609c47875f90a284eefe447`；2027-01-01 17:15–22:00Z，Protection stop 21:00Z；plan SHA256 `680c65bd4c2efd14e3f6be50fad1156d83b36d128dc27006ea09711b8e8b90a5` 独立 canonical 核验。Protection/material/preflight 最晚准入分别 19:44/20:19/20:29Z（均 exclusive）；下次自然 Timer 最早 2027-01-02 03:27:34Z。 |
+| 双端 precheck/arm | 实际 Mac CPython 3.14.10 与 VM 3.10.12；两端 `TRUSTED_SOURCE_22_PASS; LIVE_MUTATION_ENABLED False`、`R4_FIELD_PRECHECK_PASS; CAN_EXECUTE_FALSE`；原本地 signer、历史参考与 VM 双锁/历史及 Timer 预算通过；Mac `R4_FIELD_ARM_PASS; CAN_EXECUTE_FALSE`（距 stop 12626s）。首次 Mac precheck 因 agent 缺既有 operator signing identity 在 Protection 前拒绝；只重新载入原身份（3600s），未新建密钥或变更 trust，随后通过同一未消费计划。 |
+| AWS 新保护点 | 操作者停业及本轮限定授权，AWS root 手工新建一次 `Sanq-AWS-FI-f8d971c5-pre-20270101-p6a-1609c478`，created 17:16:57.930Z；独立 `sanq-operator` 只读观测 17:23:23.461356Z，实例/原 ARN/region/running/单 60GB 系统盘/available/manual/无附加盘核验。正式 canonical AWS snapshot witness SHA `9b70266acd4d0e0ad5e30d7ce207d644d3d19ad8d229eb4fe7dd47b31cc72363`；fresh prewindow 后重观同一新快照满足原 builder 时序，未新建第二快照。 |
+| Fresh prewindow | `ROUND2_PREWINDOW_READONLY_OBSERVED` 17:22:12Z，11/11 + second readback 11/11 PASS、无 blocker、严格 rclone 原完整指纹检查；从唯一 B64 marker 提取 canonical 15180 bytes，SHA `a7c89a1da84c27f1da5fc7f7a01d7b5d65ff0029f786ae45ff9e5e689350d96b` 与 Mac 一致。原 builder/prewindow SHA 分别 `da86ea85adae736ff988fa3cd2256d6bb173c636dbb19dfc09215cda4ab2e8e7`、`82568270aa54de0437113e8a2f19d799926167bf5a42f12a456b418d4f73278c` 与原归档独立一致。 |
+| R3 Protection 脚本独立验真 | Mac 实际脚本 SHA `c439acb09207e7b46f947eb2625441beee5214359e5806c9b32d22146b54c100`；初次独立离线生成 SHA `3ef37e3b4787b428088ad34aa60ab1ebc8bed3c5658fdc9778037844893bdec4`，停止执行并取得操作者实际文件，AST 提取内嵌 root body/11 项 PREWINDOW_PINS 值完全相等，仅 set 遍历导致键排列不同；按实际键序重建整个文件，与 Mac 115248 bytes 逐字节相等，才核准实际脚本。不改 builder、不降低指纹、不重做 Protection。 |
+| R3 Protection | `F10_ROUND_PROTECTION_COMPLETE`；round/window/source/Retain/Kit/target/prewindow/snapshot 绑定、一次 pause/一次 backup、batch `20270101_173223`、service 17:32:23–17:32:56Z、observed 17:33:01Z；本地 Config 4632B / DB 4631013B / Nginx 122013B 归档 3/3、gzip/newness/parity、Config/Nginx independent full readback 2/2；DB `DEFERRED_BY_OPERATOR`；原外围/containers/历史不变、三 Timer inactive/dead、Mac SSH exit 0。唯一 B64 canonical 12267 bytes SHA `3ab6753919134189b42a84011ba29ab5792284fbecb1cbc43a0329b474b8c0e6`，独立原 builder `validate_protection` PASS。 |
+| 两端 materialize | `PROTECTION_BINDING_PASS / R4_FIELD_MATERIAL_PASS`，VM `PROTECTED_PAUSED_CLOCK_PASS`；同 Scope SHA `c88aafbae64e00194e02066ec472961326173d7e185ed205200c39bdb94a3f0a`，同 Config SHA `7d7f10998bfb92f4b9c69fbc1954ef94d5b326e11e832e61ef56277c6699d577`。原 create-only 私有材料保持，不写 live Nginx candidate。 |
+| 完整正向只读会话 | Mac 真实 TTY `ONE_MAC_PREFLIGHT_ATTEMPT; FIXED_LAUNCHER`，原固定 SSH/sudo 单次确认、原完整 signed readiness/request/hello/result/ack 及正常退出，`{"canExecute":false,"liveMutationEnabled":false,"outcome":"READ_ONLY_PREFLIGHT_OBSERVED"}`、`PREFLIGHT_EXIT_CODE=0`。整体 wall 12.405s（user 0.630s/sys 0.208s），低于 1800s hard cap；不代表每个 guard 的独立耗时或故障/断线组合已验。 |
+| 独立 Timer 恢复 | `ORIGINAL_LOCKS_PASS / FOUNDATION_INIT_PASS / ORIGINAL_PERIMETER_BEFORE_PASS / TIMER_RESTORE_READY`；独立观察原暂停 clock + 操作者第二 terminal 固定 start 三 Timer 一次；before SHA `acf1bf5fa543ede23e4f34444d90b3c5be3cd59c4631d8e2aace34aa803694be`，after SHA `42573da41f1e086fffc28bcf6d13b00ee57eb30071604c12a67b8fe47603b2b5`；三个 `NO_NEW_TRIGGER_OBSERVED`，`stableIdle=true`、`canExecute=false` / `restoreProven=false`，`ORIGINAL_PERIMETER_UNCHANGED_PASS / INDEPENDENT_TIMER_RECOVERY_PASS`。未观察新增触发，不声称没有漏跑，不是 signed exit 或恢复快照证明。 |
+
+证据归档：私有 `SanQ-R4-P6A-evidence-1609c478.zip`（79755 bytes，SHA256 `c3ac4a22825c03a7b5b83f7a1e57711d7912b0c3ef8c90609958a50e1e975c94`），含上传的两份终端记录不改字节、AWS witness、实际 Protection 脚本、提取的 canonical prewindow/Protection/plan、操作者发回的选定终端回执转录及 8 个成员摘要索引；ZIP 9 件完整读回。不是 VM 文件系统原件导出；Mac/VM 私有 scope/config/attempt marker、root 原 Protection 等仍原位保留，未清理、移走或覆盖，仅留摘要，不将真实生产原件/密钥或 sudo 口令写入 Git。此轮已结束且禁止重放；后续若需腾空入口，独立授权后归档，不能自动删除或复用本轮材料。
+
+**最高实际状态：R4-P6-A FIELD_VERIFIED / CLOSED，完整正向 preflight 已取得，独立 Timer recovery 已通过；全 R4 组合与正式首装仍 PRODUCTION NO-GO。** `LIVE_MUTATION_ENABLED=False`、`canExecute=false`、`restoreProven=false`；正式 signed witness/isolate/exit、P4-A/B/C 完整实际隔离/复业组合、故障/断线组合、G5 NOT RUN、D4/Google Drive DB DEFERRED 均未提前执行。正式 installer、固定交付成员、sudoers、原 22 项 source、依赖、DB、业务架构/依赖图/兼容登记均无变更。本批只更新五份验收/架构/工作日志文档，未提交远端；后续另获授权，不在本批开始。
+
+
 
 ## 2027-01-01 — R4-P6-A 现场准备收口（本地待审，正向会话仍待验）
 
@@ -219,13 +240,13 @@ python3 -I -S -B "$HOME/.sanq-perimeter-entry/sanq_outer_launch.py" mac prefligh
 
 | 验收 | 证据要求 | 当前 |
 | --- | --- | --- |
-| 固定 source/原件/错 pin | 22 精确文件、配置/签名/host 原件、错 file/symlink/额外 import 拒绝 | P5-C 新版两端 source/manifest/launcher/trust/host pin PASS；新 round/config ABSENT，下一窗口另审 |
-| 两端真 signer / 固定 sudo / 端到端 pipe | Mac Catalina 实际 CPython/OpenSSH、VM Jammy，同一已核 source、正负签名、错误 sudo 一次、原 profile pin | 原实际双签、反例 PASS；新版固定 SSH/profile/identity/sudo、absent config 拒绝 PASS；完整签名 pipe NOT RUN |
-| 历史归档/Bootstrap | 原 3 archive bytes+device/inode、5 old bootstrap、4 retained、failed manager exact | P4-C 实际 FULL_R3_HISTORY_PASS |
-| P4-A/B/C 组合 | CI 聚焦合成链真实 core journal / Clover companion / WorkerDrain / VMExchange；全量 ops-checks 与 Py3.10，实际 Lab 既有单项证据复用 | P4-C CI 全绿（据操作者）；P5-C PR #3145 / CI #8023 SUCCESS，真实组合 NOT RUN |
-| 日志可信路径及 writer | Jammy root:syslog 0775 仅精确路径例外；no-follow dir_fd 链、单链接 regular log、原 inode/master 可写追加 FD、代际/路径漂移及轮转拒绝 | P5-C LOG_ANCHOR FIELD_VERIFIED（真实调用，专项 0.205s）；完整正向 preflight PENDING |
-| 超时、断线、进程 | 在非生产系统做 witness/隔离/公探针中断、SSH HUP、Mac/VM kill、超时、子进程退出，保留 intent/未知、不自动重播；记录各阶段 wall time、最长 guards | 旧 P4-C 8.013s fail-closed；新版专项 0.205s 非全会话预算，真实 deadline/断线/子进程组合待验 |
-| Timer 独立恢复 | 无 signed ACK 不提示执行；过早恢复拒绝；部分恢复、service failure、排队、catch-up 完整时钟、超时拒绝；成功仅可在人工恢复后 fresh business | 独立现场恢复 PASS，三个无新触发且稳定 idle；签名 exit 组合 NOT RUN |
-| 完整现场 | 新鲜准确 R3 Protection、原双锁、正确候选、原 generation、Origin/Public 32/32 + HTTP/loopback/log tag；独立 exit 与三 GET/端、真实 Timer catch-up、原环境读回 | 旧 Protection PASS 后轮次结束；下一窗口 fresh Protection / 完整正向 preflight PENDING；完整组合 NOT RUN；PRODUCTION NO-GO |
+| 固定 source/原件/错 pin | 22 精确文件、配置/签名/host 原件、错 file/symlink/额外 import 拒绝 | P5-C 与 P6-A 双端原 source/manifest/launcher/trust/host pin PASS；P6-A 新 helper 精确 SHA、precheck、同一 Scope/Config PASS；该轮已结束保留私有材料，不重放 |
+| 两端真 signer / 固定 sudo / 端到端 pipe | Mac Catalina 实际 CPython/OpenSSH、VM Jammy，同一已核 source、正负签名、错误 sudo 一次、原 profile pin | 原实际双签/反例与固定 SSH/profile/identity/sudo PASS；P6-A 完整正向 read-only signed pipe FIELD_VERIFIED、SSH exit 0；写操作及签名 exit 组合 NOT RUN |
+| 历史归档/Bootstrap | 原 3 archive bytes+device/inode、5 old bootstrap、4 retained、failed manager exact | P4-C 实际 FULL_R3_HISTORY_PASS；P6-A precheck、R3 Protection / 独立 recovery 原历史与双锁复核 PASS |
+| P4-A/B/C 组合 | CI 聚焦合成链真实 core journal / Clover companion / WorkerDrain / VMExchange；全量 ops-checks 与 Py3.10，实际 Lab 既有单项证据复用 | P4-C CI 全绿（据操作者）；P5-C PR #3145 / CI #8023、P6-A PR #3147 / CI #8027 SUCCESS，真实隔离/复业组合 NOT RUN |
+| 日志可信路径及 writer | Jammy root:syslog 0775 仅精确路径例外；no-follow dir_fd 链、单链接 regular log、原 inode/master 可写追加 FD、代际/路径漂移及轮转拒绝 | P5-C LOG_ANCHOR FIELD_VERIFIED（真实调用，专项 0.205s）；P6-A 完整正向 preflight FIELD_VERIFIED |
+| 超时、断线、进程 | 在非生产系统做 witness/隔离/公探针中断、SSH HUP、Mac/VM kill、超时、子进程退出，保留 intent/未知、不自动重播；记录各阶段 wall time、最长 guards | 旧 P4-C 8.013s fail-closed；P6-A 完整正向 wall 12.405s、exit 0，非逐 guard 时长；真实 deadline/断线/子进程故障组合待验 |
+| Timer 独立恢复 | 无 signed ACK 不提示执行；过早恢复拒绝；部分恢复、service failure、排队、catch-up 完整时钟、超时拒绝；成功仅可在人工恢复后 fresh business | P6-A 独立 observer 恢复 FIELD_VERIFIED，三个 NO_NEW_TRIGGER_OBSERVED、stableIdle、原外围不变；不是 signed exit/无漏跑证明，签名 exit 组合 NOT RUN |
+| 完整现场 | 新鲜准确 R3 Protection、原双锁、正确候选、原 generation、Origin/Public 32/32 + HTTP/loopback/log tag；独立 exit 与三 GET/端、真实 Timer catch-up、原环境读回 | P6-A fresh Protection / 完整正向只读 preflight / 独立 Timer recovery FIELD_VERIFIED；真实隔离/复业组合 NOT RUN；PRODUCTION NO-GO |
 
-完整隔离与独立复业需要另批正式授权；实际 trust 配置已有独立现场回执，下一窗口仍须复核；read-only preflight、Mac/VM 完整签名 pipe 与实际总时间预算须先通过。若仍有阻断，集中在本入口修复，不重复拆分 D1-D8。CI 只证明源码/自动化；正式首装项目未结束。
+R4-P6-A 已完成真实正向只读会话、签名 pipe 及实际 wall 耗时，并独立恢复 Timer；已结束本轮，不重放或自动腾空私有材料。完整隔离与独立复业仍需另批正式授权、重新核验实际信任/现实状态、新 Protection 与对应材料，以及其自身准入和故障验证。不得凭本轮 FIELD_VERIFIED 或 CI 全绿翻转 gate、宣布完整 R4/P4-A/B/C 组合或正式首装完成。若后续有阻断，集中在对应入口修复，不重复拆分 D1-D8。
