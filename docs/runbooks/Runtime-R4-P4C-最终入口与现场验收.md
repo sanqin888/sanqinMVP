@@ -1,5 +1,26 @@
 # Runtime R4-P4-C 最终入口与现场验收合同
 
+## 2027-01-01 — R4-P6-B 第二批：隔离真实 SSH / signed-wire 故障实验（本地待审）
+
+第一批 [PR #3149](https://github.com/sanqin888/sanqinMVP/pull/3149) head `bc27ce13ccb9809d487e8f88433d95cd1aacae26` / [CI #8031](https://github.com/sanqin888/sanqinMVP/actions/runs/53180439627) SUCCESS：真实 POSIX fixture 所在两次完整 Release unittest discovery（默认 Python、CPython 3.10）、原 Mac CPython 3.14.10 Linux fixture、Runtime layout、C1 及适用 API/aggregate 均成功；已 squash 合并 dev `56576262bf2c9c5853284a768fb95c0d9d100ba5`。下方第一批 CI PENDING 记录为历史。
+
+从该基线建立 `test/runtime-r4-p6b-signed-transport-lab`，新增独立 `ops/release/sanq_outer_signed_transport_lab.py` 与按路径触发的 `.github/workflows/runtime-r4-p6b-signed-ssh-lab.yml`（仅同仓库 PR → dev 的 GitHub-hosted Ubuntu 22.04 / 系统 CPython 3.10，8 min cap，checkout 精确 PR head，contents:read / persist-credentials:false）。不修改主 CI workflow 或固定发布成员，无新增依赖/安装包。仅在该 disposable runner 使用既有 OpenSSH；若工具缺失拒绝。必要时仅在该 runner 创建标准临时 `/run/sshd` 目录（不覆盖已有元数据）；以 sudo 启动有独立 hard timeout 的临时 sshd 子进程，不使用真实 sudoers 配置变更、systemd 服务或生产账户。
+
+实验在 runner 私有 create-only 临时目录内生成四个不同的合成 Ed25519 key（host、SSH login、operator 签名、VM 签名），独立固定两个 allowed-signers bytes/SHA 与 host pin；仅 loopback 随机高端口，禁止 root login，当前无特权 runner user 及单一强制命令，禁止密码/转发/PTY/用户 RC，单独 sshd config、无生产 SSH/agent/生产身份/历史 Protection，实验私钥不进入日志/仓库/产物。复用已核准的 `_ssh_argv`（仅 lab 目的地址/用户/端口/身份/命令与移除 -n，仍关闭代理、ControlMaster、agent forwarding、本地命令）、`_stop_local`、`supervise_vm`、`PipeFrames`、`Wire`、实际 ssh-keygen detached signatures 与原 `PinnedMacOpenSSHVerifier`（两端均 public-byte verifier；非真实 VM root trust 或 Mac agent）。两端使用真实 OpenSSH 加密连接、canonical signed readiness/request/hello/result/finish、严格退出码与输出 EOF；scope/config 为独立 synthetic digest，状态原件位于自己的临时 journal，所有 `canExecute=false`，结果名称 SYNTHETIC_SIGNED_RESULT，非生产 READ_ONLY_PREFLIGHT_OBSERVED。原现场入口 main/run/_ssh（交互 sudo、实际 scope/config、Root trust/保护/业务 guard、签名隔离和安全退出）不执行。
+
+| 实验 | 预期（未执行） |
+| --- | --- |
+| normal | 真实 signed 链路、SSH rc=0、双 EOF、合成 ack、peer terminal，才可报告 lab 正向成功。 |
+| wrong-signer / wrong-binding | 真正的错误 Ed25519 signer 或已签错误 sessionNonce 被原 Wire 拒绝；无 ack、原 intent 完整。 |
+| partial-frame / read-deadline | 真 SSH 截断或无响应的实际 pipe deadline；拒绝结果，peer 独立 UNKNOWN/拒绝，原件保留。 |
+| drop-finish | 已收有效 signed result 后关闭 stdin，不发送 finish；无 ack、非零 SSH、不得报成功。 |
+| kill-ssh | 已验证 hello/intent 后真实 SIGKILL 本地 SSH group；remote supervisor 的独立 terminal 证据必须可观察，不以客户端断开猜测远端清理。 |
+| nonzero-after-finish / trailing-after-finish | 真签名结果、finish 及合成 ack 已存在，但非零 rc 或尾部额外 bytes 都不能给出成功。 |
+
+每轮独立 synthetic case，拒绝覆盖原 intent，实际 peer terminal 用 create-only journal 独立记录，缺失证据直接 UNKNOWN/验收失败，不盲目重复。不声称普通进程/端口退出可以逆转外部已接受动作；leader 已退出的 `_stop_local` 一般 descendant 边界仍未证明（本真实 lab 的固定 SSH 选项明确无本地 proxy/helper），未修改源。Lab 的 fixture receipt 只输出非敏感摘要/结果，临时实验 key 与 SSH config 不归档；独立 daemon 180s timeout、workflow cap 与 teardown/loopback 端口退场检查。
+
+**当前本地待审、CI PENDING、真实 signed SSH lab NOT RUN。** 必须核该精确 head 的主 CI 与新独立 workflow 均 SUCCESS（9 个 case 逐个正确回执及最终 `R4_P6B_ISOLATED_SIGNED_SSH_LAB_PASS; CAN_EXECUTE_FALSE`；失联/证据缺失或环境不符停止审阅）后，才可记录非生产 transport fixture 验收。它不是实际 Mac 3.14.10 / VM root/sudo 的完整正式会话故障组合、不是业务操作或 Timer ACK/catch-up 验收。真实跨端/guard 时钟、完整 signed isolate/exit 与正式 gate review 仍待且须独立用户授权。原 22 受信源码、固定 launcher、installer、sudoers、固定交付成员、依赖、DB、业务架构均不动；原轮次不重放，`LIVE_MUTATION_ENABLED=False`、`restoreProven=false`、G5 NOT RUN、D4/Google Drive DB DEFERRED、PRODUCTION NO-GO。本批无远端提交，无生产操作。
+
 ## 2027-01-01 — R4-P6-B 跨端 transport 故障准入（本地测试候选，CI PENDING）
 
 P6-A 现场验收文档 [PR #3148](https://github.com/sanqin888/sanqinMVP/pull/3148) 最终 head `244d2309b78c780219dc453e892e1f9482583aec` / [CI #8029](https://github.com/sanqin888/sanqinMVP/actions/runs/53178985253) SUCCESS，docs-only scope 通过、九个不受影响 lane 跳过；已 squash 合并 dev `6fea3549f3569590edc870aae6191e06711e5905`，独立 dev push CI #8030 SUCCESS。下方 P6-A 的本地待审记录为历史状态。以该最新 dev 开始 P6-B；不重做 P6-A 正向或先前已验的真实 Nginx/Clover 原语。
