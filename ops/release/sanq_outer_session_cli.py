@@ -225,6 +225,37 @@ class Wire:
         signal.setitimer(signal.ITIMER_REAL,budget)
 
 
+def _vm_hello(wire):
+    phase = wire.common["phase"]
+    need(wire.role == "vm" and phase in PHASES,"invalid hello role or phase")
+    hello = {"liveMutationEnabled":writer.LIVE_MUTATION_ENABLED}
+    if phase in ("preflight","review"):
+        # The VM speaks first again in these phases. Require a signed turn
+        # boundary so SSH cannot merge two legitimate VM frames in one read.
+        hello["helloNonce"] = secrets.token_hex(12)
+    wire.send("hello",hello)
+    if phase in ("preflight","review"):
+        need(wire.receive("hello-ack") == {"helloSha256":digest(canonical(hello))},
+             "hello acknowledgement differs")
+        wire.channel.check_idle()
+        wire.guard()
+
+
+def _mac_hello(wire):
+    phase = wire.common["phase"]
+    need(wire.role == "mac" and phase in PHASES,"invalid hello role or phase")
+    hello = wire.receive("hello")
+    if phase in ("preflight","review"):
+        need(set(hello) == {"liveMutationEnabled","helloNonce"}
+             and hello["liveMutationEnabled"] is writer.LIVE_MUTATION_ENABLED
+             and _hex(hello["helloNonce"],24),"VM hello or gate differs")
+        wire.channel.check_idle()
+        wire.send("hello-ack",{"helloSha256":digest(canonical(hello))})
+    else:
+        # These phases already wait for the operator's first signed message.
+        need(hello == {"liveMutationEnabled":writer.LIVE_MUTATION_ENABLED},"VM gate differs")
+
+
 def _confirm(phrase):
     need(sys.stdin.isatty() and sys.stderr.isatty(), "operator confirmation must be interactive")
     print("Type exactly "+phrase+" to continue; anything else stops:",file=sys.stderr,flush=True)
@@ -563,7 +594,7 @@ def run(root,config,config_sha,source_check,read,directory,*,vm,phase):
         need(statement == dict(common,kind="request",payload={}),"session request differs")
         need(phase in ("preflight","review") or writer.LIVE_MUTATION_ENABLED is True,"LIVE_WRITE_NOT_AUTHORIZED")
         wire = Wire(channel,verifier,signer,common,deadline,budget,"vm")
-        wire.send("hello",{"liveMutationEnabled":writer.LIVE_MUTATION_ENABLED})
+        _vm_hello(wire)
         _serve_vm(phase,scope,protection,candidates,roots,wire,config)
         need(wire.receive("session-finish") == {"received":True},"final receipt not acknowledged")
         channel.check_idle()
@@ -589,8 +620,7 @@ def run(root,config,config_sha,source_check,read,directory,*,vm,phase):
                               "sessionNonce":secrets.token_hex(12),"vmNonce":vm_nonce}
                     wire = Wire(channel,verifier,signer,common,deadline,guard,"mac")
                     wire.send("request",{})
-                    need(wire.receive("hello") == {"liveMutationEnabled":writer.LIVE_MUTATION_ENABLED},
-                         "VM gate differs")
+                    _mac_hello(wire)
                     result = _serve_mac(phase,scope,protection,roots,wire,config,receipts)
                     wire.send("session-finish",{"received":True})
                     # Exact signed result plus actual SSH exit; no premature success.

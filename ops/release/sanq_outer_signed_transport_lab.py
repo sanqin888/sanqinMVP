@@ -26,15 +26,20 @@ import sanq_outer_launch as launch
 from sanq_outer_live_signatures import NAMESPACE, TRUST_PRINCIPALS, PinnedMacOpenSSHVerifier
 from sanq_outer_perimeter import Journal, PerimeterRejected, canonical, digest, need
 from sanq_outer_public_exchange import PipeFrames, _signed_frame, _verified_frame
-from sanq_outer_session_cli import Wire, writer
+from sanq_outer_session_cli import Wire, _mac_hello, _vm_hello, writer
 
 WORKFLOW = "R4-P6B isolated signed SSH lab"
-MODES = ("normal", "wrong-signer", "wrong-binding", "partial-frame",
-         "read-deadline", "drop-finish", "kill-ssh", "nonzero-after-finish", "trailing-after-finish")
-# Phase barrier only for fixtures that emit a further message/fault after hello.
-# Keep the normal signed exchange unchanged. Do not change production framing.
-AFTER_HELLO = frozenset(("wrong-signer", "wrong-binding", "partial-frame", "drop-finish",
-                         "nonzero-after-finish", "trailing-after-finish"))
+NORMAL = frozenset(("normal", "review-normal"))
+BAD_HELLO = frozenset(("hello-ack-missing", "hello-ack-wrong-digest",
+                       "hello-ack-wrong-binding", "hello-ack-wrong-signer"))
+MODES = ("normal", "review-normal", "wrong-signer", "wrong-binding", "partial-frame",
+         "read-deadline", "drop-finish", "kill-ssh", "nonzero-after-finish", "trailing-after-finish",
+         "hello-ack-missing", "hello-ack-wrong-digest", "hello-ack-wrong-binding",
+         "hello-ack-wrong-signer")
+HELLO_ACCEPTED = {"kind": "synthetic-only-hello-accepted", "canExecute": False}
+HELLO_ERRORS = {"hello-ack-wrong-digest": "hello acknowledgement differs",
+                "hello-ack-wrong-binding": "session message binding differs",
+                "hello-ack-wrong-signer": "independent signature verification failed"}
 PARTIAL = b'{"statement":'
 RESULT = {"outcome": "SYNTHETIC_SIGNED_RESULT", "canExecute": False, "liveMutationEnabled": False}
 INTENT = {"kind": "synthetic-only-wire-intent", "canExecute": False}
@@ -110,7 +115,7 @@ def sign(root, role, raw):
 def binding(meta, mode):
     return {"configSha256": digest(canonical(meta)),
             "scopeSha256": digest(canonical({"kind": "synthetic-lab-scope", "mode": mode})),
-            "phase": "preflight"}
+            "phase": "review" if mode == "review-normal" else "preflight"}
 
 
 def peer(root):
@@ -148,9 +153,21 @@ def peer(root):
         wire = Wire(channel, v, lambda raw: sign(root, "vm", raw), common, deadline, guard, "vm")
         with Journal(case / "wire", create=True) as journal:
             journal.append("intent.json", INTENT)
-            wire.send("hello", {"liveMutationEnabled": False})
-            if mode in AFTER_HELLO:
-                need(wire.receive("lab-fault-ready") == {"mode": mode}, "synthetic fault phase barrier differs")
+            # Use the actual production hello helpers, even in fault cases.
+            try:
+                _vm_hello(wire)
+            except PerimeterRejected as exc:
+                if mode in HELLO_ERRORS:
+                    reason = HELLO_ERRORS[mode]
+                    need(reason in str(exc), "unexpected hello ACK rejection")
+                    with Journal(case / "hello-rejected", create=True) as evidence:
+                        evidence.append("rejected.json", {"reason": reason, "canExecute": False})
+                raise
+            with Journal(case / "hello", create=True) as evidence:
+                evidence.append("accepted.json", HELLO_ACCEPTED)
+            # Publish only after the accepted original has been fsynced and read back.
+            (case / "hello-published").mkdir(mode=0o700)
+            need(mode not in BAD_HELLO, "invalid lab acknowledgement reached the result phase")
             if mode in ("kill-ssh", "read-deadline"):
                 # A bounded no-response phase; only a synthetic worker and no
                 # host actions. The original supervisor owns its lifetime.
@@ -166,7 +183,7 @@ def peer(root):
                 wire.signer = lambda raw: sign(root, "mac", raw)
             if mode == "wrong-binding":
                 wire.common = dict(common, sessionNonce="0"*24 if client_nonce != "0"*24 else "1"*24)
-            wire.send("preflight-result", RESULT)
+            wire.send(common["phase"] + "-result", RESULT)
             wire.common = common
             need(wire.receive("session-finish") == {"received": True}, "synthetic finish differs")
             channel.check_idle()
@@ -306,12 +323,42 @@ def run_case(root, meta, user, mode):
             common.update(vmNonce=nonce, sessionNonce=secrets.token_hex(12))
             wire = Wire(channel, v, lambda raw: sign(root, "mac", raw), common, deadline, guard, "mac")
             wire.send("request", {})
-            need(wire.receive("hello") == {"liveMutationEnabled": False}, "lab hello gate differs")
-            if mode in AFTER_HELLO:
-                wire.send("lab-fault-ready", {"mode": mode})
-            if mode == "kill-ssh":
+            if mode in BAD_HELLO:
+                # Deliberately bypass the client helper only to inject a bad
+                # acknowledgement into the actual VM helper over OpenSSH.
+                hello = wire.receive("hello")
+                need(set(hello) == {"liveMutationEnabled", "helloNonce"}
+                     and hello["liveMutationEnabled"] is False
+                     and type(hello["helloNonce"]) is str
+                     and re.fullmatch(r"[0-9a-f]{24}", hello["helloNonce"]),
+                     "synthetic challenge differs")
+                channel.check_idle()
+                if mode != "hello-ack-missing":
+                    hello_sha = digest(canonical(hello))
+                    if mode == "hello-ack-wrong-digest":
+                        hello_sha = ("0" if hello_sha[0] != "0" else "1") + hello_sha[1:]
+                    if mode == "hello-ack-wrong-binding":
+                        wire.common = dict(common, sessionNonce="0"*24 if common["sessionNonce"] != "0"*24 else "1"*24)
+                    if mode == "hello-ack-wrong-signer":
+                        wire.signer = lambda raw: sign(root, "vm", raw)
+                    wire.send("hello-ack", {"helloSha256": hello_sha})
+                    # Observe peer rejection before closing stdin, so an EOF
+                    # cannot masquerade as rejection of the sent invalid ACK.
+                    need(proc.wait(timeout=8) != 0, "invalid signed hello ACK returned success")
+                rejection = "EXPECTED_HELLO_ACK_REJECTION"
+            else:
+                _mac_hello(wire)
+            if mode in BAD_HELLO:
+                pass
+            elif mode == "kill-ssh":
                 # A true forced loss of the already authenticated local SSH
                 # process, not a simulated return code.
+                # Local synthetic journal observation only; no extra wire frame.
+                end = time.monotonic() + 5
+                while not (case / "hello-published").is_dir():
+                    guard()
+                    need(time.monotonic() < end, "peer hello admission not observed")
+                    time.sleep(0.02)
                 os.killpg(proc.pid, signal.SIGKILL)
                 need(proc.wait(timeout=5) == -signal.SIGKILL, "local SSH kill not observed")
                 rejection = "REAL_SSH_KILLED_BEFORE_RESULT"
@@ -319,7 +366,7 @@ def run_case(root, meta, user, mode):
                 if mode == "read-deadline":
                     wire.deadline = time.monotonic() + 0.5
                 try:
-                    received = wire.receive("preflight-result")
+                    received = wire.receive(common["phase"] + "-result")
                 except PerimeterRejected as exc:
                     message = str(exc)
                     predicates = {
@@ -336,14 +383,14 @@ def run_case(root, meta, user, mode):
                     if mode == "drop-finish":
                         rejection = "SIGNED_RESULT_WITHOUT_FINISH"
                     else:
-                        need(mode in ("normal", "nonzero-after-finish", "trailing-after-finish"),
+                        need(mode in NORMAL or mode in ("nonzero-after-finish", "trailing-after-finish"),
                              "fault unexpectedly produced an accepted result")
                         wire.send("session-finish", {"received": True})
                         rc = proc.wait(timeout=8)
                         end = time.monotonic() + 2
                         stdout_eof = eof(proc.stdout, end)
                         stderr_eof = eof(proc.stderr, end)
-                        if mode == "normal":
+                        if mode in NORMAL:
                             need(rc == 0 and stdout_eof and stderr_eof, "normal signed SSH final exit differs")
                             receipt = RESULT
                         elif mode == "nonzero-after-finish":
@@ -367,6 +414,20 @@ def run_case(root, meta, user, mode):
                 proc.wait(timeout=3)
                 raise PerimeterRejected("local SSH teardown exceeded bound")
     terminal = wait_terminal(case)
+    if mode in BAD_HELLO:
+        need(not (case / "hello").exists() and not (case / "hello-published").exists(),
+             "invalid ACK reached the accepted hello phase")
+        if mode in HELLO_ERRORS:
+            with Journal(case / "hello-rejected") as evidence:
+                need(evidence.names() == {"rejected.json"} and evidence.read("rejected.json") ==
+                     {"reason": HELLO_ERRORS[mode], "canExecute": False},
+                     "precise signed hello rejection evidence differs")
+    else:
+        need((case / "hello-published").is_dir(), "hello admission publication missing")
+        with Journal(case / "hello") as evidence:
+            need(evidence.names() == {"accepted.json"}
+                 and evidence.read("accepted.json") == HELLO_ACCEPTED,
+                 "signed hello admission evidence differs")
     if mode == "partial-frame":
         with Journal(case / "injection") as evidence:
             need(evidence.names() == {"partial.json"} and evidence.read("partial.json") ==
@@ -375,7 +436,7 @@ def run_case(root, meta, user, mode):
     with Journal(case / "wire") as journal:
         need(journal.read("intent.json") == INTENT
              and (case / "wire" / "intent.json").read_bytes() == canonical(INTENT), "lab intent changed")
-        ack = mode in ("normal", "nonzero-after-finish", "trailing-after-finish")
+        ack = mode in NORMAL or mode in ("nonzero-after-finish", "trailing-after-finish")
         expected_names = {"intent.json", "ack.json"} if ack else {"intent.json"}
         need(journal.names() == expected_names, "unexpected synthetic ack inventory")
         if ack:
@@ -387,12 +448,13 @@ def run_case(root, meta, user, mode):
         else:
             raise PerimeterRejected("synthetic intent unexpectedly overwritten")
         need((case / "wire" / "intent.json").read_bytes() == canonical(INTENT), "lab intent altered after reject")
-    expected_terminal = "LAB_PEER_EXIT_0" if mode in ("normal", "trailing-after-finish") else "LAB_PEER_REJECTED_OR_UNKNOWN"
+    expected_terminal = "LAB_PEER_EXIT_0" if mode in NORMAL or mode == "trailing-after-finish" else "LAB_PEER_REJECTED_OR_UNKNOWN"
     need(terminal == {"outcome": expected_terminal, "canExecute": False}, "remote supervisor terminal differs")
-    need((receipt == RESULT and rejection is None) if mode == "normal" else
+    need((receipt == RESULT and rejection is None) if mode in NORMAL else
          (receipt is None and rejection is not None), "synthetic result incorrectly accepted")
     print(canonical({"mode": mode, "client": "SIGNED_SSH_EXIT_0" if receipt else rejection,
                      "peer": expected_terminal, "intentPreserved": True, "ackObserved": ack,
+                     "helloAccepted": mode not in BAD_HELLO,
                      "canExecute": False}).decode("ascii"), end="", flush=True)
 
 
@@ -444,7 +506,7 @@ def main():
                             daemon.wait(timeout=3)
                             raise PerimeterRejected("disposable sshd teardown uncertain")
         wait_listener_closed(meta["port"])
-        print("R4_P6B_ISOLATED_SIGNED_SSH_LAB_PASS; CAN_EXECUTE_FALSE", flush=True)
+        print("R4_P6C_ISOLATED_SIGNED_HELLO_SSH_LAB_PASS; CAN_EXECUTE_FALSE", flush=True)
 
 
 if __name__ == "__main__":
