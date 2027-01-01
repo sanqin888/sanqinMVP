@@ -1,5 +1,12 @@
 # SanQ 项目持续工作日志
 
+## 2027-01-01 — R4-P6-A 现场准备工具收口（本地待审，实际正向 preflight PENDING）
+
+基线 `dev@605c5c457be4994d8443637ec9779e3ff115c0dc`，本地分支 `fix/runtime-r4-p6a-field-preparation`。P6-A 两个已结束 round：`b2a06752` 在 rclone 完整指纹差异处 fail-closed（未暂停 Timer/未备份）；重取 prewindow、同一新鲜 snapshot 的新只读 witness 后 `59c5a0f2` fresh R3 Protection PASS（一次 Timer pause、一次 backup、本地 3/3、Config/Nginx 完整远端 2/2、DB DEFERRED；原件 SHA `cc9ff525064df4db08c85f06d16b8041acd20629708a41ed7adff1b206f34488`）。两端预算检查均在私有材料发布前拒绝过期窗口，完整正向会话未运行。独立恢复观察脚本先因 role/文件名映射错误与不完整粘贴停止；已核准修正版真实 `INDEPENDENT_TIMER_RECOVERY_PASS`、三 Timer stableIdle、三个 NO_NEW_TRIGGER_OBSERVED、原外围不变，非 signed exit/restore proof。旧轮保留且禁止重放。
+
+本批仅新增独立 `ops/release/sanq_outer_field_prepare.py` 与聚焦合成回归：提前审核/传输、唯一计划/窗口/所有 input digest、严格预算（4560s/2460s/1860s + 原独立恢复 3600s；不延长原 session 1800s），fresh prewindow 最后采集并保留严格 rclone 指纹，原外置 R3 builder 不改、AWS 手工/只读身份不改；同一工具生成两端 create-only scope/config/候选，Mac fixed TTY 唯一 preflight attempt marker + 原 launcher，VM 独立 read-only Timer observer（正确 role 映射、暂停原 clock、人工 start 一次、稳定 catch-up、允许保留 partial private material）。不是新生产启动器，不包含 Timer、backup、isolate、exit、install writer，不修改 launcher/22 source（仍为 `6144cfc9`）、固定交付成员、sudoers、SSH、依赖、业务模块/兼容债务。原 gate `False`、canExecute/restoreProven=false、G5 NOT RUN、D4/DB DEFERRED、PRODUCTION NO-GO；未推送/未执行生产，MCP 不运行 tests；新增 17 项回归，由现有系统 Python/3.10 release suite 及追加的精确 CPython 3.14.10 离线 fixture 检查权威运行。CI PENDING、辅助工具现场待验。详 [P6-A 实况证据、后续窗口及操作模板](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。
+
+
 ## 2026-12-31 — R4-P5-C 现场日志阻断修正（已合并 / CI #8023 SUCCESS / FIELD_VERIFIED 专项；完整会话待验）
 
 **原本地审阅记录（历史状态）：** 从 `dev@3dd3d3323171dcd29e6a2116927bf981390bc40b` 建立 `fix/runtime-r4-p5-trusted-nginx-log`。PR #3144 已合并，前一轮 CI 据操作者全绿。真实两端 signer/source/SSH/sudo/R3 历史、轮次 `b3ed3797f1e6c933aa3d0a67` Protection 成功；正向会话 8.013s 停止，VM 逐段诊断仅 LOG_ANCHOR 被 root:syslog(111) /var/log 0775 拒绝；原外围不变、三 Timer 独立恢复 PASS，旧轮次结束。本地四个外层模块：精确 syslog 例外、逐级 dir_fd/no-follow/全链身份、固定保护 master append fd inode + 代际重检、预检/admission/HTTP 绑定同原 runner/pins；回归增加正常布局、错误身份/组、链接/目录替换、文件 policy、截断/轮转、writer fd/代际、失效后不发 HTTP 与 source pins 透传，无真实服务操作。MCP 不执行测试，CI 待；已完成本地差异审阅，等待远端授权。 `LIVE_MUTATION_ENABLED=False`、G5 NOT RUN、正式 D4/Google Drive DB DEFERRED、`restoreProven=false`、PRODUCTION NO-GO；未提交/推送、未改生产。详 [R4-P4-C/P5 现场验收合同](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。

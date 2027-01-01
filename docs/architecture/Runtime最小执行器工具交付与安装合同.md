@@ -1,5 +1,12 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2027-01-01 — R4-P6-A 现场准备工具收口（本地待审，实际正向 preflight PENDING）
+
+基线 `dev@605c5c457be4994d8443637ec9779e3ff115c0dc`。P6-A 两个已结束 round：`b2a06752` 在 rclone 完整指纹差异处 fail-closed（未暂停 Timer/未备份）；重取 prewindow、同一新鲜 snapshot 的新只读 witness 后 `59c5a0f2` fresh R3 Protection PASS（一次 Timer pause、一次 backup、本地 3/3、Config/Nginx 完整远端 2/2、DB DEFERRED；原件 SHA `cc9ff525064df4db08c85f06d16b8041acd20629708a41ed7adff1b206f34488`）。两端预算检查均在私有材料发布前拒绝过期窗口，完整正向会话未运行。独立恢复观察脚本先因 role/文件名映射错误与不完整粘贴停止；已核准修正版真实 `INDEPENDENT_TIMER_RECOVERY_PASS`、三 Timer stableIdle、三个 NO_NEW_TRIGGER_OBSERVED、原外围不变，非 signed exit/restore proof。旧轮保留且禁止重放。
+
+本批仅新增独立 `ops/release/sanq_outer_field_prepare.py` 与聚焦合成回归：提前审核/传输、唯一计划/窗口/所有 input digest、严格预算（4560s/2460s/1860s + 原独立恢复 3600s；不延长原 session 1800s），fresh prewindow 最后采集并保留严格 rclone 指纹，原外置 R3 builder 不改、AWS 手工/只读身份不改；同一工具生成两端 create-only scope/config/候选，Mac fixed TTY 唯一 preflight attempt marker + 原 launcher，VM 独立 read-only Timer observer（正确 role 映射、暂停原 clock、人工 start 一次、稳定 catch-up、允许保留 partial private material）。不是新生产启动器，不包含 Timer、backup、isolate、exit、install writer，不修改 launcher/22 source（仍为 `6144cfc9`）、固定交付成员、sudoers、SSH、依赖、业务模块/兼容债务。原 gate `False`、canExecute/restoreProven=false、G5 NOT RUN、D4/DB DEFERRED、PRODUCTION NO-GO；未推送/未执行生产，MCP 不运行 tests，CI PENDING、辅助工具现场待验。详 [P6-A 实况证据、后续窗口及操作模板](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。
+
+
 ## 2026-12-31 — R4-P5-C 现场日志阻断修正（CI SUCCESS / 专项 FIELD_VERIFIED；完整会话待验）
 
 **原本地审阅记录（历史状态）：** R4-P5-C 仅更新既有独立外层四个源码模块（tagged_http、bound_entry、live_mutations、session_cli）及测试；launcher 字节与 22 源文件成员名、正式安装器、固定 Bootstrap/Runtime/helper/drop-in/Kit/Mac 交付成员、sudoers、签名格式/信任身份保持不变。真实旧 P4-C 签名/SSH/sudo/历史/Protection 已通过，preflight 在 Ubuntu `/var/log` metadata 被拒，三 Timer 独立恢复 PASS。新 source SHA 与 manifest/config pin 必须在最终远端 commit 上两端重新审核布置，保留旧轮次原件；不允许现场 chmod/chown、任意信任组、替代 launcher 或开启 gate。 `LIVE_MUTATION_ENABLED=False`、G5 NOT RUN、正式 D4/Google Drive DB DEFERRED、`restoreProven=false`、PRODUCTION NO-GO；未提交/推送、未改生产。详 [R4-P4-C/P5 现场验收合同](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。
