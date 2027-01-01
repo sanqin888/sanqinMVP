@@ -1,5 +1,82 @@
 # Runtime R4-P4-C 最终入口与现场验收合同
 
+
+## 2027-01-01 — R4-P6-A 现场准备收口（本地待审，正向会话仍待验）
+
+准确开发基线 `dev@605c5c457be4994d8443637ec9779e3ff115c0dc`（P5 文档 PR #3146）；实际已审核并布置的 22 项 source 仍为 `6144cfc952039df6ee7bf33bb396645359a1c37c`，manifest/launcher/trust 原件均不变。本批不修改 22 项 source、launcher、正式 installer、固定交付成员、sudoers、SSH profile、依赖或 DB。仅在 Runtime/Ops 原边界新增与现役入口分离的现场准备辅助件 `ops/release/sanq_outer_field_prepare.py`、离线测试及文档；不加入 Kit、Bootstrap、Runtime、Mac 固定交付、22 source manifest 或固定远端启动命令。不存在新的 production 授权路径。CI PENDING、正式正向 preflight PENDING、G5 NOT RUN、D4/Google Drive DB DEFERRED、PRODUCTION NO-GO；未推送、未改生产。
+
+### P6-A 已结束轮次现场证据（操作者回执，非本次重做）
+
+| 项目 | 实际证据 |
+| --- | --- |
+| 初次 Protection `b2a0675277bfa9b7dfff7ac9` | AWS root 手工创建快照；只读 `sanq-operator` 见证。完整 precheck 在 rclone fingerprint 不一致停止，`timerStopIssued=false`、`backupInvocationIssued=false`，不重试已结束轮次。已审前后元数据投影显示 /home/ubuntu 目录 mtime/ctime 两字段变化可解释 fingerprint 差异（旧 `b0a7f65862c7df58042d43524dabfad477eeb1787ca39222e29a88cc5749f555`、新 `7a6f579d9fd8ee3e92c5da05452c1d41d6d0998cf34402a152ce473918886f4d`）；不能据此断定变化原因或弱化其它身份检查，未导出配置内容。 |
+| 新 round `59c5a0f2bb6d27cba8b1adce` | 独立重新观测同一新鲜可用快照（原件 `Sanq-AWS-FI-f8d971c5-pre-20270101-p6a-b2a06752`、created 03:37:24.340Z），只读 reobserved witness SHA `69c6d344cec5f8b94a4f9c0ece07e633ac4c4260731cddf2e4ddc8e01c8d4acb`，无第二次 AWS mutation；重新采集 prewindow SHA `a69ada09db22e985e9c6e21e00728af0debecc0122748050adc18be631e610b2`、11/11 + second readback PASS。 |
+| Protection | `F10_ROUND_PROTECTION_COMPLETE`，原件 SHA256 `cc9ff525064df4db08c85f06d16b8041acd20629708a41ed7adff1b206f34488`（本次前序已按 bytes 与原构建器 validate_protection 核验）；batch `20270101_034843`、observed `03:49:02Z`；pause 1、backup 1、三份本地归档完整、Config/Nginx 独立 full readback 2/2；DB `DEFERRED_BY_OPERATOR`。原进程/配置/历史归档不变，未隔离、未装 grant、未 INSTALL。 |
+| 预算 fail-closed | 窗口 2027-01-01 03:31–06:10Z，Protection stop 05:10Z。Mac/VM 在新轮次材料第一次预算检查 `insufficient session budget` 停止，VM 05:16Z 已超过 stop；没有创建新 round/config；没有启动正向会话。此前准备/人工传输开销未充分计入预窗口计划。 |
+| 独立恢复 | 初次临时 observer 错将 R3 文件名键 `sanq-api.conf` / `sanq-web.conf` 与 R4 role 键 `api` / `web` 直接比较，拒绝在 start 前；后续一次终端长段粘贴未完整运行至 ready。固定独立文件 SHA256 `e0cdf484ca03b6218e77059d15b473aad516183b88534829f302f3983d08ea81` 两端转移及 VM exact-byte check 后，`ORIGINAL_LOCKS_PASS / FOUNDATION_INIT_PASS / ORIGINAL_PERIMETER_BEFORE_PASS / TIMER_RESTORE_READY`。操作者另 Terminal 只 start 三 Timer 一次，before SHA `0a99c8508e7006ed69b3e81f5ca7fcb64151932eacff723c8eda3d25ba74426d`、after SHA `e70941f526ab2e64e66f3637a334fdb2c078f5b810d838f2767782915ea5ca03`，三个 `NO_NEW_TRIGGER_OBSERVED`、`stableIdle=true`、`ORIGINAL_PERIMETER_UNCHANGED_PASS / INDEPENDENT_TIMER_RECOVERY_PASS`；无额外手工备份。 |
+
+三个历史 round（包括先前 P4-C `b3ed3797f1e6c933aa3d0a67`）禁止作为新轮次重放。恢复观察只证明所见稳定 idle 及原外围不变，不证明没有漏跑，不是签名隔离后独立 exit 或 snapshot restore；`canExecute=false`、`restoreProven=false`。不得把新鲜 Protection 或安全恢复标记为完整正向 preflight 成功。
+
+### 固定辅助工具与下一窗口的顺序
+
+本次辅助工具是独立的、操作者先核准自身 SHA 的 **P6-A 专用** 现场候选，确切硬编码已审 source/manifest/launcher/历史 config/scope/候选 bytes 与 trust pins。新一轮唯一 24 hex ID 与 UTC 时间由操作者在窗口前确定；`plan` 生成 canonical 非授权计划与 SHA/三个最晚准入时间；其它子命令必须输入相同计划参数及独立核准计划 SHA。历史候选仅为此次 preflight 的固定参考，不宣称新轮次 Nginx 私有 preview/实际隔离已验证。下一轮不允许自动把其它 Git head 或生产文件重新计算出的未知 pin 当可信输入；如果 source 或既有 trust/pin 发生变化，另批审阅。
+
+预算（严格小于截止，均为保守准入分配，不是测得全链路耗时）：
+
+- 原 R3 `protectionStopUtc = windowEndUtc-3600s`；Scope end 固定为该 stop、最长 Scope 8h。
+- Protection 2100s（原 R3 pre-change 下限）+ 两端制备 600s + 固定 launcher 1800s + 交接余量 60s = **4560s**，在 Protection 前还须完整剩余；总窗口最少严格超过 8160s（2h16m）。材料布置至少还剩 2460s，启动只读 preflight 至少还剩 1860s；不延长原 1800s hard cap。
+- VM precheck 与 Mac arm 检查下一自然 Timer，windowEnd 至少提前 120s；clock 必须三 Timer active/waiting、策略不变、三 service idle/success、无目标 queued job。Mac arm 要求完整原 prewindow 11/11 + second readback 全 PASS、观察时间距当前 ≤15min 且不在未来，原 builder 仍独立校验 snapshot/R3 准入。上述 arm 是额外人工入口前置门禁，不替代或修改旧外置 Protection 内部 2100s 原检查；在实际输入 PROTECT-DEFER-DB 前再次核当前时间，超过 helper 显示的最晚时间必须停止、不得靠早先 arm PASS 延期。禁止自动执行 Protection、自动确认或嵌入通用远端 shell。
+- 现场所有文件传输、VM 交互式准备、历史归档、原 SSH/source/agent/两端 local signer 检查都安排在 fresh prewindow **之前**。在新 prewindow 与 Protection 之间不再打开或操作 VM 交互 terminal、scp、在 /home/ubuntu 新建/删除文件或修改 shell 历史。Mac 仅离线准备原 builder、收取 AWS 只读见证并在本机 arm；仍由原 prewindow/Protection 比对完整 rclone metadata fingerprint（不剥离目录时间戳、不自证新 pin、不改外置模板）。若仍漂移，按原 fail-closed/NO RETRY；核实无 timer/backup action 后另批新 round 重新观测，不自动绕过。
+- 可靠交付：在最终合并准确 commit 上审阅 helper 源与 SHA，从可信 Git blob 准备完整文件，提前转移到 VM 用户私有 staging；独立 SHA 捕获 bytes 后才 exec，以免粘贴/部分传输/用户可写路径的未知代码用于 root。Mac 侧不要重定向 stdin（原 sudo/SSH 要求真实控制终端）；VM 可经 stdin 捕获已审核文件。下一现场前重新添加既有（非新生成）签名/SSH agent identity，验证实际可用。以下示例仅供未来另获现场授权后使用；本地候选尚不可部署。
+
+### 操作模板（未来获授权窗口，不是本次生产命令）
+
+在 Mac 从最终已审 dev Git commit 取得 source helper（先独立核准实际文件 SHA256）；上传 VM 用户私有 staging 在 prewindow 前完成，使用已经授权及已认证的 SSH 通道，不改变既有固定 preflight SSH profile。若传输失败/哈希不等/已存在文件，一律停止核对，不覆盖、不凭下载内容自行重算可信 pin。
+
+Mac Terminal 先建立捕获准确字节的入口函数，保留真实 stdin：
+```bash
+FIELD="$HOME/Downloads/sanq_outer_field_prepare.py"
+FIELD_SHA='<独立审核的最终 helper SHA256>'
+PY="/Library/Frameworks/Python.framework/Versions/3.14/bin/python3.14"
+r4field() {
+  "$PY" -I -S -B -c '
+import hashlib, sys
+p, expected = sys.argv[1:3]
+del sys.argv[1:3]
+with open(p, "rb") as f:
+    raw = f.read(131073)
+if not 0 < len(raw) <= 131072 or hashlib.sha256(raw).hexdigest() != expected:
+    raise SystemExit("FIELD_HELPER_SHA256_MISMATCH")
+exec(compile(raw, "<reviewed field helper>", "exec"), {"__name__":"__main__"})
+' "$FIELD" "$FIELD_SHA" "$@"
+}
+```
+
+在 VM（已提前存入的普通用户私有文件）使用独立 SHA 捕获后 root exec，不从用户可写 checkout 导入源码，不在 root 下运行 Git：
+```bash
+FIELD="$HOME/sanq_outer_field_prepare.py"
+FIELD_SHA='<相同独立审核的最终 helper SHA256>'
+r4field() {
+  sudo /usr/bin/python3 -I -S -B -c '
+import hashlib, sys
+expected = sys.argv.pop(1)
+raw = sys.stdin.buffer.read(131073)
+if not 0 < len(raw) <= 131072 or hashlib.sha256(raw).hexdigest() != expected:
+    raise SystemExit("FIELD_HELPER_SHA256_MISMATCH")
+exec(compile(raw, "<reviewed field helper>", "exec"), {"__name__":"__main__"})
+' "$FIELD_SHA" "$@" < "$FIELD"
+}
+```
+
+1. 两端在 prewindow 前设置同一 `PLAN_ARGS=(--round-id "$ROUND_ID" --start-utc "$WINDOW_START" --end-utc "$WINDOW_END")`；新窗口实际日期/时间、原 next Timer、停业、fresh Protection/一次备份/独立恢复仍须用户逐轮授权。Mac 运行 `r4field plan "${PLAN_ARGS[@]}"`，记录 `PLAN_SHA256` 及三个 UTC cutoff；plan 不读生产、不创建文件、不授权。
+2. 两端分别 `r4field precheck "${PLAN_ARGS[@]}" --plan-sha256 "$PLAN_SHA256"`，核 source、旧归档精确候选、trust/local signer（固定 `canExecute=false` 的本地非授权签名检查，原 namespace，签名不输出/不持久化）、新 round/config/receipts absent、Mac 固定 SSH target/host/agent，VM 原历史/双锁、root round/candidate absent、Timer 时钟及预算。必须双方 PASS；这不是双端 signed session，也不替代原窗口前固定 SSH/sudo transport 验证。
+3. 使用已有精确 F10 prewindow/Protection 外置工具、AWS root 手工快照 + read-only sanq-operator 独立 witness（无 IAM 修改），按原合同取得本轮 prewindow / snapshot evidence。设置 `PREWINDOW_SHA256`、`SNAPSHOT_SHA256`；离线用原 builder 制作同 round/window 的 Protection 脚本，明确 `--db-readback deferred`。紧接着仅 Mac `r4field arm "${PLAN_ARGS[@]}" --plan-sha256 "$PLAN_SHA256" --prewindow-file "$PREWINDOW_BASENAME" --prewindow-sha256 "$PREWINDOW_SHA256"`；须 `R4_FIELD_ARM_PASS; CAN_EXECUTE_FALSE`，不是授权。实际 Protection 仍需单独人工批准/原 PROTECT-DEFER-DB 确认且未越 cutoff；执行一次。snapshot 原件仍由原 builder 验证；fresh prewindow 后不再操作 VM 用户目录直到 Protection 返回。
+4. 完整 Protection PASS 后用原 builder extract，独立核验 canonical 结果及 `PROTECTION_SHA256`。两端设置 `BIND_ARGS=(--prewindow-sha256 "$PREWINDOW_SHA256" --snapshot-sha256 "$SNAPSHOT_SHA256" --protection-sha256 "$PROTECTION_SHA256")`。两端 `r4field materialize "${PLAN_ARGS[@]}" --plan-sha256 "$PLAN_SHA256" "${BIND_ARGS[@]}"`；Mac 另加 `--protection-file "$PROTECTION_BASENAME"`（仅 Downloads 的 JSON basename），VM 只能使用原固定 root Protection。绑定时间/round/source/Retain/Kit/target/prewindow/snapshot digest、DEFERRED 策略及已存在原 R3 Protection；VM 在原双锁内验证原外围、精确暂停 clock、root Protection；create-only 私有 round/候选/原 Protection（Mac）并验证 bytes，config 最后发布，部分失败不清理/不重试。双端输出 `SCOPE_SHA256`、`CONFIG_SHA256` 必须完全一致，双方 `R4_FIELD_MATERIAL_PASS` 才能进入下一步。无新的 live Nginx candidate、无 signed witness/approval。
+5. 只在 Mac 真实 TTY 运行一次 `time r4field preflight "${PLAN_ARGS[@]}" --plan-sha256 "$PLAN_SHA256" "${BIND_ARGS[@]}" --peer-config-sha256 "$VM_CONFIG_SHA256"`。Mac 独立重读完整私有 material 与 VM readback config digest、agent、原预算；在 Mac receipts 下 create-only 本地 attempt 原件（非 signed grant，失败/未知也不自动重放），随后 exec **原固定** `sanq_outer_launch.py mac preflight`，不引入第二 SSH writer 或远端任意参数。真正的双方 signed readiness/req/hello/result/ack + SSH exit 仍须由原 launcher 完成。唯一成功结果 `{"canExecute":false,"liveMutationEnabled":false,"outcome":"READ_ONLY_PREFLIGHT_OBSERVED"}` 和退出 0；记录实际 wall elapsed。直接绕过 helper 手动重启原入口不符合本次合同。
+6. **不论 preflight 完成或停止，只要本轮完整 Protection 已暂停 Timer，且没有发生外围隔离或消费 witness/isolate/exit 授权性原件**，在 VM 用同 plan/bind 运行 `r4field recover "${PLAN_ARGS[@]}" --plan-sha256 "$PLAN_SHA256" "${BIND_ARGS[@]}"`，不受已过期 Scope 的正向时间准入限制。它不从 config/round 取得 authority，允许原材料缺失或 safe partial 持久状态（保留、不修复、不加载）；不允许 VM signed receipts、新 live 候选、原外围漂移。使用准确 root Protection、原双锁与只读 Foundation 的 resumed-state 模式、实际 R4 role link 与 R3 文件名映射、三 Timer 精确暂停 clock；只在 `TIMER_RESTORE_READY` 后，操作者第二 VM terminal 按原固定命令 start 三 Timer 一次（见本文件下文），等待最多 300s，原 `wait_catch_up` 稳定 idle、trigger/service 配对及最后外围/Foundation 重读。`INDEPENDENT_TIMER_RECOVERY_PASS` 是独立观察而非 signed exit；无 `restoreProven` 或其它授权。已 active、partial/unknown 服务、异常 receipt 或因 Protection 自身 STOP/UNKNOWN 而没有完整 root Protection 时 observer 拒绝，先独立只读核实际状态，不自动 start、不重试，不伪造成功 receipt。保留当轮全部材料，后续独立授权归档/腾空，不自动删除。
+
+新增聚焦离线回归覆盖预算边界/自然 Timer/rclone prewindow 拒绝/旧轮拒绝/精确输入和 candidate/跨端同 scope-config/partial create-only/真实 role link/恢复 ready 与原 clock/本地 one-shot attempt/固定 exec 与 tty/peer digest。MCP-workspace 不开放 test/lint/build；17 项新回归由现有 `ops-checks` 全 release unittest（系统 Python 及 3.10）权威运行；现有精确 CPython 3.14.10 离线 Mac fixture lane 追加本测试文件，不削减原有检查。不把候选源码静态审阅或此前专项/恢复回执当作新工具已现场通过；下一窗口仍只执行 P6-A 完整正向 preflight，并另行授权，不提前开始 witness/isolate/exit/G5/D4。
+
 > 2026-12-31（America/Toronto；UTC 已跨至 2027-01-01）｜R4-P5-C `SOURCE_MERGED / CI_SUCCESS / LOG_ANCHOR_FIELD_VERIFIED`；R4 `FULL_POSITIVE_PREFLIGHT_PENDING / FULL_FIELD_COMBINATION_NOT_RUN / PRODUCTION_NO_GO`。准确已审核源码 `dev@6144cfc952039df6ee7bf33bb396645359a1c37c`（PR #3145、[CI #8023](https://github.com/sanqin888/sanqinMVP/actions/runs/53050084488) SUCCESS）；本轮仅归档证据、同步验收状态及剩余检查，不修改执行器或生产权限、不重放旧轮次、不解除生产 gate。
 
 ## 2026-12-31 — R4-P5 阶段收口审计（专项通过，完整会话待验）
