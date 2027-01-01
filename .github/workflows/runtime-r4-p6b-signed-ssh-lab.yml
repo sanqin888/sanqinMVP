@@ -1,0 +1,49 @@
+name: R4-P6B isolated signed SSH lab
+run-name: R4-P6B signed transport / ${{ github.event.pull_request.number }} / ${{ github.event.pull_request.head.sha }}
+
+on:
+  pull_request:
+    branches: [dev]
+    paths:
+      - '.github/workflows/runtime-r4-p6b-signed-ssh-lab.yml'
+      - 'ops/release/sanq_outer_signed_transport_lab.py'
+      - 'ops/release/sanq_outer_launch.py'
+      - 'ops/release/sanq_outer_session_cli.py'
+      - 'ops/release/sanq_outer_public_exchange.py'
+      - 'ops/release/sanq_outer_live_signatures.py'
+      - 'ops/release/sanq_outer_perimeter.py'
+      - 'ops/release/sanq_deploy.py'
+
+permissions:
+  contents: read
+
+jobs:
+  signed-ssh-lab:
+    # No secrets or production access; never run a third-party fork or
+    # self-hosted runner. The dedicated script rechecks hosted provenance.
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-22.04
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+          ref: ${{ github.event.pull_request.head.sha }}
+      - name: Check stock isolated-runner prerequisites
+        run: |
+          set -euo pipefail
+          /usr/bin/python3 -I -S -B -c 'import sys; assert sys.version_info[:2] == (3, 10)'
+          test "${RUNNER_ENVIRONMENT}" = github-hosted
+          test -x /usr/bin/ssh
+          test -x /usr/bin/ssh-keygen
+          test -x /usr/sbin/sshd
+          # sshd requires this standard runtime-only directory. Create it only
+          # if absent on the disposable hosted runner, never alter existing metadata.
+          if ! test -d /run/sshd; then
+            /usr/bin/sudo -n /usr/bin/install -d -o root -g root -m 0755 /run/sshd
+          fi
+          /usr/bin/ssh -V
+          dpkg-query -W openssh-server
+          git rev-parse HEAD
+      - name: Run true loopback SSH with synthetic signed peers and faults
+        run: /usr/bin/python3 -I -S -B ops/release/sanq_outer_signed_transport_lab.py
