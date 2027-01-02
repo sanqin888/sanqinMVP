@@ -41,7 +41,8 @@ OLD_SCOPE = "02f1ea94f45c667800b12098856ff09838aa96f6e4c5a8b0b4e2d730c5f87f4e"
 CANDIDATE_SHA = {"api":"f6f9931cf1ffe47f18d337c6cfe61c4b2ca4d03593446fe2c13a8ed606f70805",
                  "web":"c307da4fd4edc987c94b3fa602e63425f8b78720ba78f78021e9499e11be765f"}
 CLOSED_ROUNDS = {"b3ed3797f1e6c933aa3d0a67", "b2a0675277bfa9b7dfff7ac9",
-                 "59c5a0f2bb6d27cba8b1adce", "1609c47875f90a284eefe447"}
+                 "59c5a0f2bb6d27cba8b1adce", "1609c47875f90a284eefe447",
+                 "7cb5271deeb6c197cb699b9b"}
 MAC_PYTHON = Path("/Library/Frameworks/Python.framework/Versions/3.14/bin/python3.14")
 VM_PYTHON = Path("/usr/bin/python3")
 VM_ROOT = Path("/opt/sanq/perimeter-entry")
