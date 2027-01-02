@@ -1,5 +1,52 @@
 # Runtime R4-P4-C 最终入口与现场验收合同
 
+## 2027-01-02 UTC — R4-P6-D 真实新协议只读现场验收（FIELD_VERIFIED / CLOSED；文档本地待审）
+
+**状态续记（覆盖下方旧“本地候选 / CI PENDING / FIELD PENDING”历史记录）：** [PR #3152](https://github.com/sanqin888/sanqinMVP/pull/3152) final head `94c41424357dd54fdf4ad0a88b5488e0cf65150f`、[CI #8038](https://github.com/sanqin888/sanqinMVP/actions/runs/53220942993) 实际 SUCCESS，合并 dev `20cf29f304fba6b11816667e4cf0f58e52b4ff0c`。外置 helper Git blob `d319f4c964991e37eacc59d7e7a0d4b28e4f1677` / 30696 bytes / SHA256 `3ec9110705c0bdb4a2bb11b3a330035c87e2bae51d09c3cd9f2219434d84c521`；PR #3151 新协议 22-source 合并 commit `d79bab797d598cc092fe870a2f43fce316d1374e`、新 manifest `1f397d21b8c3199ad6b20caefdd24b0d47950704eda62b246365855ac57dca2e`。真实 Mac/VM preflight 正向 / exit 0、独立 Timer 恢复均成功；仅本轮封闭，无正式 signed witness/isolate/review/exit/install。
+
+### 独立 Timer 调度变更（不是本轮 Protection 或恢复）
+
+操作者另外明确授权三个 UTC 调度及允许可能的自动 catch-up。在正式新轮次前，原始 unit 和时钟/状态保存在 VM `/root/sanq-timer-schedule-20270102`；原三个 unit SHA 读回通过、原 APT vendor unit 保留。APT 两个 unit 的独立 drop-in 清除原 OnCalendar、取消随机延迟，分别固定 07:30 / 08:30 UTC；SanQ 自有 `/etc/systemd/system/sanq-backup.timer` 原 OnCalendar 为 03:30 America/Toronto，按 installer 仍禁止备份 Timer drop-in 的原约束独立归档后改为 09:30 UTC（旧 SHA `4c8554339b35562f0f8174cd20d3c3b32b69d80aee5ce313ff49453d2a729534`，新 SHA `26abde293246f89a4dbf1808c01d4ea939e75eeaa7b86975d043eb997fe383df`）。三者均保留 enabled、Persistent=yes，AccuracySec=1s。冬令时 02:30/03:30/04:30、夏令时 03:30/04:30/05:30；只变更计划触发，不保证前一个任务已经结束；对应 service 定义不变。
+
+现场一次 stop 三 Timer、安装配置、daemon-reload、一次 start 三 Timer；`TIMER_SCHEDULE_APPLIED_PASS` 后 apt-daily 未新增触发，apt-daily-upgrade 与 sanq-backup 于 02:11:18Z 发生授权范围内自动 catch-up（分别 02:11:42Z、02:12:54Z rc0/idle），02:22:11Z 三者 active/waiting、service idle/success、无 job，next 07:30/08:30/09:30Z。未手动 start 升级/备份 service、未清除持久化 stamp。原 R3 只读工具独立复核 02:50:38Z 原始回执 SHA `fc542aca48fb4260388a70d69e9bc864d601c4ecdf28e58f117fc3aec54e7099`，11/11 + second readback 11/11、零 blocker；最新 backup batch 20270102_021118。相较 P6-A 原容器代际/Docker/原 ingress/sudo/备份 service 定义一致，rclone binary stamp 与路径/所有权/ACL 原严格规则通过；部分目录/配置文件时间戳（及 /home/ubuntu linkCount）存在观测差异，不宣称原配置字节不变，也未放宽任何门禁。该次只读观察不是本轮 fresh prewindow，catch-up 不替代正式 Protection 备份。
+
+### 双端候选及旧入口保留
+
+已另获归档/源刷新授权，独立私有 prep ZIP `SanQ-R4-P6D-prepare-20cf29f3.zip` SHA `cbcdf38bbead61ad6f197caef143f5d990836959968cb98e0de6971d172f6304`；只读盘点脚本 SHA `a3f8012821f5d27e2f6180a4eee4e087cb661be36f32e10b257eb4f680a5fea7`；外置 prepare/activate 工具 SHA `a23410814803ec360ca1abebc520a86ea6db0ec4aaa13096060faa0f58be01c3`，不是正式 launcher/Kit/受信源码成员。两端实际 `P6D_READONLY_MATERIAL_AUDIT_PASS`，原 P6-A source/config/scope/Protection/回执/签名信任、历史 reference、空白目的路径验证；P6-A 原 marker 也通过字节核验。两端 `P6D_CANDIDATE_PREPARED_PASS`（未激活），再各一次 no-replace rename 保留完整原根并激活已验证候选：Mac `~/.sanq-perimeter-entry.archive-d79bab79-p6a-1609c478`、VM `/opt/sanq/perimeter-entry.archive-d79bab79-p6a-1609c478`，旧 `.archive-3dd3d332-b3ed3797` reference 同样保留。两端 `P6A_ARCHIVE_AND_PRIOR_REFERENCE_PASS`、`P6D_ACTIVE_SOURCE_22_PASS`、`FIXED_LAUNCHER_AND_TRUST_PASS`、`P6D_ENTRY_SWITCH_PASS; LIVE_MUTATION_ENABLED False; NO_CONFIG_NO_ROUND_NO_SESSION`。固定 launcher SHA `8faf27ad06477862f421c7b346ef7eab1a44bc18a191c428fa3aeccb11c163c1`，21 源及身份、信任、安全边界不变。
+
+### 现场唯一新轮次及原始证据
+
+| 项 | 实际观察 |
+| --- | --- |
+| Round ID | `7cb5271deeb6c197cb699b9b` |
+| Plan SHA256 | `f6161f0ad3bec6e2b1ce502ae7fa98acfd4ed39c7c90fa37ec2887c72c9ed2a5` |
+| UTC 窗口 / Protection stop | 2027-01-02 03:26:26–07:20:00 / 06:20:00；最迟 Protection/material/preflight 开始分别 05:04/05:39/05:49，首个自然 Timer 07:30 |
+| 独立 AWS 手工快照 | `Sanq-AWS-FI-f8d971c5-pre-20270102-p6d-7cb5271d`，03:29:20.669Z，available、原实例、60 GB system disk、非 auto、无 attached disk |
+| 初次 / 最终独立 witness SHA256（CloudShell/Mac 一致） | `9cf7d3ef31d1446b1a69bdbc16a63058877a81e816cff9b3535487b8e4cffaf8` / `449e98ccda8edaf4c1420c32d876a9e3ff4bb153e9f2fd069cabfcfd78b2f095` |
+| Fresh prewindow SHA256 | `76fe28e7e9eee2df84370e93013c709dda2692c26dac12fcb31108cf10a49bcb`（15180 bytes，03:33:59Z，11/11 + second readback 11/11，零 blocker） |
+| 生成 Protection 脚本 SHA256 | `df33678de4574111b24ab71b4e2868c578e84f0ef17e11c6d5ea80186adaf8f2`（生成/独立 Mac 读回一致） |
+| 原 Protection canonical JSON SHA256 | `09603acee2bda1229136cc679e80c460f66caffc288eac3ce0f63d882a7047dc`（12273 bytes，03:44:52Z，batch 20270102_034301） |
+| Scope SHA256（双端一致） | `5611b35eb55ecd4e57c5fcecb273b13e74f03b842511dc296cd408cbea46d3fd` |
+| Config SHA256（双端一致） | `cd86bb3a9ee06d9b6adafbee5e0e4bbe6b8365d0780c8cfb11a6b46d9670afd8` |
+| 独立 recovery paused clock SHA256 | `17f18c84784304666ffb6259a52a39e7297798589da0206a840c3231007f9f7c` |
+| 独立 recovery after clock SHA256 | `bab5b04b2032c209882b9f6e211fb76f515da553db113c32be93bc318e7c282c` |
+
+双方新 plan/precheck 通过，操作者明示停业及本轮独立授权（手工快照、独立 witness、严格 prewindow、一次 R3 Protection、双端 materialize、一次固定只读 preflight、独立 Timer 恢复）。原 builder 要求 prewindow 观测不晚于 witness，因此先建立并独立核同一快照，再 fresh prewindow 后独立追加只读 witness；不重建或覆盖快照。初次离线 build 和 arm 因 Mac Shell 残留 P6-A 的 prewindow SHA `a7c89a1d...` fail-closed；两份实际输入、字节数及 SHA 与已解码新回执一致，明确定位仅变量赋值错误，未生成脚本/未暂停 Timer/未消耗实际会话。保留失败输出，仅纠正变量并重新通过原门禁，03:41:31Z 尚在 fresh prewindow 15min 有效期内；生成脚本双 hash 相同、`R4_FIELD_ARM_PASS`（剩余到 stop 9477s）。没有复用旧轮次、降低指纹或绕过校验。
+
+### 完整正向现场验收矩阵
+
+| 验收 | 实测 |
+| --- | --- |
+| 原双锁、历史、retained、安装来源 | PASS；仍为原安装 source `f8d971c54d2d68949d5a718adbd46fd0fc063688` 与原 retain/Kit，不将新 entry source 冒充正式安装 source |
+| R3 Protection | `F10_ROUND_PROTECTION_COMPLETE` / Mac PASS，三个 Timer 一次暂停、一次正常 backup service rc0、本地 DB/Config/Nginx 3/3、Config/Nginx 远端完整读取 2/2（4632/122013 bytes、SHA256 一致），DB `DEFERRED_BY_OPERATOR`，其他外围不变 |
+| Materialize | 两端 `PROTECTION_BINDING_PASS` / `R4_FIELD_MATERIAL_PASS`；VM `PROTECTED_PAUSED_CLOCK_PASS`；Scope/Config SHA 完全一致 |
+| 原固定 Mac launcher 真正交互 SSH/sudo | `ONE_MAC_PREFLIGHT_ATTEMPT; FIXED_LAUNCHER`；唯一正向 `{"canExecute":false,"liveMutationEnabled":false,"outcome":"READ_ONLY_PREFLIGHT_OBSERVED"}`，wall 12.525s、exit 0。新协议真实完整只读会话通过；未单独抓取实际 signed frame/ACK 原件，不能声称真实 review 或写阶段组合通过 |
+| 独立 Timer 恢复 | `ORIGINAL_LOCKS_PASS`、`FOUNDATION_INIT_PASS`、`ORIGINAL_PERIMETER_BEFORE_PASS`、`TIMER_RESTORE_READY` 后操作者第二终端一次 start 三 Timer；三项均 `NO_NEW_TRIGGER_OBSERVED`、stableIdle=true、canExecute=false、restoreProven=false、`ORIGINAL_PERIMETER_UNCHANGED_PASS`、`INDEPENDENT_TIMER_RECOVERY_PASS` |
+
+原始保护/Plan/Scope/Config/一次 attempt marker 在真实 Mac/VM 私有原位保留；本轮上传的 post-timer/prewindow/Protection 终端原件已解码并核查唯一 canonical evidence marker、SHA/绑定/2/2 远端回读及操作者提供的双端输出。离机私有证据包 `SanQ-R4-P6D-evidence-7cb5271d.zip` 已归档并通过 ZIP 逐成员字节读回（13 个成员，SHA256 `3e77fdfdaf268a30118911db67925229c94c01c71dca2d4a0dbc5ccf804ff1f4`）。三份上传终端记录、两份 AWS witness JSON 与实际 Protection 脚本均按原件字节保留；从终端标记提取的三份 canonical JSON 及重建 Plan 与现场摘要一致。两份独立见证分别于 03:31:45Z、03:36:27Z 观察同一快照，最终见证晚于 03:33:59Z fresh prewindow。使用原 builder 离线重建实际脚本时仅有 `PREWINDOW_PINS` 集合迭代引起的字典键顺序差异，映射一致且按原件键序重建后逐字节相同，未执行 Protection 脚本。会话和恢复回执为操作者提供的终端摘录；原 VM Timer 配置归档、Protection 现场原件、双端 Scope/Config 和已消费 attempt marker 原位保留，未声称全部导出。私人证据包不进入 Git，不包含密钥、凭据、备份或 DB 内容。Timer 调度变更原件另存上述 VM 私有 archive，不在 Git 存储原始备份、密钥或私有回执原文。
+
+**本轮 FIELD_VERIFIED / CLOSED，不得重放；后续若复用准备工具必须另行审查并封闭此 round，独立新窗口及授权。** 实际前向修复已验，不代表 review、正式 witness/isolate/exit/install、完整隔离复业、signed Timer ACK/catch-up 或现场故障组合通过。原 `LIVE_MUTATION_ENABLED=False`、`canExecute=false`、`restoreProven=false`、G5 NOT RUN、D4/Google Drive DB DEFERRED、PRODUCTION NO-GO 不变。不晋级 main、不发布 Image、不部署。此本地 `docs/runtime-r4-p6d-field-verified` 仅同步五份既有文档；不改 22 项受信源、正式安装器、固定交付成员、sudoers、依赖/DB、CI 或架构边界；未提交/推远端，待操作者审阅授权与实际 CI。
+
 ## 2027-01-01 — R4-P6-D 新协议现场准入准备（本地候选 / CI PENDING / FIELD PENDING）
 
 ### P6-C 合并及精确来源审计
