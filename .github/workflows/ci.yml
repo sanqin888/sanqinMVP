@@ -97,6 +97,7 @@ jobs:
           "$MAC_CLIENT_TEST_PYTHON" -m unittest discover -s ops/release/tests -p 'test_sanq_deploy_*.py'
           "$MAC_CLIENT_TEST_PYTHON" -m unittest discover -s ops/release/tests -p 'test_sanq_outer_field_prepare.py'
           "$MAC_CLIENT_TEST_PYTHON" -m unittest discover -s ops/release/tests -p 'test_sanq_outer_signed_timer_handoff.py'
+          "$MAC_CLIENT_TEST_PYTHON" -m unittest discover -s ops/release/tests -p 'test_sanq_outer_p7_field_admission.py'
 
       - name: Test paired-image release contract (offline)
         if: ${{ needs.ci_scope.outputs.ops_release != 'false' }}

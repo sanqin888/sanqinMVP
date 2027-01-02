@@ -34,7 +34,24 @@ AVAILABLE = Path("/etc/nginx/sites-available")
 ENABLED = Path("/etc/nginx/sites-enabled")
 ENV = {"PATH": "/usr/sbin:/usr/bin:/sbin:/bin", "LC_ALL": "C"}
 DOCKER = ("/usr/bin/docker", "--host", "unix:///var/run/docker.sock")
-LIVE_MUTATION_ENABLED = False
+# Reviewed one-round source candidate. This is not a runtime toggle or an approval.
+# A closed successor must remove the round and set the hard switch to False.
+LIVE_MUTATION_ENABLED = True
+LIVE_MUTATION_ROUND_ID = "17e2e1fd2060d52676695f94"
+
+
+def live_mutation_enabled(scope):
+    """Only the exact independently configured Scope round can open this gate.
+
+    The global switch remains mandatory; no environment/CLI/receipt can enable it.
+    Every signer, deadline, admission, lock and write-specific guard still applies.
+    """
+    return (LIVE_MUTATION_ENABLED is True and type(scope) is Scope
+            and scope.round_id == LIVE_MUTATION_ROUND_ID)
+
+
+def require_live_round(scope):
+    need(live_mutation_enabled(scope), "LIVE_WRITE_NOT_AUTHORIZED")
 
 
 def _allowed_write_argv(scope, action, argv):
@@ -325,7 +342,7 @@ class BoundedLinuxMutations:
                  "no unique durable intent for host mutation")
 
     def _gate(self):
-        need(LIVE_MUTATION_ENABLED is True, "LIVE_WRITE_NOT_AUTHORIZED")
+        require_live_round(getattr(self, "scope", None))
         # Do not begin any real operation if the proof path is still absent.
         # P4-C must independently authenticate the pin and Mac exchange.
         need(type(self._worker_drain) is WorkerDrain

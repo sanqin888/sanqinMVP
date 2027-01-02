@@ -24,7 +24,7 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import sanq_deploy as transport
 import sanq_outer_launch as launch
 from sanq_outer_live_signatures import NAMESPACE, TRUST_PRINCIPALS, PinnedMacOpenSSHVerifier
-from sanq_outer_perimeter import Journal, PerimeterRejected, canonical, digest, need
+from sanq_outer_perimeter import Journal, PerimeterRejected, Scope, canonical, digest, need
 from sanq_outer_public_exchange import PipeFrames, _signed_frame, _verified_frame
 from sanq_outer_session_cli import Wire, _mac_hello, _vm_hello, writer
 
@@ -47,6 +47,23 @@ ACK = {"kind": "synthetic-only-wire-finish", "canExecute": False}
 ENV = {"PATH": "/usr/bin:/bin", "LC_ALL": "C", "LANG": "C", "SSH_ASKPASS_REQUIRE": "never"}
 
 
+def synthetic_scope(mode):
+    # No production identity or configured round. Bind the actual wire to this
+    # deliberately distinct scope and fail before opening any loopback peer.
+    scope = Scope(digest(mode.encode())[:40], "1"*64, "0"*24, "2"*64,
+                  "3"*64, "4"*64, "5"*64, "2026-01-01T00:00:00Z",
+                  "2026-01-01T01:00:00Z")
+    need(writer.live_mutation_enabled(scope) is False
+         and writer.live_mutation_enabled(None) is False, "synthetic gate differs")
+    try:
+        writer.require_live_round(scope)
+    except PerimeterRejected as exc:
+        need(str(exc) == "LIVE_WRITE_NOT_AUTHORIZED", "unexpected synthetic rejection")
+    else:
+        raise PerimeterRejected("synthetic scope admitted to writer")
+    return scope
+
+
 def hosted():
     need(sys.platform == "linux" and sys.version_info[:2] == (3, 10)
          and os.geteuid() != 0 and sys.flags.isolated and sys.flags.no_site and sys.flags.dont_write_bytecode
@@ -59,7 +76,7 @@ def hosted():
     for binary in ("/usr/bin/ssh", "/usr/bin/ssh-keygen", "/usr/sbin/sshd",
                    "/usr/bin/sudo", "/usr/bin/timeout"):
         need(os.path.isfile(binary) and os.access(binary, os.X_OK), "reviewed lab tool absent: " + binary)
-    need(writer.LIVE_MUTATION_ENABLED is False, "production gate differs")
+    synthetic_scope("hosted")
     need(Path("/run/sshd").is_dir(), "stock runner sshd privilege-separation directory absent")
 
 
@@ -114,7 +131,7 @@ def sign(root, role, raw):
 
 def binding(meta, mode):
     return {"configSha256": digest(canonical(meta)),
-            "scopeSha256": digest(canonical({"kind": "synthetic-lab-scope", "mode": mode})),
+            "scopeSha256": synthetic_scope(mode).sha256,
             "phase": "review" if mode == "review-normal" else "preflight"}
 
 
@@ -129,7 +146,7 @@ def peer(root):
     command = os.environ.get("SSH_ORIGINAL_COMMAND", "")
     need(command in {"sanq-r4-lab " + mode for mode in MODES}, "unknown lab phase")
     mode = command.removeprefix("sanq-r4-lab ")
-    need(writer.LIVE_MUTATION_ENABLED is False, "production gate differs")
+    synthetic_scope(mode)
     case = root / ("case-" + mode)
     v = verifier(root, meta)
     deadline = time.monotonic() + 18
@@ -150,7 +167,7 @@ def peer(root):
              "invalid synthetic client session nonce")
         common.update(vmNonce=nonce, sessionNonce=client_nonce)
         need(request == dict(common, kind="request", payload={}), "synthetic request binding differs")
-        wire = Wire(channel, v, lambda raw: sign(root, "vm", raw), common, deadline, guard, "vm")
+        wire = Wire(channel, v, lambda raw: sign(root, "vm", raw), common, deadline, guard, "vm", scope=synthetic_scope(mode))
         with Journal(case / "wire", create=True) as journal:
             journal.append("intent.json", INTENT)
             # Use the actual production hello helpers, even in fault cases.
@@ -321,7 +338,7 @@ def run_case(root, meta, user, mode):
                                "scopeSha256": common["scopeSha256"], "vmNonce": nonce},
                  "unexpected lab readiness")
             common.update(vmNonce=nonce, sessionNonce=secrets.token_hex(12))
-            wire = Wire(channel, v, lambda raw: sign(root, "mac", raw), common, deadline, guard, "mac")
+            wire = Wire(channel, v, lambda raw: sign(root, "mac", raw), common, deadline, guard, "mac", scope=synthetic_scope(mode))
             wire.send("request", {})
             if mode in BAD_HELLO:
                 # Deliberately bypass the client helper only to inject a bad

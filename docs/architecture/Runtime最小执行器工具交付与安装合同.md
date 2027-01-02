@@ -1,5 +1,22 @@
 # Runtime 最小执行器工具交付与安装合同
 
+## 2027-01-02 UTC — R4-P7-C 单轮源码候选实施（本地待审，CI PENDING，现场 NO-GO）
+
+用户已明确授权限定三项受信源码的源码实现及配套回归、现场辅助工具，尚未授权此次远端提交、双端归档/激活或真正现场操作。基线 `dev@0e198ebbfaed109999e406ff7378896583a05713`（P7-B PR #3155 / CI #8044 已全绿）。固定候选 round：`17e2e1fd2060d52676695f94`；不复用 P6-D 或其他历史轮次。以下旧方案小节保留为设计历史，若有“待源码授权/未生成 round”以本节为准。
+
+- 受信 22 项仅改变 `sanq_outer_live_mutations.py`、`sanq_outer_session_cli.py`、`sanq_outer_bound_entry.py`。候选源码硬开关为 True，但必须是 exact Scope + 固定 round；其他轮次、无 Scope、主开关 False 均拒绝。实际 VM/Mac phase、绑定入口、逐动作 writer 均独立 gate；双方 hello 和 preflight 报告有效 gate。签名、时限、原双锁、Protection、rclone 严格指纹及原动作白名单保持不变。VM 持锁检测 durable admission/round/preview，拒绝跨 nonce 消费；exit 必须绑定原 isolate admission，已有任何额外同轮 admission 即拒绝。不能把源码 gate 当成操作授权。
+- 外置 `sanq_outer_p7_field_prepare.py` 使用精确固定 launcher、独立审阅的 candidate Git commit/manifest、旧 P6-D archive、旧 P6 helper SHA；只接受正好三项差异。禁止自动创建快照、运行 Protection、操作 Timer 或审批。提供 270min 计划/budget、precheck/arm/materialize、五个固定 Mac phase、create-only attempt/result、VM incident 只读观察和受限 recover-original；若没有任何 root admission/round/preview、原外围及 paused Timer 被真实重核，允许无签名或仅完整验证 VM witness bundle 的事故分类进入单独人工确认的观察路径。复核 incident SHA、创建事故 attempt 标记后才提示另一个 VM terminal 一次性人工 start；其他/未完成/已消费 exit 均不可自动恢复、不可重放动作、不承诺 signed exit 或最终业务 PASS。实际未知状态可能直接拒绝输出结果；保留原件。需要现场另行核准具体工具字节、证据、独立授权与窗口。
+- 补充 `test_sanq_outer_p7_field_admission.py`（12 个隔离测试方法；gate/错轮、wire 绑定、入口拒绝、跨 nonce 消费、预算、工具回执与事故分类），适配既有关闭态回归；保持真实 signed SSH lab 的独立 synthetic Scope 有效 gate 为 False（无 Scope 也拒绝），现有 lab 用例不删。新增测试同时进入固定 CPython 3.14.10 CI lane 和通用 release discovery。当前仅静态审阅，CI 尚未运行；尚未证明实际完整 _serve_mac/_serve_vm 正向写入及事故恢复端到端，不人为制造生产故障。
+- 原 19 项受信源码、固定 launcher/交付成员、正式 installer、sudoers、生产 Timer、实际入口/历史档、严格 rclone、DB/应用/依赖保持不变。候选未安装，**实际生产入口 LIVE_MUTATION_ENABLED 仍 False**；canExecute=false、restoreProven=false、G5 NOT RUN、D4/Drive DB DEFERRED、PRODUCTION NO-GO；不晋级 main、发布 image 或部署。待用户授权提交 PR→dev、两套实际 CI 全绿后才编制 exact Git 22-source manifest 和双端切换材料；切换、写入现场和关闭候选另行独立授权。
+
+## 2027-01-02 UTC — R4-P7-C 正式外围隔离与独立安全退出准入方案（本地待审，待源码授权）
+
+前置 P7-B [PR #3155](https://github.com/sanqin888/sanqinMVP/pull/3155) final head `1181fb721c3b7c3b45913bad7f1faba5111fa3dd` / [CI #8044](https://github.com/sanqin888/sanqinMVP/actions/runs/53250687683) 实际 SUCCESS（10/10 jobs；3.14.10 lane 新增 12/12、system Python 与 3.10 release discovery 各 2185/2185），已 squash 合并 `dev@0e198ebbfaed109999e406ff7378896583a05713`。下方 P7-B 的本地待审/CI PENDING 为历史。正向现场仍仅 P6-D read-only/preflight 与独立恢复 CLOSED；P7-B 是 fixture CI，非正式退出现场证据。
+
+P7-C 设计提案限定未来候选最多 3 项既有受信源码（writer/session CLI/bound entry），增加单新 round 准入、不扩大写白名单，不改 launcher/config schema/固定交付成员/安装器/sudoers。待独立授权、实际 CI、exact Git 22-source manifest、双端留存原 P6-D 根与候选核验、独立现场激活授权；entry sourceCommit 不冒认原 install source，旧 P6 helper gate=false 不适用。候选暂未生成或实施。
+
+LIVE_MUTATION_ENABLED=False、canExecute=false、restoreProven=false、G5 NOT RUN、D4/Drive DB DEFERRED、PRODUCTION NO-GO。当前 22 受信源码、固定 launcher/交付成员、安装器、sudoers、严格 rclone、历史材料、CI/依赖/DB 均未改；本地待审，未提交推送，不晋级 main、不发布 Image。未来候选实现、远端交付、材料激活与真实现场操作各自授权。
+
 ## 2027-01-02 UTC — R4-P7-B 签名 Timer 恢复交接组合回归（本地待审，CI PENDING）
 
 P7-A 已经 PR #3154 / CI #8042（最终 head `42ac1dd6590cd7d2fcbf4f4c9336548e09680522`）全绿并合并；本批基线 `9bb22989bcd6e52a7841e7edbf9443fad21cd8d1`。P7-B 是本地待审的隔离回归增量，尚无本批 CI PASS，不代表正式出口或生产准入。

@@ -194,9 +194,18 @@ def _load(root, names):
 
 class Wire:
     """One authenticated frame at a time; only the fixed phase vocabulary."""
-    def __init__(self, channel, verifier, signer, common, deadline, guard, role):
+    def __init__(self, channel, verifier, signer, common, deadline, guard, role, *, scope=None):
+        need(scope is None or (type(scope) is Scope and common.get("scopeSha256") == scope.sha256),
+             "wire scope binding differs")
         self.channel,self.verifier,self.signer = channel,verifier,signer
         self.common,self.deadline,self.guard,self.role = common,deadline,guard,role
+        self.scope = scope
+
+    def live_enabled(self):
+        # Unscoped synthetic wires can exercise only the closed-gate handshake.
+        need(self.scope is None or self.common.get("scopeSha256") == self.scope.sha256,
+             "wire scope binding differs")
+        return writer.live_mutation_enabled(self.scope)
 
     def send(self, kind, payload):
         self.guard()
@@ -228,7 +237,7 @@ class Wire:
 def _vm_hello(wire):
     phase = wire.common["phase"]
     need(wire.role == "vm" and phase in PHASES,"invalid hello role or phase")
-    hello = {"liveMutationEnabled":writer.LIVE_MUTATION_ENABLED}
+    hello = {"liveMutationEnabled":wire.live_enabled()}
     if phase in ("preflight","review"):
         # The VM speaks first again in these phases. Require a signed turn
         # boundary so SSH cannot merge two legitimate VM frames in one read.
@@ -247,13 +256,14 @@ def _mac_hello(wire):
     hello = wire.receive("hello")
     if phase in ("preflight","review"):
         need(set(hello) == {"liveMutationEnabled","helloNonce"}
-             and hello["liveMutationEnabled"] is writer.LIVE_MUTATION_ENABLED
+             and hello["liveMutationEnabled"] is wire.live_enabled()
              and _hex(hello["helloNonce"],24),"VM hello or gate differs")
         wire.channel.check_idle()
         wire.send("hello-ack",{"helloSha256":digest(canonical(hello))})
     else:
         # These phases already wait for the operator's first signed message.
-        need(hello == {"liveMutationEnabled":writer.LIVE_MUTATION_ENABLED},"VM gate differs")
+        need(set(hello) == {"liveMutationEnabled"}
+             and hello["liveMutationEnabled"] is wire.live_enabled(),"VM gate differs")
 
 
 def _confirm(phrase):
@@ -405,6 +415,7 @@ def _mac_timers(scope,grant,wire,roots):
 
 
 def _serve_vm(phase, scope, protection, candidates, roots, wire, config):
+    _require_phase(scope,phase)
     history = R3History()
     ssh_pin = config["sshHostKeySha256"]
     if phase == "preflight":
@@ -420,7 +431,7 @@ def _serve_vm(phase, scope, protection, candidates, roots, wire, config):
             foundation.check(observed)
             log_anchor(probe.runner, original.pins)
         wire.send("preflight-result",{"outcome":"READ_ONLY_PREFLIGHT_OBSERVED",
-                   "liveMutationEnabled":writer.LIVE_MUTATION_ENABLED,"canExecute":False})
+                   "liveMutationEnabled":writer.live_mutation_enabled(scope),"canExecute":False})
         return
     if phase == "witness":
         mac = _original_from(wire.receive("intent"))
@@ -462,11 +473,12 @@ def _serve_vm(phase, scope, protection, candidates, roots, wire, config):
 
 
 def _serve_mac(phase, scope, protection, roots, wire, config, receipts):
+    _require_phase(scope,phase)
     ssh_pin = config["sshHostKeySha256"]
     if phase=="preflight":
         result = wire.receive("preflight-result")
         need(result == {"outcome":"READ_ONLY_PREFLIGHT_OBSERVED",
-                        "liveMutationEnabled":writer.LIVE_MUTATION_ENABLED,"canExecute":False},
+                        "liveMutationEnabled":writer.live_mutation_enabled(scope),"canExecute":False},
              "read-only preflight result differs")
         return result
     if phase=="witness":
@@ -562,6 +574,12 @@ def _ssh(target, environment, identity):
                 process.stderr.close()
 
 
+def _require_phase(scope, phase):
+    need(phase in PHASES, "unknown requested phase")
+    if phase not in ("preflight","review"):
+        writer.require_live_round(scope)
+
+
 def run(root,config,config_sha,source_check,read,directory,*,vm,phase):
     uid = os.geteuid()
     round_dir, receipts = root/"round",root/"receipts"
@@ -592,15 +610,14 @@ def run(root,config,config_sha,source_check,read,directory,*,vm,phase):
         common = {"configSha256":config_sha,"scopeSha256":scope.sha256,"phase":phase,
                   "sessionNonce":nonce,"vmNonce":vm_nonce}
         need(statement == dict(common,kind="request",payload={}),"session request differs")
-        need(phase in ("preflight","review") or writer.LIVE_MUTATION_ENABLED is True,"LIVE_WRITE_NOT_AUTHORIZED")
-        wire = Wire(channel,verifier,signer,common,deadline,budget,"vm")
+        _require_phase(scope,phase)
+        wire = Wire(channel,verifier,signer,common,deadline,budget,"vm",scope=scope)
         _vm_hello(wire)
         _serve_vm(phase,scope,protection,candidates,roots,wire,config)
         need(wire.receive("session-finish") == {"received":True},"final receipt not acknowledged")
         channel.check_idle()
     else:
-        need(phase in PHASES and (phase in ("preflight","review") or writer.LIVE_MUTATION_ENABLED is True),
-             "LIVE_WRITE_NOT_AUTHORIZED")
+        _require_phase(scope,phase)
         with transport._profile() as target:
             _same_host_key(target["fingerprint"],config)
             need(target["host"] == config["targetHost"],"SSH target differs from independent config")
@@ -618,7 +635,7 @@ def run(root,config,config_sha,source_check,read,directory,*,vm,phase):
                         "VM sudo/source readiness differs")
                     common = {"configSha256":config_sha,"scopeSha256":scope.sha256,"phase":phase,
                               "sessionNonce":secrets.token_hex(12),"vmNonce":vm_nonce}
-                    wire = Wire(channel,verifier,signer,common,deadline,guard,"mac")
+                    wire = Wire(channel,verifier,signer,common,deadline,guard,"mac",scope=scope)
                     wire.send("request",{})
                     _mac_hello(wire)
                     result = _serve_mac(phase,scope,protection,roots,wire,config,receipts)

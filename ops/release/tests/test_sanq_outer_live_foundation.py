@@ -296,7 +296,7 @@ class FoundationTests(unittest.TestCase):
             with self.assertRaisesRegex(outer.PerimeterRejected,"LIVE_WRITE_NOT_AUTHORIZED"):
                 ops._gate()
             read.assert_not_called()
-        self.assertFalse(writer.LIVE_MUTATION_ENABLED)
+        self.assertFalse(writer.live_mutation_enabled(None))
 
 
 if __name__ == "__main__":

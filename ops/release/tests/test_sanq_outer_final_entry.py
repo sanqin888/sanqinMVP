@@ -108,7 +108,7 @@ class FinalEntryTests(unittest.TestCase):
         self.assertIn("sudo -k -S -p SANQ_R4_SUDO_PASSWORD:",cli.REMOTE)
         self.assertNotIn("sudo -n",cli.REMOTE)
         self.assertNotIn("-c ",cli.REMOTE)
-        self.assertFalse(cli.writer.LIVE_MUTATION_ENABLED)
+        self.assertFalse(cli.writer.live_mutation_enabled(None))
 
     def test_wire_session_replay_is_rejected(self):
         a,b = os.pipe()
@@ -316,7 +316,7 @@ class CombinedPerimeterTests(unittest.TestCase):
         with outer.Journal(session.exit_root) as journal:
             self.assertEqual(journal.read("business-verified.json")["outcome"],
                              "PERIMETER_BUSINESS_CHECKS_PASSED")
-        self.assertFalse(cli.writer.LIVE_MUTATION_ENABLED)
+        self.assertFalse(cli.writer.live_mutation_enabled(scope))
 
 
 if __name__ == "__main__":

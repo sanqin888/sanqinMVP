@@ -80,7 +80,7 @@ class ObserverClock:
 
 class SignedTimerHandoffTests(unittest.TestCase):
     def setUp(self):
-        self.assertIs(cli.writer.LIVE_MUTATION_ENABLED, False)
+        self.assertIs(cli.writer.live_mutation_enabled(None), False)
         folder = tempfile.TemporaryDirectory(prefix="r4-p7b-test-")
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
@@ -385,7 +385,7 @@ class SignedTimerHandoffTests(unittest.TestCase):
                 self.assertFalse(thread.is_alive(),"timer peer failed to terminate")
             vm_error = outcomes.get_nowait()
 
-        self.assertIs(cli.writer.LIVE_MUTATION_ENABLED,False)
+        self.assertIs(cli.writer.live_mutation_enabled(self.scope),False)
         for name,raw in self.original_files.items():
             self.assertEqual((self.root/name).read_bytes(),raw)
         return SimpleNamespace(mac=mac_error,vm=vm_error,sent=sent,manual=manual,

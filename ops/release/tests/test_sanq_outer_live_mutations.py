@@ -235,7 +235,7 @@ class ControlledOperationTests(unittest.TestCase):
         self.assertTrue(host.observe().old_workers_drained)
         self.assertTrue(host.observe().origin_ok)
         self.assertTrue(host.observe().public_ok)
-        self.assertFalse(writer.LIVE_MUTATION_ENABLED)
+        self.assertFalse(writer.live_mutation_enabled(self.scope))
         with outer.Journal(self.roundroot) as journal:
             receipt = journal.read("isolation-complete.json")
             self.assertFalse(receipt["canExecute"])
@@ -321,7 +321,7 @@ class ControlledOperationTests(unittest.TestCase):
         fake_original_lease = object.__new__(writer.OriginalLockLease)
         candidate = writer.BoundedLinuxMutations(self.scope, grant,
                                                   fake_original_lease, original_root, self.roundroot)
-        self.assertFalse(writer.LIVE_MUTATION_ENABLED)
+        self.assertFalse(writer.live_mutation_enabled(self.scope))
         with self.assertRaisesRegex(outer.PerimeterRejected, "LIVE_WRITE_NOT_AUTHORIZED"):
             candidate.create_candidate(self.scope.candidate_names["api"], self.raw["api"])
         with self.assertRaisesRegex(outer.PerimeterRejected, "LIVE_WRITE_NOT_AUTHORIZED"):
