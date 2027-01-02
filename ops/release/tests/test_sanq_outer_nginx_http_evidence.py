@@ -179,7 +179,7 @@ class WorkerDrainTests(unittest.TestCase):
             self.assertEqual(steps, [("intent","nginx-reload"), "prepare",
                  ("run", ("/usr/bin/systemctl","reload","nginx.service"), 30),
                  "returned", ("intent","worker-drain"), ("ack","nginx-reload"), "drain"])
-            self.assertFalse(writer.LIVE_MUTATION_ENABLED)
+            self.assertFalse(writer.live_mutation_enabled(None))
 
     def test_drain_deadline_never_writes_pass(self):
         with tempfile.TemporaryDirectory() as temp:

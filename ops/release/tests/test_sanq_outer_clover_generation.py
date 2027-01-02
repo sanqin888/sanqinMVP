@@ -171,7 +171,7 @@ class CloverHandoffTests(unittest.TestCase):
             ops.start_clover(self.pin.container_id)
             wait.assert_called_once_with(ops._probe, self.pin.container_id, ops._gate)
         self.assertTrue(exit.current(self.restarted)["State"]["Running"])
-        self.assertFalse(writer.LIVE_MUTATION_ENABLED)
+        self.assertFalse(writer.live_mutation_enabled(self.scope))
 
     def test_exact_handoff_reopened_and_original_pin_unchanged(self):
         self.assertTrue(self.isolator.current(self.before)["State"]["Running"])

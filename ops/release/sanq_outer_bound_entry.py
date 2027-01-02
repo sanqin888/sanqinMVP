@@ -8,6 +8,7 @@ import contextlib
 import dataclasses
 import datetime as dt
 from pathlib import Path
+import stat
 
 import sanq_outer_live_mutations as writer
 from sanq_outer_perimeter import (Journal, Scope, need, canonical, digest, _utc,
@@ -30,6 +31,29 @@ def _paths(scope, nonce):
     round_root = Path("/root") / ("sanq-r4-perimeter-" + scope.round_id)
     admission = Path("/root") / ("sanq-r4-admission-" + scope.round_id + "-" + nonce)
     return round_root, admission
+
+
+def _round_admissions(scope):
+    """Read all consumed admissions for this round under the original lock pair."""
+    root = Path("/root")
+    info = root.lstat()
+    need(stat.S_ISDIR(info.st_mode) and info.st_uid == info.st_gid == 0
+         and stat.S_IMODE(info.st_mode) == 0o700, "untrusted admission parent")
+    prefix = "sanq-r4-admission-" + scope.round_id + "-"
+    return {p.name for p in root.iterdir() if p.name.startswith(prefix)}
+
+
+def _unconsumed_round(scope):
+    root, _ = _paths(scope, "0"*24)
+    preview = root.parent / ("preview-" + scope.round_id)
+    need(not _round_admissions(scope) and not root.exists() and not root.is_symlink()
+         and not preview.exists() and not preview.is_symlink(), "round already consumed")
+
+
+def _require_exit_admission(scope, original_nonce):
+    _, original = _paths(scope, original_nonce)
+    need(_round_admissions(scope) == {original.name},
+         "independent exit admission already consumed or ambiguous")
 
 
 def _candidate_paths(scope):
@@ -65,10 +89,12 @@ def vm_witness_original(scope, mac, candidate_raw, verifier, sign_vm, locks, *, 
     configuration. Does not mutate production, mint an operator approval or
     create any formal installation record.
     """
+    writer.require_live_round(scope)
     need(type(scope) is Scope and type(verifier) is PinnedOpenSSHVerifier
          and type(locks) is writer.OriginalLockLease and locks.check() is True
          and type(history) is R3History,
          "VM witness requires pinned trust and both original locks")
+    _unconsumed_round(scope)
     now = dt.datetime.now(dt.timezone.utc)
     m = _verify_mac(scope, mac, verifier, ssh_pin, now)
     protection = read_protection(scope)
@@ -219,7 +245,7 @@ def open_bound_session(scope, evidence, mac, vm, approval, verifier, channel, si
     fixed authenticated SSH pipe and signer lifetime. Actual R3 foundation
     checks, trust provisioning and final activation remain release blockers.
     """
-    need(writer.LIVE_MUTATION_ENABLED is True, "LIVE_WRITE_NOT_AUTHORIZED")
+    writer.require_live_round(scope)
     need(type(verifier) is PinnedOpenSSHVerifier and type(channel) is PipeFrames
          and type(history) is R3History,
          "unbound root trust or transport")
@@ -232,8 +258,11 @@ def open_bound_session(scope, evidence, mac, vm, approval, verifier, channel, si
             need(_historical_grant(scope, mac, vm, original_isolate_approval,
                                    verifier, ssh_pin) == round_root,
                  "exit does not bind original isolation")
+            original_nonce = _original(original_isolate_approval.raw, "approval")["nonce"]
+            _require_exit_admission(scope, original_nonce)
         else:
             need(original_isolate_approval is None, "unexpected historical approval")
+            _unconsumed_round(scope)
         action_root = round_root if grant.action == "isolate" else round_root / ("exit-" + grant.nonce)
         # The original action receipt is always created by the existing core.
         need(not action_root.exists() and not action_root.is_symlink(), "action already consumed")
@@ -256,7 +285,7 @@ def open_bound_session(scope, evidence, mac, vm, approval, verifier, channel, si
 def prepare_mac_peer(scope, protection, evidence, mac, vm, approval, verifier,
                      channel, sign_mac, check_peer, private_root, *, ssh_pin, review=None):
     """Bind the corresponding Mac side without opening SSH or accepting peer keys."""
-    need(writer.LIVE_MUTATION_ENABLED is True, "LIVE_WRITE_NOT_AUTHORIZED")
+    writer.require_live_round(scope)
     need(type(verifier) is PinnedMacOpenSSHVerifier and type(channel) is PipeFrames,
          "unbound Mac trust or transport")
     check_peer()

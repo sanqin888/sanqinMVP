@@ -1,5 +1,72 @@
 # Runtime R4-P4-C 最终入口与现场验收合同
 
+## 2027-01-02 UTC — R4-P7-C 单轮源码候选实施（本地待审，CI PENDING，现场 NO-GO）
+
+用户已明确授权限定三项受信源码的源码实现及配套回归、现场辅助工具，尚未授权此次远端提交、双端归档/激活或真正现场操作。基线 `dev@0e198ebbfaed109999e406ff7378896583a05713`（P7-B PR #3155 / CI #8044 已全绿）。固定候选 round：`17e2e1fd2060d52676695f94`；不复用 P6-D 或其他历史轮次。以下旧方案小节保留为设计历史，若有“待源码授权/未生成 round”以本节为准。
+
+- 受信 22 项仅改变 `sanq_outer_live_mutations.py`、`sanq_outer_session_cli.py`、`sanq_outer_bound_entry.py`。候选源码硬开关为 True，但必须是 exact Scope + 固定 round；其他轮次、无 Scope、主开关 False 均拒绝。实际 VM/Mac phase、绑定入口、逐动作 writer 均独立 gate；双方 hello 和 preflight 报告有效 gate。签名、时限、原双锁、Protection、rclone 严格指纹及原动作白名单保持不变。VM 持锁检测 durable admission/round/preview，拒绝跨 nonce 消费；exit 必须绑定原 isolate admission，已有任何额外同轮 admission 即拒绝。不能把源码 gate 当成操作授权。
+- 外置 `sanq_outer_p7_field_prepare.py` 使用精确固定 launcher、独立审阅的 candidate Git commit/manifest、旧 P6-D archive、旧 P6 helper SHA；只接受正好三项差异。禁止自动创建快照、运行 Protection、操作 Timer 或审批。提供 270min 计划/budget、precheck/arm/materialize、五个固定 Mac phase、create-only attempt/result、VM incident 只读观察和受限 recover-original；若没有任何 root admission/round/preview、原外围及 paused Timer 被真实重核，允许无签名或仅完整验证 VM witness bundle 的事故分类进入单独人工确认的观察路径。复核 incident SHA、创建事故 attempt 标记后才提示另一个 VM terminal 一次性人工 start；其他/未完成/已消费 exit 均不可自动恢复、不可重放动作、不承诺 signed exit 或最终业务 PASS。实际未知状态可能直接拒绝输出结果；保留原件。需要现场另行核准具体工具字节、证据、独立授权与窗口。
+- 补充 `test_sanq_outer_p7_field_admission.py`（12 个隔离测试方法；gate/错轮、wire 绑定、入口拒绝、跨 nonce 消费、预算、工具回执与事故分类），适配既有关闭态回归；保持真实 signed SSH lab 的独立 synthetic Scope 有效 gate 为 False（无 Scope 也拒绝），现有 lab 用例不删。新增测试同时进入固定 CPython 3.14.10 CI lane 和通用 release discovery。当前仅静态审阅，CI 尚未运行；尚未证明实际完整 _serve_mac/_serve_vm 正向写入及事故恢复端到端，不人为制造生产故障。
+- 原 19 项受信源码、固定 launcher/交付成员、正式 installer、sudoers、生产 Timer、实际入口/历史档、严格 rclone、DB/应用/依赖保持不变。候选未安装，**实际生产入口 LIVE_MUTATION_ENABLED 仍 False**；canExecute=false、restoreProven=false、G5 NOT RUN、D4/Drive DB DEFERRED、PRODUCTION NO-GO；不晋级 main、发布 image 或部署。待用户授权提交 PR→dev、两套实际 CI 全绿后才编制 exact Git 22-source manifest 和双端切换材料；切换、写入现场和关闭候选另行独立授权。
+
+## 2027-01-02 UTC — R4-P7-C 正式外围隔离与独立安全退出准入方案（本地待审，待源码授权）
+
+前置 P7-B [PR #3155](https://github.com/sanqin888/sanqinMVP/pull/3155) final head `1181fb721c3b7c3b45913bad7f1faba5111fa3dd` / [CI #8044](https://github.com/sanqin888/sanqinMVP/actions/runs/53250687683) 实际 SUCCESS（10/10 jobs；3.14.10 lane 新增 12/12、system Python 与 3.10 release discovery 各 2185/2185），已 squash 合并 `dev@0e198ebbfaed109999e406ff7378896583a05713`。下方 P7-B 的本地待审/CI PENDING 为历史。正向现场仍仅 P6-D read-only/preflight 与独立恢复 CLOSED；P7-B 是 fixture CI，非正式退出现场证据。
+
+### 1. 现有门禁与授权边界
+
+| 实际源码 | 静态结论 |
+| --- | --- |
+| `sanq_outer_launch.py` | 固定独立 launcher 的 config 源清单恰为 22 项；Scope SHA、两个 candidate SHA、目标、双签名 trust pin 与 sourceCommit 绑定；VM 只读入 root 私有目录的核验字节。不改变 launcher、config schema、固定 SSH/sudo 命令或安装合同。 |
+| `sanq_outer_session_cli.py` `run/_vm_hello/_mac_hello` | 双端 witness/isolate/exit 要 gate=true，preflight/review 本身只读；握手检查同一 gate，review 仍须原始签名 bundle/admission。 |
+| `sanq_outer_bound_entry.py` `open_bound_session/prepare_mac_peer` | gate=true 之外须 pinned verifier/transport/history、原双锁、Protection、fresh Foundation、log anchor、独立 grant 与 create-only admission；exit 必须绑定历史 isolate approval，并禁止消费既有 action root。 |
+| `sanq_outer_live_mutations.py` `_gate/_run/_intent` | gate=true 之外，逐动作检查真实 WorkerDrain/TaggedProbes/Foundation、grant 有效性、admission、双锁、root、Protection/pins、可信路径、命令及持久意图白名单。 |
+| `sanq_outer_field_prepare.py` / signed transport lab / tests | P6 helper 明确要求 gate=false、旧 source/manifest、空 signed receipts；lab 和多项回归明确断言 gate=false。直接全局翻转一个常量会改变所有合法新 Scope 的准入，且与原 helper/test 合同冲突；不得删断言、放宽门禁或借临时补丁执行。 |
+
+建议不是裸改 True，更不是通过 env/CLI/monkeypatch/忽略 CI 来绕过。**待独立授权的最小方案**：仍保留全局硬 gate，在一份可审计、仅用于首轮现场的受信源码候选中，明确启用 gate 并增加固定单轮限制（新随机 round ID 在编制候选前分配，尚未生成；不把动态 Protection/Scope 摘要预写死）。所有三层既有 gate 同时要求该唯一 round，适用 witness/isolate/exit；review/read-only 行为保持原约束，exit 在历史保护窗口结束后仍可通过原独立审批救济，但不得再 isolate。新 round 不是签名授权；必须继续满足原全部签名、时限、历史、锁、Protection、逐动作和一次性回执 Guard。候选只允许 Nginx 原合同/Clover 精确 stop/start/退出，不允许 install/Runtime START/迁移。不能仅在外置 helper 限制 round；根写入层必须独立拒绝错轮。候选如要改变 gate 必须通过正式受权的源码 PR 与全 CI，之后才可现场安装该独立入口；关闭候选须同样经过精确来源/独立核验，不能手改现场字节。建议实际修改范围仅 `sanq_outer_live_mutations.py`、`sanq_outer_session_cli.py`、`sanq_outer_bound_entry.py`（22 项中最多这三项；具体差异待授权），相关测试及外置 prepare/audit 工具独立审阅；其余 19 项、固定 launcher、installer、sudoers、交付清单及应用 image 不动。正常关闭态和错轮/旧轮拒绝必须继续有实际回归；开启候选的测试只在隔离目录与受控适配器中验证，不执行生产指令。备选：保持当前 False，只做隔离验证（无法完成生产正式隔离/复业）；不推荐无 round 限制的全局 True 或新通用 root 入口。此为设计提案，不是已经实现/授权的 gate。
+
+CI 的额外约束：`runtime-r4-p6b-signed-ssh-lab.yml` 对 session CLI 改动触发（真实 stock hosted Jammy loopback lab），不能只检查普通 ci。该 lab 入口与 forced peer 均显式要求 False；开启候选须先审阅其 synthetic 轮次如何保持有效门禁关闭，并证明不可能进入现场 writer，仍跑原 14 项和新增错轮拒绝，不可直接删除 False 检查、让 lab 在可写 Scope 下运行、跳过 workflow 或仅测试旧 transport。既有回归中的关闭态断言同样须有等价且不减弱的隔离验证；若无法在保持现有 hard gate 和原 lab 安全约束时通过全部 CI，停在 NO-GO 并另审方案。此处尚未决定具体测试实现。
+
+真正准入前还需解决两个观察缺口：P7-B 真实 helper 组合尚非 `_serve_vm/_serve_mac` 全链；P6-C 真 SSH lab 是 synthetic body。候选 CI 应覆盖实际入口 gate 一致、错轮/旧轮、错 scope/config、原锁/证据/签名、完整隔离/退出合成 Host 的组合、动作消费/中断和完成回执；尤其在 MAC timer-authorized 后 CLI 输出人工提示前的外部 race 不可声称硬性排除（信任操作员，不提前执行）。不用生产制造故障；真实现场只做一次正向，事故按实际观察另审。不改变 30min/24min/20min/300s 等硬限。
+
+### 2. 候选与提前布置
+
+1. 源码授权前先完成此设计审阅；候选通过实际 CI 后，由准确合并 commit 的 Git 对象离线提取逐文件 SHA256/manifest，不以随意 checkout 或运行期变量代替。entry sourceCommit 与原安装 sourceSha/Retention/Kit 是不同身份；不得修改原安装 source f8d971c5 或冒称更新了 runtime。
+2. 新外置 helper 必须明确区分关闭态、启用候选、首次 preflight、witness/isolate/review/exit 和独立事故观察；不替 signer 自动批准、自动重试、调用任意 shell 或自动 start Timer。新工具须预审/绑 exact SHA、保留 closed rounds、检测双端原件/历史归档；不得复制 P6 helper 的 recover 到已有签名收据的现场。先准备候选但不激活，旧 P6-D 私有根、round/receipts/config、P6-A 与更早 reference 原样保留，另获归档/激活授权；原固定 launcher/trust/key/pin 校验不变。双端签名角色及 SSH agent 有效期必须覆盖计划，必要时在各实际阶段前独立确认身份/口令，不在日志持久化秘密。
+3. 现场窗口前重新确认原外围、真实三 Timer 完整时钟、无 jobs/服务运行、严格 rclone 指纹、当前固定候选 api/web bytes 及 Nginx original/maintenance effective digest；旧 P6-D digest 仅作参考，不把变化的新文件冒认旧值。先审阅候选和安装状态，再使用新 round fresh 手工 AWS snapshot（root）/独立 sanq-operator witness、fresh prewindow（不超过 900s；witness 顺序按 builder）及一次原 R3 Protection，DB 额外完整回读继续 DEFERRED。每次独立核准证据原件与新 SHA，禁止沿用旧 Shell digest。
+4. 新 Protection 完成后 create-only 双端 Scope/Config、候选文件、同一 config/source/manifest/SHA、两个 trust pin；真实 preflight 须完整 signed finish/SSH exit 0，结果 gate 状态应等于已授权候选，canExecute=false。若候选或预算不符，不进入 witness。审批每阶段独立；现场授权不由 CI 或源码授权替代。
+
+### 3. 现场窗口及实际执行顺序（规划，非执行命令）
+
+保守预算 35min Protection + 10min 双端制备 + 5×30min 会话上限（preflight、witness、isolate、review、exit）+ 5×1min 交接 + 60min 独立事故预留 = 260min。建议为新轮至少预留 270min（额外 10min 操作余量），结束距首个实际自然 Timer 触发严格大于 120s；另核最大 Scope 8h，Scope end=protectionStop、总窗口末 60min 独立应急。所有可提前动作在窗口外准备，进窗口前须实际观测三服务 idle/success、无 jobs；基准 UTC 07:30/08:30/09:30 不是实时钟保证，必要时等三者完成后选择新窗口。不得修改 Timer、设临时 stamp 或拖长原 deadline 换时间。
+
+关键子预算：Mac intent 首次签发即开始最多 30min grant 生命周期，VM witness 和 isolate approval 的期限取最早者；isolate 的 wire/alarm 在两端绑定必须至少剩余 1440s，故 intent → isolate 双端 bind 实际少于 6min；建议操作目标 4min 内完成交接/审批（预留 ~2min，仍以实际 deadline/报警器为准，不是新的代码门槛）。若不能满足，不进入 isolate，也不重发 intent。独立 review 用历史有效时点，不复用 isolate grant；exit 签批新 nonce、绑定 fresh review，wire/alarm 至少余 1200s，Timer catch-up 最多 300s，之后必须有 fresh Origin/Public business probes 和最终收据/SSH EOF/exit0 的余量。保护期满不等于可以继续正常现场，不自动延时；原 exit 历史授权语义保留但超计划仅事故事项独立授权。
+
+| 一次性步骤 | 正向证据与停止条件 |
+| --- | --- |
+| preflight | source/config/Scope/Protection/原锁/原外围/log anchor；真实结果与配置 gate 一致，exit0；任何失败保持原件。 |
+| witness | 交互确认 WITNESS 新 round；Mac consumed intent、VM witness/evidence 双端原件、签名与 SHA、WITNESS_RETAINED、exit0；时间不足禁止 isolate。 |
+| isolate | 独立 ISOLATE nonce 审批、同一原件和有效期、持久 admission；候选预览/独立链接切换/语法/reload/worker drain/Clover stop、16 项 Origin + 16 项 Public 矩阵与日志绑定，PERIMETER_ISOLATED、exit0；不开始安装。 |
+| review | 新 SSH 只读核历史 admission、原件/实际状态，双端持久 signed review；正向必须 ISOLATED，异常其他分类只按下一节处理；UNKNOWN 拒绝。 |
+| exit | 新 nonce 及准确 review 的 EXIT 独立确认；恢复原链接/full Nginx digest/worker drain、Clover 新代际、perimeter-restored 持久回执（此刻未证明复业）；另签 paused clock/restore request，VM 持久 ACK 后仅一次人工 start 三 Timer，观察 300s 内稳定 idle/paired catch-up、双端 catch-up 原件及最终摘要 ACK；fresh 原 Origin/Public 矩阵与日志对齐、业务回执 PERIMETER_BUSINESS_CHECKS_PASSED、signed session-finish 和实际 SSH exit0。仅外围复业验收，canExecute=false、restoreProven=false，既有候选文件与轮次证据保留，不自动清除。 |
+
+### 4. 失败恢复矩阵（授权前必须有可审阅事故方案）
+
+| 已实际观测的边界 | 准入/处置 |
+| --- | --- |
+| Protection 前，或原 R3/材料/preflight 失败且无任何签名写阶段证据 | 原文件/标记保留。只在独立复核原外围与三 Timer 实际状态、原双锁、严格 Protection 及真正无 signed receipts 后，经额外授权使用符合新候选的独立 observer；不能直接信任旧 gate=false 工具、猜测已暂停/已恢复。 |
+| witness 已消费、无 isolate admission | 保留 signed bundle/不补签不重发；须另审只读证明无写入、真实原外围及 Timer 状态。原 P6 recover 的 receipts_empty 会拒绝；**当前缺少这一分支的已验证现场事故入口，必须在候选计划中解决，未通过则 NO-GO**。 |
+| admission 已创建、原 round journal 缺失或不完整 | 原 `historical_exit_review` 需要 journal 和原持久 admission；缺失/未知不得伪造或补回执。隔离现场、保存现状、独立事故审查。不能自动进入标准 exit。 |
+| 原 journal 存在、独立 review 为 NO_MUTATION / INTENT_ONLY / LINK_PARTIAL / ISOLATED_UNVERIFIED / ISOLATED | 非正向分类不可报隔离成功；只有实际 fresh review 种类/原件完整、合格的新 exit approval、无已消费 exit 时才可走原独立安全退出；不重放 isolate。 |
+| UNKNOWN、外部漂移、候选/关键命令 ack 不明、原锁不能取得、existing exit root | 停止全部写入；保留原件/真实状态，不重放，不自动 reload/start/恢复快照，不清 receipt。独立事故方案须按实际分类和用户授权；若旧机仍可能写入，不切另一个实例。 |
+| exit 写入后断线、Timer 未授权/已授权但未确认、或 catch-up/最终 ACK/business/SSH 未完成 | 不重复 exit，不凭 MAC 单侧返回或 VM 单侧记录判断 PASS；独立复核实际 timer/service clock、原外围/Clover/log/双端原件，最多在可证明未执行且另获准确授权的事故方案下恢复；若发生 UNKNOWN，先保留、停手，不自动 start/reload。明确已执行 Timer 不重复 start；业务验证未完成不宣布复业。 |
+
+P7-C 审查结论：源代码不存在自动恢复全部 UNKNOWN 的保证；60min 只是观察/事故评估预留，不承诺自动恢复。真正写入候选前应先交付隔离异常回归并审阅上述事故路径的独立只读核验/人工授权手册（特别是已消费 witness 但无 admission、及已消费 exit 后的现场恢复）；不能假装 P6 recover 可覆盖。正常完成后双端保存全部原件、精确证据 digest、时间窗和实际退出码，现场只读核原锁/外围/Timer 与日志；现场退出结果不等于快照恢复证明或正式安装许可。原件留存后另行授权归档启用候选、恢复经核验的关闭态入口或等效经 CI 审阅的关闭候选，确认旧 round 永久 CLOSED。禁止删档或回退到旧已消费轮次。
+
+### 5. 本批状态与下一授权
+
+本批仅静态审查及五份文档记录，未实施上述方案、未生成 round 或候选、没有新现场窗口、未执行测试/lint/build、未提交推送。下一决策：是否授权三项限定受信源码中的最小单轮 gate/一致性修改及配套隔离回归和外置工具/事故方案（先本地审阅，CI 后才可讨论材料激活和现场单独授权）。正式安装器、固定 launcher/交付成员、sudoers、原 rclone 严格指纹、其余源、依赖/DB、历史原件不改，生产 live gate 仍 False，G5 NOT RUN、D4/Drive DB DEFERRED、PRODUCTION NO-GO；不晋级 main、不发布 Image、不部署。
+
 ## 2027-01-02 UTC — R4-P7-B 签名 Timer 恢复交接组合回归（本地待审，CI PENDING）
 
 P7-A 已经 PR #3154 / CI #8042（最终 head `42ac1dd6590cd7d2fcbf4f4c9336548e09680522`）全绿并合并；本批基线 `9bb22989bcd6e52a7841e7edbf9443fad21cd8d1`。P7-B 是本地待审的隔离回归增量，尚无本批 CI PASS，不代表正式出口或生产准入。
