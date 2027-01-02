@@ -1,5 +1,16 @@
 # SanQ 项目持续工作日志
 
+## 2027-01-02 UTC — R4-P7-B 签名 Timer 恢复交接组合回归（本地待审，CI PENDING）
+
+P7-A 已经 PR #3154 / CI #8042（最终 head `42ac1dd6590cd7d2fcbf4f4c9336548e09680522`）全绿并合并；本批基线 `9bb22989bcd6e52a7841e7edbf9443fad21cd8d1`。P7-B 是本地待审的隔离回归增量，尚无本批 CI PASS，不代表正式出口或生产准入。
+
+- 新增 `ops/release/tests/test_sanq_outer_signed_timer_handoff.py`：12 项签名 Timer 交接组合回归（临时 Ed25519、真实双向 pipe/Wire、实际 Journal、真实 helper、模拟人工及观察时钟）。
+- `.github/workflows/ci.yml` 仅为现有 CPython 3.14.10 离线 lane 添加一个测试调用；现有 system Python / 3.10 discovery 不变。
+- 同步最终入口验收、外围隔离/退出合同、工具交付合同、暂停恢复计划；详细矩阵参阅 [最终入口与现场验收](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。
+- 本地静态审阅，不执行仓库测试/lint/build；本批 CI PENDING。fixture 不证明正式退出全链或真实生产现场。
+
+生产门禁保持 `LIVE_MUTATION_ENABLED=False`，G5 NOT RUN，D4 / Google Drive DB 额外完整回读 DEFERRED。未改 22 项受信源码、正式安装器、固定交付成员、sudoers 或生产运行状态；不晋级 main、不发布镜像。下一阶段需要独立审查及授权。
+
 ## 2027-01-02 UTC — R4-P7-A 正式外围隔离/独立退出准入审计（本地待审）
 
 前置文档 [PR #3153](https://github.com/sanqin888/sanqinMVP/pull/3153) head `434d14b95801f04350cf5101584e2bc19cfba257` / [CI #8040](https://github.com/sanqin888/sanqinMVP/actions/runs/53245876291) SUCCESS（文档范围 1 成功 / 9 跳过），合并 dev `ef893685be1e096afddbf3f1ef229454c6652cbb`。P6-D 真实正向只读及独立 Timer 恢复 FIELD_VERIFIED / CLOSED。新分支 `docs/runtime-r4-p7-readiness` 静态核对正式 witness/isolate/review/exit 与分层 live gate、完整组合证据缺口；P6 外置 helper 强制 gate=false，仅支持一次 preflight 和未改变外围的独立恢复，不可当正式 signed exit。原 witness/intent 最长 30min，isolate 准入 24min，不能沿用原 136min 准备窗口或延长 grant；完整组合先独立规划预算/材料/故障处置。优先补齐隔离非生产 fixture 内实际 signed Timer handoff 组合及异常验证，再另行审阅并授权 gate/新受信材料/真实现场写入。当前仅增补 P6-D CLOSED round `7cb5271deeb6c197cb699b9b` 到外置 helper 的拒绝集及 1 项原 plan 不能进入 host action 回归，原 pin、预算、22 受信源、固定交付成员、安装器、sudoers、CI、依赖与 DB/业务边界不改；现场副本未换、项目测试/CI 未运行、未提交推送。LIVE_MUTATION_ENABLED=False、canExecute=false、restoreProven=false、G5 NOT RUN、D4/Drive DB DEFERRED、PRODUCTION NO-GO，不晋级 main、不发布 Image。详 [R4-P7-A 准入审计](../runbooks/Runtime-R4-P4C-最终入口与现场验收.md)。
