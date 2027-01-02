@@ -1,5 +1,31 @@
 # Runtime R4-P4-C 最终入口与现场验收合同
 
+## 2027-01-02 UTC — R4-P7-B 签名 Timer 恢复交接组合回归（本地待审，CI PENDING）
+
+P7-A 已经 PR #3154 / CI #8042（最终 head `42ac1dd6590cd7d2fcbf4f4c9336548e09680522`）全绿并合并；本批基线 `9bb22989bcd6e52a7841e7edbf9443fad21cd8d1`。P7-B 是本地待审的隔离回归增量，尚无本批 CI PASS，不代表正式出口或生产准入。
+
+新增 `ops/release/tests/test_sanq_outer_signed_timer_handoff.py`，用临时 Ed25519 密钥、真实 OpenSSH 签名/验签、双向匿名 pipe 上的真实 Wire/PipeFrames、实际 signed round 绑定、MAC/VM Timer helper 和 Journal 持久原件，连接 Timer 请求、签名批准、VM 持久确认、人工启动提示、恢复观察、MAC 最终签名帧确认。使用隔离临时目录、模拟 TTY 人工操作及虚拟 observer 时钟；不运行 systemctl、不连接生产 SSH、不使用生产签名私钥。正向验证双端原始批准/签名、恢复观察原件和最终摘要绑定，`canExecute=False`、`restoreProven=False`，并验证虚拟时钟中的稳定空闲观察。
+
+| 回归 | 隔离预期 |
+| --- | --- |
+| 三个 Timer 无新触发 | 双端签名交接成功，真实摘要绑定 |
+| 配对 catch-up（含排队、未完整服务时钟） | 等待完成后观察、稳定空闲才确认 |
+| 错误批准内容 / 错误批准签名身份 | VM 不给持久成功确认 |
+| 批准前提前人工启动 / paused clock 漂移 | 拒绝持久确认 |
+| 错误 VM 持久 ACK | MAC 不提示人工启动 |
+| 错误观察内容 | MAC 不保留成功观察、不发送成功 ACK |
+| 错误最终 ACK | 双端已有原件保持，VM 拒绝完成，MAC 单侧返回不代表整体通过 |
+| VM 持久确认后断连 / 无启动超时 | 保留批准，不宣告成功 |
+| 人工启动后原锁漂移 | 拒绝成功 |
+
+共 12 项；在现有 system Python、3.10 全量 discovery 覆盖之外，CI 增加现有 CPython 3.14.10 离线 lane 的显式测试调用。仅做静态源码与语法核对，未在 MCP 工作区执行测试、lint、build，结果由本批 GitHub Actions 决定。
+
+边界：这里不是完整 `_serve_mac/_serve_vm` 正式退出链、实际 VM root 信任验证、真实 Mac/VM SSH、systemd 或生产外围现场恢复；虚拟时钟不等于真实墙钟测量。提前启动回归覆盖批准被接受前的变化，不证明 VM ACK 发送至 MAC 提示之间任意外部人工竞态都可排除。不得把这些 fixture 或历史 P6-D 证据升级为正式 witness/isolate/exit 现场 PASS。
+
+22 项受信源码、原固定启动器/交付成员、安装器、sudoers、严格 rclone 指纹和既有生产镜像均未改变；`LIVE_MUTATION_ENABLED=False`，生产 NO-GO，G5 NOT RUN，Google Drive DB 额外完整回读及 D4 继续 DEFERRED。不晋级 main、不发布 image、不发起现场动作。
+
+本批必须先经用户审阅、PR 全部 CI 通过并合并，之后复审正式门禁变更、完整退出异常边界与真实现场材料/验收计划；任何新增受信源码修改和生产操作均另行授权，不能因本批 CI 通过自动启用生产写入。
+
 ## 2027-01-02 UTC — R4-P7-A 正式外围隔离/独立退出准入审计（本地待审，生产门禁关闭）
 
 [PR #3153](https://github.com/sanqin888/sanqinMVP/pull/3153) final head `434d14b95801f04350cf5101584e2bc19cfba257`，[CI #8040](https://github.com/sanqin888/sanqinMVP/actions/runs/53245876291) 实际 SUCCESS（文档范围 1 成功 / 9 按范围跳过），squash dev `ef893685be1e096afddbf3f1ef229454c6652cbb`。下方本地待审/未提交是历史；R4-P6-D FIELD_VERIFIED / CLOSED，非完整隔离/退出 FIELD_VERIFIED。根据现有合同开启 R4-P7-A readiness audit，不代表已授权 live gate 变化。
