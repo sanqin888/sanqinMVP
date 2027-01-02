@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
-"""P6-A field preparation only; separately reviewed, NOT a launcher/Kit member.
+"""P6-D field preparation only (P6-A workflow, new reviewed source pins).
+Separately reviewed, NOT a launcher/Kit member.
 
 The operator must verify this file's exact SHA independently before execution.
 No Protection, AWS, backup, isolation, install, service or Timer writer here.
@@ -20,8 +21,8 @@ import sys
 import time
 
 
-SOURCE_COMMIT = "6144cfc952039df6ee7bf33bb396645359a1c37c"
-MANIFEST_SHA = "d70e003fcec1b1b93cb77b2dfc450cdf5cfd69147af52c2588819da53d7fc783"
+SOURCE_COMMIT = "d79bab797d598cc092fe870a2f43fce316d1374e"
+MANIFEST_SHA = "1f397d21b8c3199ad6b20caefdd24b0d47950704eda62b246365855ac57dca2e"
 LAUNCH_SHA = "8faf27ad06477862f421c7b346ef7eab1a44bc18a191c428fa3aeccb11c163c1"
 OP_TRUST = "aa764b09b5f47b4f100b199c84cefe7273cc9f8983e13c37b9f41d5c52419971"
 VM_TRUST = "e075dd53175cb072dd1f0eb9db818398e49ff38a8219ea20d28bb2305e908d07"
@@ -39,7 +40,8 @@ OLD_CONFIG = "bb5b7ae405ae098b06f9111f32717787337129bc4dad6e95fd610f59b0f20ec3"
 OLD_SCOPE = "02f1ea94f45c667800b12098856ff09838aa96f6e4c5a8b0b4e2d730c5f87f4e"
 CANDIDATE_SHA = {"api":"f6f9931cf1ffe47f18d337c6cfe61c4b2ca4d03593446fe2c13a8ed606f70805",
                  "web":"c307da4fd4edc987c94b3fa602e63425f8b78720ba78f78021e9499e11be765f"}
-CLOSED_ROUNDS = {"b3ed3797f1e6c933aa3d0a67", "b2a0675277bfa9b7dfff7ac9", "59c5a0f2bb6d27cba8b1adce"}
+CLOSED_ROUNDS = {"b3ed3797f1e6c933aa3d0a67", "b2a0675277bfa9b7dfff7ac9",
+                 "59c5a0f2bb6d27cba8b1adce", "1609c47875f90a284eefe447"}
 MAC_PYTHON = Path("/Library/Frameworks/Python.framework/Versions/3.14/bin/python3.14")
 VM_PYTHON = Path("/usr/bin/python3")
 VM_ROOT = Path("/opt/sanq/perimeter-entry")

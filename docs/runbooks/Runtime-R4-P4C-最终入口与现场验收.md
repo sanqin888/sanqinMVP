@@ -1,5 +1,33 @@
 # Runtime R4-P4-C 最终入口与现场验收合同
 
+## 2027-01-01 — R4-P6-D 新协议现场准入准备（本地候选 / CI PENDING / FIELD PENDING）
+
+### P6-C 合并及精确来源审计
+
+[PR #3151](https://github.com/sanqin888/sanqinMVP/pull/3151) final head `84fc8e35e298ed20e3165110cb22b7fe74758135`，[主 CI #8036](https://github.com/sanqin888/sanqinMVP/actions/runs/53205942517) SUCCESS（适用作业成功，未受影响 lane 按范围跳过），[独立 hosted Jammy SSH/Ed25519 lab #3](https://github.com/sanqin888/sanqinMVP/actions/runs/53205942526) SUCCESS。逐项核实 14/14 原回执：preflight/review synthetic 正向均 signed result + finish + rc0 / 双 EOF；四个无效 hello ACK 均 helloAccepted=false、ackObserved=false，不进入结果阶段；原六个早期失败拒绝成功，nonzero/trailing 虽有 finish ack 仍拒绝客户端成功；不以 peer terminal 代替实际动作证明。14/14 intentPreserved=true、canExecute=false，最终 `R4_P6C_ISOLATED_SIGNED_HELLO_SSH_LAB_PASS; CAN_EXECUTE_FALSE`。已 squash merge dev `d79bab797d598cc092fe870a2f43fce316d1374e`。下方 P6-C 的 CI PENDING 为历史；只宣布非生产 signed transport lab PASS，实际新协议 FIELD PENDING。
+
+从 GitHub 按两份完整 commit 取回 22 个源及独立 launcher 的原始 base64 blob；逐个重算 Git blob SHA-1（含 header/size）和 SHA256、按原 launcher canonical JSON（sorted keys、紧凑分隔、ASCII、单个 LF）重建 manifest；旧 manifest 精确匹配 P6-A 独立现场记录；最终合并 commit 的 22 项 source 与已核准的 PR head 一致，唯一变更为获授权 session_cli：
+
+| 项 | P6-A 原件 | P6-D 新候选 |
+| --- | --- | --- |
+| entry sourceCommit | `6144cfc952039df6ee7bf33bb396645359a1c37c` | `d79bab797d598cc092fe870a2f43fce316d1374e` |
+| 22-source manifest SHA256 | `d70e003fcec1b1b93cb77b2dfc450cdf5cfd69147af52c2588819da53d7fc783` | `1f397d21b8c3199ad6b20caefdd24b0d47950704eda62b246365855ac57dca2e` |
+| session_cli Git blob | `e24468b6cdeba020e6128538c23087e74ce222eb` | `931737ae397634bf56668aef1272ef6ca2a9c7af` |
+| session_cli SHA256 | `cde5f29b5cbc078db158d4b909be5e2d0cf879434ee2995dbc4a758e0b2075e9` | `539cef3cf70fb3a8fbffff7ce7749ff537884b4d972227c97cf3e8df09e5c7ed` |
+| session_cli bytes | 31672 | 32915 |
+| 其余 21 个源码及 launcher | Git blob / 原始 bytes SHA256 | 完全一致；launcher SHA256 仍 `8faf27ad06477862f421c7b346ef7eab1a44bc18a191c428fa3aeccb11c163c1` |
+
+本地分支 `fix/runtime-r4-p6d-field-repin` 仅更新外置 `ops/release/sanq_outer_field_prepare.py` 的 sourceCommit、manifest SHA 与 CLOSED_ROUNDS（新增已结束 `1609c47875f90a284eefe447`，其余三个原历史 round 保持）；plan/config schema、source loader、原可信 launcher、固定 SSH/签名、Protection 原安装 source `f8d971c54d2d68949d5a718adbd46fd0fc063688` 与 Retention/Kit/target/历史归档固定摘要、所有预算/DB/Timer/外围检查均不变。外置 helper 仍只调用原固定 Mac preflight；不添加现场归档/更新/删除或 Timer/Protection writer。三项新增离线回归固定 22 项 P6D_PINS Git bytes SHA256、重建并拒绝旧 manifest，拒绝新 round ID 但仍绑定旧 source commit/manifest 的 plan hash（在执行 host action 前），明确拒绝已结束 P6-A round；既有 17 项回归保留，由主 CI 系统 Python、3.10 和精确 Mac CPython 3.14.10 Linux fixture 运行；未在 MCP 执行测试，最终 head CI 待。以下为待授权操作方案，不是现场已执行记录。
+
+### 新材料提前布置与原件保留方案（另批授权）
+
+1. 先从 Git 按固定 `d79bab79` 独立取得 22 个源，不使用生产 checkout 或从当前现场 bytes 动态信任。规范 canonical manifest 的准确 22 项摘要见 `ops/release/tests/test_sanq_outer_field_prepare.py` 中已独立审核的 `P6D_PINS` 固定 fixture；其 canonical JSON 原始 SHA256 必须等于上表。新旧 manifest 不可混用；launcher bytes/身份/信任、原安装 baseline 不变。新版 field helper 本身必须待其单独 PR CI merge 后，从准确合并 commit 的 Git blob 取得并独立 SHA256/长度核准。提前把候选材料转移至双方私有暂存目录，不启动任何入口；对比清单、文件 metadata（无 symlink、普通单链接、owner 私有 mode）和摘要，不在受信目录外加载代码。
+2. **先只读核原 P6-A 关闭状态，后单独获得归档/换源授权。** Mac `~/.sanq-perimeter-entry` 和 VM `/opt/sanq/perimeter-entry` 原入口及旧 sibling archive 必须保留；分别核旧 22-source manifest、launcher、原信任文件和目录/成员；P6-A config SHA `7d7f10998bfb92f4b9c69fbc1954ef94d5b326e11e832e61ef56277c6699d577`、scope SHA `c88aafbae64e00194e02066ec472961326173d7e185ed205200c39bdb94a3f0a`、原 Protection SHA `3ab6753919134189b42a84011ba29ab5792284fbecb1cbc43a0329b474b8c0e6`；候选 api/web 摘要仍为旧 config pin。Mac receipts 预期唯一 `preflight-attempt-1609c47875f90a284eefe447.json`，canonical bytes 由原 marker 合同及已核 scope/config 可独立重建（预期 228 bytes / SHA256 `433ec933d9df40d83d5d0030e17e6e6d774ca478d437950b56fcb1c090e02a33`，**尚未现场读回**）；VM receipts 预期为空（实际核验）；VM root Protection 目录及原 R3 历史/旧 archive 一律原位保留；原外围无新候选、无运行会话、三个 Timer active/waiting、对应服务 idle、无 queued jobs，需再次独立观察。未知目录或额外回执、root 原件变化、依赖状态不符均 STOP，不猜测或清理。
+3. 获准后在尚未 fresh prewindow、无新会话的准备窗口内，按审阅后的固定步骤，将旧完整 entry 保留在独立不重名的 sibling archive（建议 suffix `.archive-d79bab79-p6a-1609c478`，须先确认两端目标不存在）；不删除、不覆盖旧 entry 或其他 archive。新入口从已核准私有暂存目录发布，仅新 manifest、准确 22 bytes、同 launcher、Mac 原公开 trust 文件/签名公钥、空 receipts；**不带入旧 config/round/marker，不复制 VM 私钥或改变 VM root trust 目录**。VM 私有 owner root:root；Mac 原 owner；目录 0700，受信文件保持只读或 0600、无可疑链接。原 fixed root 名与 SSH target/sudo 命令保持；Mac `.sanq-perimeter-entry.archive-3dd3d332-b3ed3797` / VM 同名旧 sibling 仍为 helper reference，不替换其 config/scope/candidates。实际归档/换源由操作者按现场只读盘点后获准的精确命令一次完成；如任一侧异常保留两边原件、不启动、不进行盲目逆转；不得把本地计划当成已完成或已授权生产写操作。两端升级/读回成功后方可用新版 helper；不允许旧入口与新入口混用。
+4. 在 Protection 前完成所有文件上传、历史 archive 核验、签名 agent、固定 SSH/profile/identity、两端新 source manifest 与空白入口、时间同步和独立 Timer 时钟 precheck；先 `plan/precheck` 确认新随机 round、超过 136 分钟且避开三个 Timer 自然触发的窗口（仍保留原额外 Timer margin），再确认停业并获本轮新的现场 Protection/备份/Timer 暂停/独立恢复授权。AWS root 新手工 snapshot、只读 `sanq-operator` 独立观测、最后 fresh prewindow、`arm` 及一次原 R3 Protection、双端 materialize、原真实 Mac TTY 固定 SSH 启动器 preflight 取得 `READ_ONLY_PREFLIGHT_OBSERVED` 和 exit0、独立 recover（只在 TIMER_RESTORE_READY 后操作者一次 start 三 Timer）按原 P6-A 模板。新 helper 的 plan SHA 绑定新的 entry source commit/manifest，而 R3 历史/安装 source 不改。新计划种类仍为原 v1 schema，不扩大 authority。
+5. 成功标准：两端 source/manifest/Scope/Config 精确一致、新协议真实 preflight 正向退出且 canExecute=false / liveMutationEnabled=false、独立 INDEPENDENT_TIMER_RECOVERY_PASS、原外围保持、证据完整归档。Review 正向仅 synthetic SSH lab，真实签名 isolate/review/exit 组合仍未验；不得提前解除 gate。所有异常保留原件，不重放，不放宽 rclone，不自动 start、不省略 recovery，不执行正式 witness/isolate/exit/install；D4/Drive DB DEFERRED、restoreProven=false、G5 NOT RUN、PRODUCTION NO-GO。P6-A 历史 FIELD_VERIFIED 不改，本批新协议 FIELD PENDING。未修改生产、未推送。
+
+
 ## 2027-01-01 — R4-P6-C 连续合法帧准入修复（已获单源实施授权 / 本地候选 / CI PENDING）
 
 R4-P6-B 第二批 [PR #3150](https://github.com/sanqin888/sanqinMVP/pull/3150) 最终 head `eee02f7b70899d4c5adcfa797af3594ee8332547`，[主 CI #8034](https://github.com/sanqin888/sanqinMVP/actions/runs/53192995278) 十项任务 SUCCESS，[独立 real signed SSH lab #2](https://github.com/sanqin888/sanqinMVP/actions/runs/53192995212) SUCCESS：九个 case 逐项回执、9/9 intent preserved、九个 canExecute=false；normal 唯一成功（signed result + finish + rc0/EOF），6 个早期失败无 ack，nonzero / trailing 两项虽有 ack 仍拒绝客户端成功，kill-ssh 有独立 peer terminal 回执，最终 `R4_P6B_ISOLATED_SIGNED_SSH_LAB_PASS; CAN_EXECUTE_FALSE`。已 squash 合并 dev `93d0246f86c5db96ee4f9ba5b84486e9b7701c0d`。下述 P6-B CI PENDING 为历史。仅非生产真实 SSH/签名 transport fixture VERIFIED；不宣布实际 Mac/VM 写入或 signed exit FIELD_VERIFIED。

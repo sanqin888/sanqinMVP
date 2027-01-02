@@ -1,4 +1,4 @@
-"""P6-A preparation regressions: offline fixtures, never live host operations."""
+"""P6-A/P6-D preparation regressions: offline fixtures, never live host operations."""
 import contextlib
 import copy
 import datetime as dt
@@ -27,6 +27,36 @@ PREWINDOW = "c"*64
 SNAPSHOT = "d"*64
 NOW = field.utc("2027-02-01T00:10:00Z")
 NEXT = "Mon 2027-02-01 04:05:00 UTC"
+
+# Independently reviewed Git blobs at the merged P6-C source commit. A
+# historical fixture, not a pin generated from the currently checked-out tree.
+P6D_PINS = {
+    "ops/release/install_minimal_executor.py": "a49daf2ad09cf9a2413c6c0d313bf7dbb5b8e16973931be8d7887c58de4e36fc",
+    "ops/release/release_contract.py": "a50fced9b19b17d8f2963735180737892dd5e785f518baf999c7721a7276b1cb",
+    "ops/release/sanq_deploy.py": "3498fe684ac0a922fb82e410754a29deb7b3c65444cfdd32cd76836ad07535a7",
+    "ops/release/sanq_outer_bound_entry.py": "3b4cf8126bdf4bd49dc16d5dd0e30cce9c8ea61d72fe9de8040c63c9b3bfdd13",
+    "ops/release/sanq_outer_clover_generation.py": "7c5b03688b3e452c42f4d0bc41fb427eee3b6372392e0d116b68e09967f34ccf",
+    "ops/release/sanq_outer_history.py": "3e2505e601f069b2ae084566452036a0e8809945258dd36d68b55f8ebd278cc8",
+    "ops/release/sanq_outer_live_authority.py": "219a98fa81c8d451230dbd9791af6c68d3f0a2bbdbd86282e958a881663e3933",
+    "ops/release/sanq_outer_live_foundation.py": "f6adeb84ecc7eae60ef0db8a48f8b75041b88d657da1686e13599f5f89797508",
+    "ops/release/sanq_outer_live_identity.py": "07a234526e96f242cb09c2aca17f4f7e7b72acd5afe88f386199308ce95b1bc4",
+    "ops/release/sanq_outer_live_mutations.py": "71327163085bc00493ba558b3908fefd5212fcbc50ebd4c08d62dae1c201e89c",
+    "ops/release/sanq_outer_live_probe.py": "8703270b02113735b4f753c25218ee0659fff80fc7c701c5a2df49ff25466292",
+    "ops/release/sanq_outer_live_signatures.py": "005c10aa79aa73eb5b831920d0b2138981c70ebfb17d7deb59058b448d8dd552",
+    "ops/release/sanq_outer_nginx_drain.py": "a54c2b9dd937905d743177e4b8baba04a739ec98e22f5d6433a9427c2f2375df",
+    "ops/release/sanq_outer_perimeter.py": "189b3d791c0c1451df1651f4d1fab5939ac18ea8e16b766fd4b237772b73ba2d",
+    "ops/release/sanq_outer_protection_binding.py": "301a386fb594b30b7caa54b36b794f3b591b53ccb2170f27624f088590e851d1",
+    "ops/release/sanq_outer_public_exchange.py": "f66bdd79611afd37be3d64aaf867819b300f692fbf6de185f8be2d3b539b566f",
+    "ops/release/sanq_outer_session_cli.py": "539cef3cf70fb3a8fbffff7ce7749ff537884b4d972227c97cf3e8df09e5c7ed",
+    "ops/release/sanq_outer_tagged_http.py": "cfbb3444a308a25c6c0f462b6aee2d4128169d8d16e7508d15164765b21823d3",
+    "ops/release/sanq_outer_timer_exit.py": "559e0e9975a05e047f807b51c6aa7ae968c3b6a79d2bab128a42238161dad537",
+    "ops/runtime/build_bundle.py": "5fc9a6dacc4ee86ca4a7d87c58df8dffb333427d90d5050e95dd4d7d65767223",
+    "ops/runtime/runtime_trust.py": "1ce6c7a04dc16b2bf284601ca632359f4dc2fe9765f378fbf594c40400435c30",
+    "ops/runtime/versioned_release_contract.py": "988f2c4c1c158a25dadc53db1a0936f04b0e85bcaf1781c06141b9a68fea3637",
+}
+P6A_COMMIT = "6144cfc952039df6ee7bf33bb396645359a1c37c"
+P6A_MANIFEST_SHA = "d70e003fcec1b1b93cb77b2dfc450cdf5cfd69147af52c2588819da53d7fc783"
+P6A_SESSION_SHA = "cde5f29b5cbc078db158d4b909be5e2d0cf879434ee2995dbc4a758e0b2075e9"
 
 
 def clock():
@@ -90,6 +120,48 @@ class FieldPreparationTests(unittest.TestCase):
             field.plan_value(ROUND,START.replace("Z","+00:00"),END)
         with self.assertRaises(field.FieldRejected):
             field.budget(self.plan,"arm",now=field.utc(START)-dt.timedelta(seconds=1))
+
+    def test_merged_source_pins_and_manifest_reject_historical_bytes(self):
+        self.assertEqual(field.SOURCE_COMMIT,"d79bab797d598cc092fe870a2f43fce316d1374e")
+        self.assertEqual(field.MANIFEST_SHA,"1f397d21b8c3199ad6b20caefdd24b0d47950704eda62b246365855ac57dca2e")
+        self.assertEqual(set(P6D_PINS),set(launch.SOURCE_PATHS))
+        current = field.canonical(P6D_PINS)
+        self.assertEqual(field.reviewed_json(current,field.MANIFEST_SHA),P6D_PINS)
+        old = dict(P6D_PINS)
+        old["ops/release/sanq_outer_session_cli.py"] = P6A_SESSION_SHA
+        historical = field.canonical(old)
+        self.assertEqual(field.sha(historical),P6A_MANIFEST_SHA)
+        with self.assertRaisesRegex(field.FieldRejected,"reviewed JSON digest differs"):
+            field.reviewed_json(historical,field.MANIFEST_SHA)
+        cfg = field.config_value(P6D_PINS,self.scope.sha256)
+        self.assertEqual(cfg["sourceCommit"],field.SOURCE_COMMIT)
+        self.assertEqual(cfg["sourceFiles"],P6D_PINS)
+        self.assertEqual(launch.config_value(field.canonical(cfg)),cfg)
+        # The R3 installation/Protection identity is NOT the entry-source commit.
+        self.assertEqual(self.scope.source_sha,"f8d971c54d2d68949d5a718adbd46fd0fc063688")
+        self.assertEqual(field.LAUNCH_SHA,"8faf27ad06477862f421c7b346ef7eab1a44bc18a191c428fa3aeccb11c163c1")
+
+    def test_historical_plan_digest_refused_before_host_access(self):
+        old = dict(self.plan,sourceCommit=P6A_COMMIT,sourceManifestSha256=P6A_MANIFEST_SHA)
+        old_sha = field.sha(field.canonical(old))
+        self.assertNotEqual(old_sha,field.sha(field.canonical(self.plan)))
+        self.assertEqual(self.plan["sourceCommit"],field.SOURCE_COMMIT)
+        self.assertEqual(self.plan["sourceManifestSha256"],field.MANIFEST_SHA)
+        args = ["field","precheck","--round-id",ROUND,"--start-utc",START,"--end-utc",END,
+                "--plan-sha256",old_sha]
+        with patch.object(sys,"argv",args),patch.object(field,"run") as run, \
+             contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()) as err, \
+             self.assertRaises(SystemExit) as stopped:
+            field.main()
+        self.assertEqual(stopped.exception.code,1)
+        self.assertIn("reviewed plan digest differs",err.getvalue())
+        run.assert_not_called()
+
+    def test_completed_p6a_round_is_explicitly_closed_before_host_access(self):
+        closed = "1609c47875f90a284eefe447"
+        self.assertIn(closed,field.CLOSED_ROUNDS)
+        with self.assertRaisesRegex(field.FieldRejected,"historical round closed"):
+            field.plan_value(closed,START,END)
 
     def test_timer_natural_trigger_window_margin_and_idle(self):
         c = clock()
