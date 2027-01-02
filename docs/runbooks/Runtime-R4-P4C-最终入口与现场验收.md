@@ -1,5 +1,33 @@
 # Runtime R4-P4-C 最终入口与现场验收合同
 
+## 2027-01-02 UTC — R4-P7-A 正式外围隔离/独立退出准入审计（本地待审，生产门禁关闭）
+
+[PR #3153](https://github.com/sanqin888/sanqinMVP/pull/3153) final head `434d14b95801f04350cf5101584e2bc19cfba257`，[CI #8040](https://github.com/sanqin888/sanqinMVP/actions/runs/53245876291) 实际 SUCCESS（文档范围 1 成功 / 9 按范围跳过），squash dev `ef893685be1e096afddbf3f1ef229454c6652cbb`。下方本地待审/未提交是历史；R4-P6-D FIELD_VERIFIED / CLOSED，非完整隔离/退出 FIELD_VERIFIED。根据现有合同开启 R4-P7-A readiness audit，不代表已授权 live gate 变化。
+
+### 准入链静态核对及缺口
+
+| 检查点 | 审阅结论 |
+| --- | --- |
+| `sanq_outer_session_cli.run` / `_vm_hello` / `_mac_hello` | 两端固定 source/config/scope、signed readiness/session request、preflight/review hello ACK 和正常最终 finish/SSH EOF；witness/isolate/exit 双端 gate 拒绝。review 虽允许 gate=false，仍必须有原 bundle/隔离 approval 与真实已持久化 admission，不能拿已结束 P6-D 作为其输入。 |
+| `sanq_outer_bound_entry.open_bound_session` / `prepare_mac_peer` / writer `_gate` | 三层仍要求 `LIVE_MUTATION_ENABLED is True`，与入口双端 gate 一致；不能通过命令行开关、内存改值、临时脚本或改信任材料绕过。即使未来另获批准，gate 本身也不是动作授权，原双锁/真实 Foundation/签名/一次性 durable admission/guard 不变。 |
+| P6-D 外置 helper | `Trusted.check` 强制 gate=False，固定源/manifest/launcher、历史材料、预算仅覆盖一次只读 preflight，recover 只适用于原外围未变且没有 signed receipt 的轮次。不能直接作为写入/独立 exit 的准备或失败恢复工具；未来新候选须单独审查其 source/manifest、真实候选和窗口合同。 |
+| witness/isolate/review/exit | Witness 消耗 Mac intent，VM 原双锁见证并双端保存；isolate 使用同 nonce 和独立审批，完整 Nginx private preview/role link/worker drain/Clover stop/Origin+Public 矩阵；review 只读核历史 admission 并独立实际观察，UNKNOWN 不获 exit；exit 新 nonce 与 review 摘要绑定，逐步恢复、Clover 代际、持久恢复回执、另签 Timer 授权，最后 fresh business GET/端及签名 result/finish/SSH exit0。所有未知/部分写永久保留原件，无自动重试、自动 start、清理或盲目补偿。 |
+| 已有验证 | P6-C 真实非生产 SSH/Ed25519 lab 14/14（合成 body），P6-D 真实 Mac/VM preflight 12.525s + 独立 Timer observer，原 `CombinedPerimeterTests.test_isolate_exit_and_fresh_public_exchange` 使用实际核心 journal / Clover / WorkerDrain / pipe，但 Host/进程/HTTP 为 fixture，未组合真实 `_serve_vm/_serve_mac` 与实际写阶段。均复用，不重复已完成单项。 |
+| 仍缺 | 正式签名 Timer `_vm_timers/_mac_timers` 的完整交接/坏 ACK/提前恢复/断连/超时（现有独立恢复、局部 clock/catch-up 与 synthetic hello lab 不能替代）。实际隔离、独立 review/exit、业务复核的完整墙钟/失败现场证据仍 NOT RUN。 |
+
+### 时间窗口不是沿用 136 分钟
+
+保留 1800s 单会话 hard cap、isolate 最少 1440s、exit 最少 1200s、Timer catch-up 最多 300s、fresh prewindow 最多 900s、原自然 Timer margin 120s。签名 original 的有效期最长 30min，隔离 grant 取 intent/witness/approval 的最早过期；因而从最早签发到 isolate 绑定至少保留 24min，理论上最多 6min 给剩余 witness/人工确认/SSH 等，实际按绝对截止时间更严格。不能靠增加总窗口、刷新旧 witness 或延长 grant 解决。独立 review 使用原历史有效时点，不复用旧 isolate grant 写操作；exit 审批另发新 nonce 与新限期。
+
+仅作规划的保守墙钟预留为 35min Protection + 10min 双端制备 + 5×30min 全会话上限（preflight、witness、isolate、review、exit）+ 5×1min 交接 + 60min 独立应急/恢复余量 = 260min；未来需另审实际先后、每段硬限与自然 Timer 时钟，不能将 260min 当已经适配好的工具或执行授权。尤其 witness 后 6min 内准入约束必须单独验证；正常签名退出与独立应急恢复不能互相替代。本轮只读入库规划，不确定任何新现场日期。
+
+### 下一批策略与当前最小修改
+
+优先在不接任何生产 SSH profile、历史 root/信任材料的隔离 fixture 内补齐真实双向 wire + retained originals 的 signed Timer handoff 正常/负向组合验证；验证两个端点实际 helper、审批与持久 ACK 先于模拟手工 start、时钟/稳定读回及最终 ACK，且 bad ACK/提前 tick/断连/超时不伪造成功，不调用生产 writer 或 systemctl start；与已有 core 和真 SSH 试验明确区分、无需另建永久组件。通过 CI 后再提交正式写入 gate 改动、准确候选来源/重新布置、完整生产现场方案及故障退出矩阵给操作者单独审阅授权；不能在本批提前开始或默认获准。若隔离 fixture 无法满足真实平台条件，报告未证明项，不用替代假证据。
+
+当前只在外置 `sanq_outer_field_prepare.py` 增补已 CLOSED 的 P6-D round `7cb5271deeb6c197cb699b9b`，新增 1 项回归验证历史 ID（包括原 plan digest）在进入 host action 前被拒绝；原四个 closed ID、原全部 pin、source 22 项、固定启动器、原预算及权限不变。该 helper 的现场副本未替换；新增回归尚未运行，须按 ci.yml 的 ops-checks 全 Release unittest、系统 Python 3.10 与 CPython 3.14.10 Linux fixture 实际 CI 验证。P6-D private archive 及现场所有原件保留。暂不改 signed protocol/生产 writer/installer/交付成员/sudoers/CI/依赖/DB，无生产操作；LIVE_MUTATION_ENABLED=False、canExecute=false、restoreProven=false、G5 NOT RUN、D4/Drive DB DEFERRED、PRODUCTION NO-GO，不晋级 main、不发布 Image。本地待审。
+
+
 ## 2027-01-02 UTC — R4-P6-D 真实新协议只读现场验收（FIELD_VERIFIED / CLOSED；文档本地待审）
 
 **状态续记（覆盖下方旧“本地候选 / CI PENDING / FIELD PENDING”历史记录）：** [PR #3152](https://github.com/sanqin888/sanqinMVP/pull/3152) final head `94c41424357dd54fdf4ad0a88b5488e0cf65150f`、[CI #8038](https://github.com/sanqin888/sanqinMVP/actions/runs/53220942993) 实际 SUCCESS，合并 dev `20cf29f304fba6b11816667e4cf0f58e52b4ff0c`。外置 helper Git blob `d319f4c964991e37eacc59d7e7a0d4b28e4f1677` / 30696 bytes / SHA256 `3ec9110705c0bdb4a2bb11b3a330035c87e2bae51d09c3cd9f2219434d84c521`；PR #3151 新协议 22-source 合并 commit `d79bab797d598cc092fe870a2f43fce316d1374e`、新 manifest `1f397d21b8c3199ad6b20caefdd24b0d47950704eda62b246365855ac57dca2e`。真实 Mac/VM preflight 正向 / exit 0、独立 Timer 恢复均成功；仅本轮封闭，无正式 signed witness/isolate/review/exit/install。

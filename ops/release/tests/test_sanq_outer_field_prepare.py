@@ -163,6 +163,24 @@ class FieldPreparationTests(unittest.TestCase):
         with self.assertRaisesRegex(field.FieldRejected,"historical round closed"):
             field.plan_value(closed,START,END)
 
+    def test_completed_p6d_round_rejected_before_host_access(self):
+        closed = "7cb5271deeb6c197cb699b9b"
+        self.assertIn(closed,field.CLOSED_ROUNDS)
+        with self.assertRaisesRegex(field.FieldRejected,"historical round closed"):
+            field.plan_value(closed,START,END)
+        # Even the exact previously approved plan must not enter host actions.
+        args = ["field","precheck","--round-id",closed,
+                "--start-utc","2027-01-02T03:26:26Z",
+                "--end-utc","2027-01-02T07:20:00Z","--plan-sha256",
+                "f6161f0ad3bec6e2b1ce502ae7fa98acfd4ed39c7c90fa37ec2887c72c9ed2a5"]
+        with patch.object(sys,"argv",args),patch.object(field,"run") as run, \
+             contextlib.redirect_stdout(io.StringIO()),contextlib.redirect_stderr(io.StringIO()) as err, \
+             self.assertRaises(SystemExit) as stopped:
+            field.main()
+        self.assertEqual(stopped.exception.code,1)
+        self.assertIn("historical round closed",err.getvalue())
+        run.assert_not_called()
+
     def test_timer_natural_trigger_window_margin_and_idle(self):
         c = clock()
         self.assertEqual(field.active_clock(c),field.utc("2027-02-01T04:05:00Z"))
